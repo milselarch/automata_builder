@@ -27,7 +27,6 @@ use std::fmt;
 
 use indexmap::{IndexMap, IndexSet};
 use rayon::prelude::*;
-
 use crate::automata::multi_tape_automata::MultiTapeAutomata;
 use crate::automata::multi_tape_product_trie::{
     offset_group_path_to_product, terms_satisfiable_with, MultiTapeProductTrie,
@@ -188,6 +187,7 @@ pub type CompileResult<T> = Result<T, CompileTapesError>;
 /// to global tape cell state values
 #[derive(Debug, Clone)]
 pub struct MultiTapeStatePathRemap {
+    tape_nos: Vec<TapeNo>,
     remap_counter_start: CellState,
     void_state_paths: BTreeSet<StatePath>,
     halt_state_paths: BTreeSet<StatePath>,
@@ -196,9 +196,12 @@ pub struct MultiTapeStatePathRemap {
 }
 
 impl MultiTapeStatePathRemap {
-    pub fn new(remap_counter_start: CellState) -> Self {
+    pub fn new(
+        tape_nos: &[TapeNo], remap_counter_start: CellState
+    ) -> Self {
         assert!(remap_counter_start >= REMAP_COUNTER_START);
         Self {
+            tape_nos: Vec::from(tape_nos),
             remap_counter_start,
             void_state_paths: BTreeSet::new(),
             halt_state_paths: BTreeSet::new(),
@@ -255,22 +258,41 @@ impl MultiTapeStatePathRemap {
         path.iter().any(|state| state.tape_cell_state == HALT_STATE)
     }
 
+    pub fn get_tape_nos(&self) -> &Vec<TapeNo> {
+        &self.tape_nos
+    }
+    pub fn has_tape_no(&self, tape_no: &TapeNo) -> bool {
+        self.tape_nos.contains(&tape_no)
+    }
+
     /// Returns `None` if the path has already been (normally) remapped
-    pub fn insert_overlap_path(&mut self, path: StatePath) -> Option<CellState> {
+    pub fn insert_overlap_path(
+        &mut self, path: StatePath
+    ) -> Result<Option<CellState>, String> {
         if self.tape_state_path_remap.contains_key(&path) {
-            return None;
+            return Ok(None);
         }
+        for multi_tape_state in path.iter() {
+            let tape_no = multi_tape_state.tape_no;
+            if !self.has_tape_no(&tape_no) {
+                return Err(format!(
+                    "Path {:?} has invalid tape_no {}",
+                    path, tape_no
+                ))
+            }
+        }
+
         if Self::is_halt_path(&path) {
             self.halt_state_paths.insert(path);
-            Some(HALT_STATE)
+            Ok(Some(HALT_STATE))
         } else if Self::is_void_path(&path) {
             self.void_state_paths.insert(path);
-            Some(VOID_STATE)
+            Ok(Some(VOID_STATE))
         } else {
             let new_tape_state = self.remap_counter_end();
             self.tape_state_path_remap.insert(path.clone(), new_tape_state);
             self.rev_state_path_remap.insert(new_tape_state, path);
-            Some(new_tape_state)
+            Ok(Some(new_tape_state))
         }
     }
 
@@ -1245,11 +1267,13 @@ impl MultiTapeBuilder {
         tape_overlaps: &TapeOverlaps,
         remap_counter_start: CellState,
     ) -> MultiTapeStatePathRemap {
-        let mut remap = MultiTapeStatePathRemap::new(remap_counter_start);
-        for state_path in
-            Self::build_remap_state_paths(tape_nos, multi_tape_states_map, tape_overlaps)
-        {
-            remap.insert_overlap_path(state_path);
+        let mut remap = MultiTapeStatePathRemap::new(
+            tape_nos, remap_counter_start
+        );
+        for state_path in Self::build_remap_state_paths(
+            tape_nos, multi_tape_states_map, tape_overlaps
+        ) {
+            remap.insert_overlap_path(state_path).unwrap();
         }
         remap
     }
