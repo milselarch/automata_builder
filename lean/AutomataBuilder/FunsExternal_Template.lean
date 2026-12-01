@@ -2240,6 +2240,16 @@ axiom alloc.vec.Vec.Insts.CoreCmpOrd.cmp
 axiom alloc.vec.Vec.Insts.CoreDefaultDefault.default
   (T : Type _) : Result (alloc.vec.Vec T)
 
+/-- [alloc::vec::{impl core::convert::From<&'_0 [T]> for alloc::vec::Vec<T>}::from]:
+    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4467:4-4467:30
+    Name pattern: [alloc::vec::{core::convert::From<alloc::vec::Vec<@T>, &'0 [@T]>}::from]
+    Visibility: public -/
+@[rust_fun
+  "alloc::vec::{core::convert::From<alloc::vec::Vec<@T>, &'0 [@T]>}::from"]
+axiom alloc.vec.Vec.Insts.CoreConvertFromShared0Slice.from
+  {T : Type _} (corecloneCloneInst : core.clone.Clone T) :
+  Slice T → Result (alloc.vec.Vec T)
+
 /-- [equivalent::{impl equivalent::Equivalent<K> for Q}::equivalent]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/equivalent-1.0.2/src/lib.rs', lines 88:4-88:41
     Name pattern: [equivalent::{equivalent::Equivalent<@Q, @K>}::equivalent]
@@ -2884,7 +2894,7 @@ axiom
     automata.terms_multitape.MultiTapeExpression
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::get_all_state_paths]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 324:4-330:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 346:4-352:5
     Visibility: public -/
 axiom automata.multi_tape_builder.MultiTapeStatePathRemap.get_all_state_paths
   :
@@ -2893,7 +2903,7 @@ axiom automata.multi_tape_builder.MultiTapeStatePathRemap.get_all_state_paths
     automata.terms_multitape.MultiTapeState) alloc.alloc.Global)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::get_all_remap_states]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 333:4-343:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 355:4-365:5
     Visibility: public -/
 axiom automata.multi_tape_builder.MultiTapeStatePathRemap.get_all_remap_states
   :
@@ -2901,14 +2911,14 @@ axiom automata.multi_tape_builder.MultiTapeStatePathRemap.get_all_remap_states
     (alloc.collections.btree.set.BTreeSet Std.U32 alloc.alloc.Global)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::is_representable]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 455:4-473:5 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 477:4-495:5 -/
 axiom automata.multi_tape_builder.RepresentabilityIndex.is_representable
   :
   automata.multi_tape_builder.RepresentabilityIndex →
     automata.terms_multitape.MultiTapeProduct → Result Bool
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 606:4-686:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 628:4-708:5
     Visibility: public -/
 axiom automata.multi_tape_builder.MultiTapeBuilder.build_whitelist_overlaps
   :
@@ -2990,7 +3000,7 @@ axiom
     automata.tape_overlaps_fsm.TapeOverlapsFSM
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_overlaps_fsm]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 846:4-881:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 868:4-903:5
     Visibility: public -/
 axiom automata.multi_tape_builder.MultiTapeBuilder.build_overlaps_fsm
   :
@@ -3021,7 +3031,7 @@ axiom
     automata.multi_tape_product_trie.offset_group_path_to_product.closure)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::_build_product_same_writes]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 902:4-942:5 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 924:4-964:5 -/
 axiom automata.multi_tape_builder.MultiTapeBuilder._build_product_same_writes
   :
   Slice (alloc.vec.Vec automata.terms_multitape.MultiTapeState) →
@@ -3033,7 +3043,7 @@ axiom automata.multi_tape_builder.MultiTapeBuilder._build_product_same_writes
     automata.terms_multitape.MultiTapeProduct))
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 951:4-989:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 973:4-1011:5
     Visibility: public -/
 axiom
   automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map
@@ -3060,7 +3070,7 @@ axiom automata.tape_overlaps.MultiTapeStatesMap.get_tape_nos
   automata.tape_overlaps.MultiTapeStatesMap → Result (alloc.vec.Vec Std.U16)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{impl core::ops::function::FnMut<((usize, &'_0 usize),), core::iter::adapters::cloned::Cloned<core::slice::iter::Iter<'_1, automata_builder::automata::terms_multitape::MultiTapeTerm>>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#2}<'_0, '_1, '_2>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1133:30-1133:89 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1155:30-1155:89 -/
 axiom
   automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_2.Insts.CoreOpsFunctionFnMutTuplePairUsizeShared0UsizeClonedIter1MultiTapeTerm.call_mut
   :
@@ -3070,7 +3080,7 @@ axiom
     automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_2)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1049:4-1173:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 1071:4-1195:5
     Visibility: public -/
 axiom automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for
   :
@@ -3094,7 +3104,7 @@ axiom automata.rule_generator.AutomataTransitionsGroup.add_transition
     automata.rule_generator.AutomataTransitionsGroup)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1299:4-1472:5 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1323:4-1496:5 -/
 axiom
   automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product
   :
@@ -3124,7 +3134,7 @@ axiom automata.product_writes_map.ProductWritesMap.merge
     × automata.product_writes_map.ProductWritesMap)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1475:4-1640:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 1499:4-1664:5
     Visibility: public -/
 axiom automata.multi_tape_builder.MultiTapeBuilder.compile_tapes
   :
