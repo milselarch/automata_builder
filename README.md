@@ -77,6 +77,40 @@ raw_result = builder.compile_tapes_rust()  # rust PyCompileTapesResult
 2. Execute counter automata unittests with
    - `python -m unittest discover -s unittests`
 
+### Lean formalization of a transitions group
+
+Every `MultiTapeTransitionsGroup` can render the automata rules it contains as
+a Lean 4 module (the operative `product -> {tape_no: output cell state}` table
+the simulator iterates over):
+
+```python
+group = CounterAutomataBuilder(base=2).build_ct_reduced_transitions_group()
+print(group.generate_lean_formalization(
+    import_path="AutomataBuilder.CellularAutomata",
+    namespace="AutomataBuilder.CounterCTReducedBase2",
+    definition_name="rules",
+))
+```
+
+The generated module only contains the rule table; the semantics (`Rule`,
+`Term`, `step`, `run`, an executable windowed simulation and its agreement
+theorem with `run`) are hand-written in:
+- `lean/AutomataBuilder/CellularAutomata.lean`
+- `lean/AutomataBuilder/CellularAutomataReflect.lean`
+
+Committed rule tables are regenerated with
+
+```shell
+python scripts/generate_lean_rules.py          # --check to verify in CI
+```
+
+`lean/AutomataBuilder/CounterCTReducedBase2.lean` is the base-2 collapsed
+reducer counter automaton (39 rules), and
+`lean/AutomataBuilder/CounterCTReducedBase2Proof.lean` proves that it converts
+`n` unary data cells into the base-2 encoding of `(n + 1) / 2` within `2 * n`
+timesteps (checked by reflection for `3 ≤ n ≤ 64`; the general induction is
+documented in `findings/automata_counter_lean_formalization.md`).
+
 ### Lean definitions (Aeneas)
 [Aeneas](https://github.com/AeneasVerif/aeneas) is used to translate the rust
 crate into Lean definitions (in `lean/`) that can be used to reason about /
@@ -148,6 +182,8 @@ To upgrade Aeneas, update `AENEAS_RELEASE` in `scripts/generate_lean.sh`
 (copy `backends/lean/lean-toolchain` from the release), then regenerate.
 
 ## TODO
+- mechanize the general `(n + 1) / 2` conversion proof (phase invariant; see
+  `findings/automata_counter_lean_formalization.md`)
 - design counter automata that operates within data range
 - add unittest for single-tape compiled automata
 - implement web automata visualizer tool

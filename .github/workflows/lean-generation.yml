@@ -65,6 +65,15 @@ jobs:
       - name: Build Lean types and external models
         run: lake build AutomataBuilder.Types AutomataBuilder.FunsExternal
 
+      # the counter automaton formalization (hand-written, no Mathlib) and the
+      # reflection check of the `(n + 1) / 2` conversion theorem
+      - name: Build counter automaton formalization and proof
+        run: |
+          lake build AutomataBuilder.CellularAutomata \
+            AutomataBuilder.CellularAutomataReflect \
+            AutomataBuilder.CounterCTReducedBase2 \
+            AutomataBuilder.CounterCTReducedBase2Proof
+
       # Funs.lean still hits limitations of the Aeneas Lean backend /
       # standard library, so building it is reported but not enforced
       - name: Build Lean function definitions (best effort)
