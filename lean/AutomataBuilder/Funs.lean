@@ -4167,20 +4167,20 @@ def automata.multi_tape_automata.MultiTapeAutomata.step
     ok (r1, self)
 
 /-- [automata_builder::automata::multi_tape_builder::REMAP_COUNTER_START]
-    Source: 'src/automata/multi_tape_builder.rs', lines 52:0-52:45
+    Source: 'src/automata/multi_tape_builder.rs', lines 51:0-51:45
     Visibility: public -/
 @[global_simps, irreducible]
 def automata.multi_tape_builder.REMAP_COUNTER_START : Std.U32 := 2#u32
 
 /-- [automata_builder::automata::multi_tape_builder::product_repr]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 56:0-58:1 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 55:0-57:1 -/
 def automata.multi_tape_builder.product_repr
   (product : automata.terms_multitape.MultiTapeProduct) : Result String := do
   automata.terms_multitape.MultiTapeProduct.Insts.Automata_builderAutomataTerms_multitapeAbstractMultiTapeExpressionMultiTapeProductMultiTapeExpression._to_string
     product (toStr "D")
 
 /-- [automata_builder::automata::multi_tape_builder::terms_repr::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms::Term,), alloc::string::String> for automata_builder::automata::multi_tape_builder::terms_repr::{closure}<'_0>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 63:13-63:66 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 62:13-62:66 -/
 def
   automata.multi_tape_builder.terms_repr.closure.Insts.CoreOpsFunctionFnMutTupleShared0TermString.call_mut
   (c : automata.multi_tape_builder.terms_repr.closure)
@@ -4202,7 +4202,7 @@ def
   ok (s1, ())
 
 /-- [automata_builder::automata::multi_tape_builder::terms_repr::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms::Term,), alloc::string::String> for automata_builder::automata::multi_tape_builder::terms_repr::{closure}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 63:13-63:66 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 62:13-62:66 -/
 def
   automata.multi_tape_builder.terms_repr.closure.Insts.CoreOpsFunctionFnOnceTupleShared0TermString.call_once
   (c : automata.multi_tape_builder.terms_repr.closure)
@@ -4215,7 +4215,7 @@ def
   ok s
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::terms_repr::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms::Term,), alloc::string::String> for automata_builder::automata::multi_tape_builder::terms_repr::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 63:13-63:66 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 62:13-62:66 -/
 @[reducible]
 def
   automata.multi_tape_builder.terms_repr.closure.Insts.CoreOpsFunctionFnOnceTupleShared0TermString
@@ -4226,7 +4226,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::terms_repr::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms::Term,), alloc::string::String> for automata_builder::automata::multi_tape_builder::terms_repr::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 63:13-63:66 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 62:13-62:66 -/
 @[reducible]
 def
   automata.multi_tape_builder.terms_repr.closure.Insts.CoreOpsFunctionFnMutTupleShared0TermString
@@ -4239,7 +4239,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::terms_repr]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 60:0-67:1 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 59:0-66:1 -/
 def automata.multi_tape_builder.terms_repr
   (terms : Slice automata.terms.Term) : Result String := do
   let i ← core.slice.Slice.iter terms
@@ -4412,7 +4412,7 @@ def automata.multi_tape_product_trie.TrieError.Insts.CoreFmtDebug :
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::fmt::Debug for automata_builder::automata::multi_tape_builder::CompileTapesError}::fmt]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 69:9-69:14
+    Source: 'src/automata/multi_tape_builder.rs', lines 68:9-68:14
     Visibility: public -/
 def automata.multi_tape_builder.CompileTapesError.Insts.CoreFmtDebug.fmt
   (self : automata.multi_tape_builder.CompileTapesError)
@@ -4490,7 +4490,7 @@ def automata.multi_tape_builder.CompileTapesError.Insts.CoreFmtDebug.fmt
     core.fmt.Formatter.debug_tuple_field1_finish f (toStr "Invalid") __self_01
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::fmt::Debug for automata_builder::automata::multi_tape_builder::CompileTapesError}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 69:9-69:14 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 68:9-68:14 -/
 @[reducible]
 def automata.multi_tape_builder.CompileTapesError.Insts.CoreFmtDebug :
   core.fmt.Debug automata.multi_tape_builder.CompileTapesError := {
@@ -4562,7 +4562,7 @@ def automata.multi_tape_product_trie.TrieError.Insts.CoreCloneClone.clone
   ok (automata.multi_tape_product_trie.TrieError.OffsetMismatch i i1)
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::clone::Clone for automata_builder::automata::multi_tape_builder::CompileTapesError}::clone]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 69:16-69:21
+    Source: 'src/automata/multi_tape_builder.rs', lines 68:16-68:21
     Visibility: public -/
 def automata.multi_tape_builder.CompileTapesError.Insts.CoreCloneClone.clone
   (self : automata.multi_tape_builder.CompileTapesError) :
@@ -4619,7 +4619,7 @@ def automata.multi_tape_builder.CompileTapesError.Insts.CoreCloneClone.clone
     ok (automata.multi_tape_builder.CompileTapesError.Invalid s)
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::clone::Clone for automata_builder::automata::multi_tape_builder::CompileTapesError}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 69:16-69:21 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 68:16-68:21 -/
 @[reducible]
 def automata.multi_tape_builder.CompileTapesError.Insts.CoreCloneClone :
   core.clone.Clone automata.multi_tape_builder.CompileTapesError := {
@@ -4874,7 +4874,7 @@ impl_def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::cmp::PartialEq<automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::CompileTapesError}::eq]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 69:27-69:36
+    Source: 'src/automata/multi_tape_builder.rs', lines 68:27-68:36
     Visibility: public -/
 def
   automata.multi_tape_builder.CompileTapesError.Insts.CoreCmpPartialEqCompileTapesError.eq
@@ -5125,7 +5125,7 @@ def
   else ok false
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::cmp::PartialEq<automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::CompileTapesError}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 69:27-69:36 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 68:27-68:36 -/
 @[reducible]
 impl_def
   automata.multi_tape_builder.CompileTapesError.Insts.CoreCmpPartialEqCompileTapesError
@@ -5138,7 +5138,7 @@ impl_def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::cmp::Eq for automata_builder::automata::multi_tape_builder::CompileTapesError}::assert_fields_are_eq]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 69:23-69:25
+    Source: 'src/automata/multi_tape_builder.rs', lines 68:23-68:25
     Visibility: public -/
 def
   automata.multi_tape_builder.CompileTapesError.Insts.CoreCmpEq.assert_fields_are_eq
@@ -5146,7 +5146,7 @@ def
   ok ()
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::cmp::Eq for automata_builder::automata::multi_tape_builder::CompileTapesError}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 69:23-69:25 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 68:23-68:25 -/
 @[reducible]
 def automata.multi_tape_builder.CompileTapesError.Insts.CoreCmpEq : core.cmp.Eq
   automata.multi_tape_builder.CompileTapesError := {
@@ -5157,7 +5157,7 @@ def automata.multi_tape_builder.CompileTapesError.Insts.CoreCmpEq : core.cmp.Eq
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::marker::StructuralPartialEq for automata_builder::automata::multi_tape_builder::CompileTapesError}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 69:27-69:36 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 68:27-68:36 -/
 @[reducible]
 def
   automata.multi_tape_builder.CompileTapesError.Insts.CoreMarkerStructuralPartialEq
@@ -5166,13 +5166,13 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::CompileTapesError::Transition]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 90:4-90:22 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 89:4-89:22 -/
 def automata.multi_tape_builder.CompileTapesError.Transition.constructor
   (s : String) : Result automata.multi_tape_builder.CompileTapesError := do
   ok (automata.multi_tape_builder.CompileTapesError.Transition s)
 
 /-- [automata_builder::automata::multi_tape_builder::CompileTapesError::{impl core::ops::function::FnOnce<(alloc::string::String,), automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::CompileTapesError::Transition}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 90:4-90:22 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 89:4-89:22 -/
 def P.Insts.CoreOpsFunctionFnOnceTupleStringCompileTapesError.call_once
   (state : String → Result automata.multi_tape_builder.CompileTapesError)
   (args : String) :
@@ -5181,7 +5181,7 @@ def P.Insts.CoreOpsFunctionFnOnceTupleStringCompileTapesError.call_once
   automata.multi_tape_builder.CompileTapesError.Transition.constructor args
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::CompileTapesError::{impl core::ops::function::FnOnce<(alloc::string::String,), automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::CompileTapesError::Transition}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 90:4-90:22 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 89:4-89:22 -/
 @[reducible]
 def P.Insts.CoreOpsFunctionFnOnceTupleStringCompileTapesError :
   core.ops.function.FnOnce (String → Result
@@ -7049,7 +7049,7 @@ def automata.terms_multitape.MultiTapeProduct.to_annotated_stub
   core.hint.must_use s
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::fmt::Display for automata_builder::automata::multi_tape_builder::CompileTapesError}::fmt::{impl core::ops::function::FnMut<(&'_0 (automata_builder::automata::terms_multitape::MultiTapeProduct, u32),), alloc::string::String> for automata_builder::automata::multi_tape_builder::{impl core::fmt::Display for automata_builder::automata::multi_tape_builder::CompileTapesError}::fmt::{closure}<'_0>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 129:29-135:25 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 128:29-134:25 -/
 def
   automata.multi_tape_builder.DisplayCompileTapesError.fmt.closure.Insts.CoreOpsFunctionFnMutTupleShared0PairMultiTapeProductU32String.call_mut
   (c : automata.multi_tape_builder.DisplayCompileTapesError.fmt.closure)
@@ -7074,7 +7074,7 @@ def
   ok (s2, ())
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::fmt::Display for automata_builder::automata::multi_tape_builder::CompileTapesError}::fmt::{impl core::ops::function::FnOnce<(&'_0 (automata_builder::automata::terms_multitape::MultiTapeProduct, u32),), alloc::string::String> for automata_builder::automata::multi_tape_builder::{impl core::fmt::Display for automata_builder::automata::multi_tape_builder::CompileTapesError}::fmt::{closure}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 129:29-135:25 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 128:29-134:25 -/
 def
   automata.multi_tape_builder.DisplayCompileTapesError.fmt.closure.Insts.CoreOpsFunctionFnOnceTupleShared0PairMultiTapeProductU32String.call_once
   (c : automata.multi_tape_builder.DisplayCompileTapesError.fmt.closure)
@@ -7087,7 +7087,7 @@ def
   ok s
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::fmt::Display for automata_builder::automata::multi_tape_builder::CompileTapesError}::fmt::{impl core::ops::function::FnOnce<(&'_0 (automata_builder::automata::terms_multitape::MultiTapeProduct, u32),), alloc::string::String> for automata_builder::automata::multi_tape_builder::{impl core::fmt::Display for automata_builder::automata::multi_tape_builder::CompileTapesError}::fmt::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 129:29-135:25 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 128:29-134:25 -/
 @[reducible]
 def
   automata.multi_tape_builder.DisplayCompileTapesError.fmt.closure.Insts.CoreOpsFunctionFnOnceTupleShared0PairMultiTapeProductU32String
@@ -7099,7 +7099,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::fmt::Display for automata_builder::automata::multi_tape_builder::CompileTapesError}::fmt::{impl core::ops::function::FnMut<(&'_0 (automata_builder::automata::terms_multitape::MultiTapeProduct, u32),), alloc::string::String> for automata_builder::automata::multi_tape_builder::{impl core::fmt::Display for automata_builder::automata::multi_tape_builder::CompileTapesError}::fmt::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 129:29-135:25 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 128:29-134:25 -/
 @[reducible]
 def
   automata.multi_tape_builder.DisplayCompileTapesError.fmt.closure.Insts.CoreOpsFunctionFnMutTupleShared0PairMultiTapeProductU32String
@@ -7113,7 +7113,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::fmt::Display for automata_builder::automata::multi_tape_builder::CompileTapesError}::fmt]: loop 1:
-    Source: 'src/automata/multi_tape_builder.rs', lines 115:20-121:21
+    Source: 'src/automata/multi_tape_builder.rs', lines 114:20-120:21
     Visibility: public -/
 @[rust_loop]
 def
@@ -7172,7 +7172,7 @@ def
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::fmt::Display for automata_builder::automata::multi_tape_builder::CompileTapesError}::fmt]: loop 0:
-    Source: 'src/automata/multi_tape_builder.rs', lines 113:16-122:17
+    Source: 'src/automata/multi_tape_builder.rs', lines 112:16-121:17
     Visibility: public -/
 @[rust_loop]
 def
@@ -7212,7 +7212,7 @@ def
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::fmt::Display for automata_builder::automata::multi_tape_builder::CompileTapesError}::fmt]: loop 2:
-    Source: 'src/automata/multi_tape_builder.rs', lines 123:16-162:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 122:16-161:5
     Visibility: public -/
 @[rust_loop]
 def
@@ -7309,7 +7309,7 @@ def
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::fmt::Display for automata_builder::automata::multi_tape_builder::CompileTapesError}::fmt]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 98:4-162:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 97:4-161:5
     Visibility: public -/
 def automata.multi_tape_builder.CompileTapesError.Insts.CoreFmtDisplay.fmt
   (self : automata.multi_tape_builder.CompileTapesError)
@@ -7433,7 +7433,7 @@ def automata.multi_tape_builder.CompileTapesError.Insts.CoreFmtDisplay.fmt
     core.fmt.Formatter.write_fmt f a1
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::fmt::Display for automata_builder::automata::multi_tape_builder::CompileTapesError}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 97:0-163:1 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 96:0-162:1 -/
 @[reducible]
 def automata.multi_tape_builder.CompileTapesError.Insts.CoreFmtDisplay :
   core.fmt.Display automata.multi_tape_builder.CompileTapesError := {
@@ -7441,7 +7441,7 @@ def automata.multi_tape_builder.CompileTapesError.Insts.CoreFmtDisplay :
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::error::Error for automata_builder::automata::multi_tape_builder::CompileTapesError}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 164:0-164:47 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 163:0-163:47 -/
 @[reducible]
 def automata.multi_tape_builder.CompileTapesError.Insts.CoreErrorError :
   core.error.Error automata.multi_tape_builder.CompileTapesError := {
@@ -7452,7 +7452,7 @@ def automata.multi_tape_builder.CompileTapesError.Insts.CoreErrorError :
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::convert::From<automata_builder::automata::product_writes_map::ProductWritesError> for automata_builder::automata::multi_tape_builder::CompileTapesError}::from]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 167:4-169:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 166:4-168:5
     Visibility: public -/
 def
   automata.multi_tape_builder.CompileTapesError.Insts.CoreConvertFromProductWritesError.from
@@ -7462,7 +7462,7 @@ def
   ok (automata.multi_tape_builder.CompileTapesError.ProductWrites err)
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::convert::From<automata_builder::automata::product_writes_map::ProductWritesError> for automata_builder::automata::multi_tape_builder::CompileTapesError}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 166:0-170:1 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 165:0-169:1 -/
 @[reducible]
 def
   automata.multi_tape_builder.CompileTapesError.Insts.CoreConvertFromProductWritesError
@@ -7473,7 +7473,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::convert::From<automata_builder::automata::multi_tape_product_trie::TrieError> for automata_builder::automata::multi_tape_builder::CompileTapesError}::from]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 172:4-174:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 171:4-173:5
     Visibility: public -/
 def
   automata.multi_tape_builder.CompileTapesError.Insts.CoreConvertFromTrieError.from
@@ -7483,7 +7483,7 @@ def
   ok (automata.multi_tape_builder.CompileTapesError.Trie err)
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::convert::From<automata_builder::automata::multi_tape_product_trie::TrieError> for automata_builder::automata::multi_tape_builder::CompileTapesError}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 171:0-175:1 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 170:0-174:1 -/
 @[reducible]
 def
   automata.multi_tape_builder.CompileTapesError.Insts.CoreConvertFromTrieError
@@ -7494,7 +7494,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::convert::From<automata_builder::automata::tape_overlaps_fsm::TapeOverlapsFSMError> for automata_builder::automata::multi_tape_builder::CompileTapesError}::from]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 177:4-179:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 176:4-178:5
     Visibility: public -/
 def
   automata.multi_tape_builder.CompileTapesError.Insts.CoreConvertFromTapeOverlapsFSMError.from
@@ -7504,7 +7504,7 @@ def
   ok (automata.multi_tape_builder.CompileTapesError.OverlapsFSM err)
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::convert::From<automata_builder::automata::tape_overlaps_fsm::TapeOverlapsFSMError> for automata_builder::automata::multi_tape_builder::CompileTapesError}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 176:0-180:1 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 175:0-179:1 -/
 @[reducible]
 def
   automata.multi_tape_builder.CompileTapesError.Insts.CoreConvertFromTapeOverlapsFSMError
@@ -7515,43 +7515,51 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::fmt::Debug for automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::fmt]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 189:9-189:14
+    Source: 'src/automata/multi_tape_builder.rs', lines 188:9-188:14
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeStatePathRemap.Insts.CoreFmtDebug.fmt
   (self : automata.multi_tape_builder.MultiTapeStatePathRemap)
   (f : core.fmt.Formatter) :
   Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
   := do
-  let dyn := Dyn.mk _ core.fmt.DebugU32 self.remap_counter_start
-  let dyn1 :=
-    Dyn.mk _ (alloc.collections.btree.set.BTreeSet.Insts.CoreFmtDebug
-      (core.fmt.DebugVec
-      automata.terms_multitape.MultiTapeState.Insts.CoreFmtDebug)
-      alloc.alloc.Global.Insts.CoreAllocAllocatorClone) self.void_state_paths
+  let dyn := Dyn.mk _ (core.fmt.DebugVec core.fmt.DebugU16) self.tape_nos
+  let dyn1 := Dyn.mk _ core.fmt.DebugU32 self.remap_counter_start
   let dyn2 :=
     Dyn.mk _ (alloc.collections.btree.set.BTreeSet.Insts.CoreFmtDebug
       (core.fmt.DebugVec
       automata.terms_multitape.MultiTapeState.Insts.CoreFmtDebug)
-      alloc.alloc.Global.Insts.CoreAllocAllocatorClone) self.halt_state_paths
+      alloc.alloc.Global.Insts.CoreAllocAllocatorClone) self.void_state_paths
   let dyn3 :=
+    Dyn.mk _ (alloc.collections.btree.set.BTreeSet.Insts.CoreFmtDebug
+      (core.fmt.DebugVec
+      automata.terms_multitape.MultiTapeState.Insts.CoreFmtDebug)
+      alloc.alloc.Global.Insts.CoreAllocAllocatorClone) self.halt_state_paths
+  let dyn4 :=
     Dyn.mk _ (indexmap.map.IndexMap.Insts.CoreFmtDebug
       std.hash.random.RandomState (core.fmt.DebugVec
       automata.terms_multitape.MultiTapeState.Insts.CoreFmtDebug)
       core.fmt.DebugU32) self.tape_state_path_remap
-  let dyn4 :=
+  let dyn5 :=
     Dyn.mk _ (core.fmt.DebugShared
       (std.collections.hash.map.HashMap.Insts.CoreFmtDebug
       std.hash.random.RandomState alloc.alloc.Global core.fmt.DebugU32
       (core.fmt.DebugVec
       automata.terms_multitape.MultiTapeState.Insts.CoreFmtDebug)))
       self.rev_state_path_remap
-  core.fmt.Formatter.debug_struct_field5_finish f (toStr
-    "MultiTapeStatePathRemap") (toStr "remap_counter_start") dyn (toStr
-    "void_state_paths") dyn1 (toStr "halt_state_paths") dyn2 (toStr
-    "tape_state_path_remap") dyn3 (toStr "rev_state_path_remap") dyn4
+  let values :=
+    Array.to_slice (Array.make 6#usize [ dyn, dyn1, dyn2, dyn3, dyn4, dyn5 ])
+  let s ←
+    lift (Array.to_slice
+      (Array.make 6#usize [
+        toStr "tape_nos", toStr "remap_counter_start", toStr
+        "void_state_paths", toStr "halt_state_paths", toStr
+        "tape_state_path_remap", toStr "rev_state_path_remap"
+        ]))
+  core.fmt.Formatter.debug_struct_fields_finish f (toStr
+    "MultiTapeStatePathRemap") s values
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::fmt::Debug for automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 189:9-189:14 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 188:9-188:14 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeStatePathRemap.Insts.CoreFmtDebug :
   core.fmt.Debug automata.multi_tape_builder.MultiTapeStatePathRemap := {
@@ -7560,13 +7568,14 @@ def automata.multi_tape_builder.MultiTapeStatePathRemap.Insts.CoreFmtDebug :
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::clone::Clone for automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::clone]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 189:16-189:21
+    Source: 'src/automata/multi_tape_builder.rs', lines 188:16-188:21
     Visibility: public -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.Insts.CoreCloneClone.clone
   (self : automata.multi_tape_builder.MultiTapeStatePathRemap) :
   Result automata.multi_tape_builder.MultiTapeStatePathRemap
   := do
+  let v ← alloc.vec.CloneVec.clone core.clone.CloneU16 self.tape_nos
   let i ← lift (core.clone.impls.CloneU32.clone self.remap_counter_start)
   let bs ←
     alloc.collections.btree.set.BTreeSet.Insts.CoreCloneClone.clone
@@ -7592,6 +7601,7 @@ def
       self.rev_state_path_remap
   ok
     {
+      tape_nos := v,
       remap_counter_start := i,
       void_state_paths := bs,
       halt_state_paths := bs1,
@@ -7600,7 +7610,7 @@ def
     }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::clone::Clone for automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 189:16-189:21 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 188:16-188:21 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeStatePathRemap.Insts.CoreCloneClone :
   core.clone.Clone automata.multi_tape_builder.MultiTapeStatePathRemap := {
@@ -7609,14 +7619,17 @@ def automata.multi_tape_builder.MultiTapeStatePathRemap.Insts.CoreCloneClone :
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::new]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 199:4-208:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 199:4-211:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeStatePathRemap.new
-  (remap_counter_start : Std.U32) :
+  (tape_nos : Slice Std.U16) (remap_counter_start : Std.U32) :
   Result automata.multi_tape_builder.MultiTapeStatePathRemap
   := do
   massert (remap_counter_start >=
     automata.multi_tape_builder.REMAP_COUNTER_START)
+  let v ←
+    alloc.vec.Vec.Insts.CoreConvertFromShared0Slice.from core.clone.CloneU16
+      tape_nos
   let bs ←
     alloc.collections.btree.set.BTreeSetTGlobal.new (alloc.vec.Vec
       automata.terms_multitape.MultiTapeState)
@@ -7628,6 +7641,7 @@ def automata.multi_tape_builder.MultiTapeStatePathRemap.new
       (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
   ok
     {
+      tape_nos := v,
       remap_counter_start,
       void_state_paths := bs,
       halt_state_paths := bs,
@@ -7636,7 +7650,7 @@ def automata.multi_tape_builder.MultiTapeStatePathRemap.new
     }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_counter_start]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 210:4-212:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 213:4-215:5
     Visibility: public -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.impl.remap_counter_start
@@ -7646,7 +7660,7 @@ def
   ok self.remap_counter_start
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::num_normal_remaps]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 214:4-216:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 217:4-219:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeStatePathRemap.num_normal_remaps
   (self : automata.multi_tape_builder.MultiTapeStatePathRemap) :
@@ -7655,7 +7669,7 @@ def automata.multi_tape_builder.MultiTapeStatePathRemap.num_normal_remaps
   indexmap.map.IndexMap.len self.tape_state_path_remap
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::num_void_remaps]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 218:4-220:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 221:4-223:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeStatePathRemap.num_void_remaps
   (self : automata.multi_tape_builder.MultiTapeStatePathRemap) :
@@ -7665,7 +7679,7 @@ def automata.multi_tape_builder.MultiTapeStatePathRemap.num_void_remaps
     alloc.alloc.Global.Insts.CoreAllocAllocatorClone self.void_state_paths
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::num_halt_remaps]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 222:4-224:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 225:4-227:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeStatePathRemap.num_halt_remaps
   (self : automata.multi_tape_builder.MultiTapeStatePathRemap) :
@@ -7675,7 +7689,7 @@ def automata.multi_tape_builder.MultiTapeStatePathRemap.num_halt_remaps
     alloc.alloc.Global.Insts.CoreAllocAllocatorClone self.halt_state_paths
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_counter_end]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 226:4-228:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 229:4-231:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end
   (self : automata.multi_tape_builder.MultiTapeStatePathRemap) :
@@ -7687,7 +7701,7 @@ def automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end
   self.remap_counter_start + i1
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::next_free_counter]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 230:4-232:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 233:4-235:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeStatePathRemap.next_free_counter
   (self : automata.multi_tape_builder.MultiTapeStatePathRemap) :
@@ -7698,7 +7712,7 @@ def automata.multi_tape_builder.MultiTapeStatePathRemap.next_free_counter
   i + 1#u32
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::tape_state_path_remap]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 234:4-236:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 237:4-239:5
     Visibility: public -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.impl.tape_state_path_remap
@@ -7710,7 +7724,7 @@ def
   ok self.tape_state_path_remap
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::void_state_paths]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 238:4-240:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 241:4-243:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeStatePathRemap.impl.void_state_paths
   (self : automata.multi_tape_builder.MultiTapeStatePathRemap) :
@@ -7720,7 +7734,7 @@ def automata.multi_tape_builder.MultiTapeStatePathRemap.impl.void_state_paths
   ok self.void_state_paths
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::halt_state_paths]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 242:4-244:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 245:4-247:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeStatePathRemap.impl.halt_state_paths
   (self : automata.multi_tape_builder.MultiTapeStatePathRemap) :
@@ -7730,7 +7744,7 @@ def automata.multi_tape_builder.MultiTapeStatePathRemap.impl.halt_state_paths
   ok self.halt_state_paths
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_void_path::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_void_path::{closure}<'_0>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 249:24-249:67 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 252:24-252:67 -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.is_void_path.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateBool.call_mut
   (c :
@@ -7742,7 +7756,7 @@ def
   ok (tupled_args.tape_cell_state = automata.rule_generator.VOID_STATE, ())
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_void_path::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_void_path::{closure}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 249:24-249:67 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 252:24-252:67 -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.is_void_path.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeStateBool.call_once
   (c :
@@ -7756,7 +7770,7 @@ def
   ok b
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_void_path::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_void_path::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 249:24-249:67 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 252:24-252:67 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.is_void_path.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeStateBool
@@ -7768,7 +7782,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_void_path::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_void_path::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 249:24-249:67 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 252:24-252:67 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.is_void_path.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateBool
@@ -7782,7 +7796,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_void_path]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 248:4-250:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 251:4-253:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeStatePathRemap.is_void_path
   (path : Slice automata.terms_multitape.MultiTapeState) : Result Bool := do
@@ -7800,7 +7814,7 @@ def automata.multi_tape_builder.MultiTapeStatePathRemap.is_void_path
 def automata.rule_generator.HALT_STATE : Std.U32 := 1#u32
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_halt_path::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_halt_path::{closure}<'_0>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 255:24-255:67 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 258:24-258:67 -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.is_halt_path.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateBool.call_mut
   (c :
@@ -7812,7 +7826,7 @@ def
   ok (tupled_args.tape_cell_state = automata.rule_generator.HALT_STATE, ())
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_halt_path::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_halt_path::{closure}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 255:24-255:67 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 258:24-258:67 -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.is_halt_path.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeStateBool.call_once
   (c :
@@ -7826,7 +7840,7 @@ def
   ok b
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_halt_path::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_halt_path::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 255:24-255:67 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 258:24-258:67 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.is_halt_path.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeStateBool
@@ -7838,7 +7852,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_halt_path::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_halt_path::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 255:24-255:67 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 258:24-258:67 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.is_halt_path.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateBool
@@ -7852,7 +7866,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_halt_path]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 254:4-256:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 257:4-259:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeStatePathRemap.is_halt_path
   (path : Slice automata.terms_multitape.MultiTapeState) : Result Bool := do
@@ -7862,6 +7876,26 @@ def automata.multi_tape_builder.MultiTapeStatePathRemap.is_halt_path
       automata.multi_tape_builder.MultiTapeStatePathRemap.is_halt_path.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateBool
       i ()
   ok b
+
+/-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::get_tape_nos]:
+    Source: 'src/automata/multi_tape_builder.rs', lines 261:4-263:5
+    Visibility: public -/
+def automata.multi_tape_builder.MultiTapeStatePathRemap.get_tape_nos
+  (self : automata.multi_tape_builder.MultiTapeStatePathRemap) :
+  Result (alloc.vec.Vec Std.U16)
+  := do
+  ok self.tape_nos
+
+/-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::has_tape_no]:
+    Source: 'src/automata/multi_tape_builder.rs', lines 264:4-266:5
+    Visibility: public -/
+def automata.multi_tape_builder.MultiTapeStatePathRemap.has_tape_no
+  (self : automata.multi_tape_builder.MultiTapeStatePathRemap)
+  (tape_no : Std.U16) :
+  Result Bool
+  := do
+  let s := alloc.vec.Vec.deref self.tape_nos
+  core.slice.Slice.contains core.cmp.PartialEqU16 s tape_no
 
 /-- [automata_builder::automata::terms_multitape::{impl core::cmp::Ord for automata_builder::automata::terms_multitape::MultiTapeState}::cmp]:
     Source: 'src/automata/terms_multitape.rs', lines 20:39-20:42
@@ -7921,13 +7955,133 @@ impl_def automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd :
     automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
 }
 
+/-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::insert_overlap_path]: loop 0:
+    Source: 'src/automata/multi_tape_builder.rs', lines 275:8-297:5
+    Visibility: public -/
+@[rust_loop]
+def
+  automata.multi_tape_builder.MultiTapeStatePathRemap.insert_overlap_path_loop
+  (iter : core.slice.iter.Iter automata.terms_multitape.MultiTapeState)
+  (v : alloc.vec.Vec Std.U16) (i : Std.U32)
+  (bs : alloc.collections.btree.set.BTreeSet (alloc.vec.Vec
+  automata.terms_multitape.MultiTapeState) alloc.alloc.Global)
+  (bs1 : alloc.collections.btree.set.BTreeSet (alloc.vec.Vec
+  automata.terms_multitape.MultiTapeState) alloc.alloc.Global)
+  (im : indexmap.map.IndexMap (alloc.vec.Vec
+  automata.terms_multitape.MultiTapeState) Std.U32 std.hash.random.RandomState)
+  (hm : std.collections.hash.map.HashMap Std.U32 (alloc.vec.Vec
+  automata.terms_multitape.MultiTapeState) std.hash.random.RandomState
+  alloc.alloc.Global)
+  (path : alloc.vec.Vec automata.terms_multitape.MultiTapeState) :
+  Result ((core.result.Result (Option Std.U32) String) ×
+    (alloc.collections.btree.set.BTreeSet (alloc.vec.Vec
+    automata.terms_multitape.MultiTapeState) alloc.alloc.Global) ×
+    (alloc.collections.btree.set.BTreeSet (alloc.vec.Vec
+    automata.terms_multitape.MultiTapeState) alloc.alloc.Global) ×
+    (indexmap.map.IndexMap (alloc.vec.Vec
+    automata.terms_multitape.MultiTapeState) Std.U32
+    std.hash.random.RandomState) × (std.collections.hash.map.HashMap Std.U32
+    (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
+    std.hash.random.RandomState alloc.alloc.Global))
+  := do
+  let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
+  match o with
+  | none =>
+    let s := alloc.vec.Vec.deref path
+    let b ←
+      automata.multi_tape_builder.MultiTapeStatePathRemap.is_halt_path s
+    if b
+    then
+      let (_, bs2) ←
+        alloc.collections.btree.set.BTreeSet.insert
+          alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+          (alloc.vec.Vec.Insts.CoreCmpOrd alloc.alloc.Global
+          automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd) bs1 path
+      ok (core.result.Result.Ok (some automata.rule_generator.HALT_STATE), bs,
+        bs2, im, hm)
+    else
+      let s1 := alloc.vec.Vec.deref path
+      let b1 ←
+        automata.multi_tape_builder.MultiTapeStatePathRemap.is_void_path s1
+      if b1
+      then
+        let (_, bs2) ←
+          alloc.collections.btree.set.BTreeSet.insert
+            alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+            (alloc.vec.Vec.Insts.CoreCmpOrd alloc.alloc.Global
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd) bs path
+        ok (core.result.Result.Ok (some automata.rule_generator.VOID_STATE),
+          bs2, bs1, im, hm)
+      else
+        let new_tape_state ←
+          automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end
+            {
+              tape_nos := v,
+              remap_counter_start := i,
+              void_state_paths := bs,
+              halt_state_paths := bs1,
+              tape_state_path_remap := im,
+              rev_state_path_remap := hm
+            }
+        let v1 ←
+          alloc.vec.CloneVec.clone
+            automata.terms_multitape.MultiTapeState.Insts.CoreCloneClone path
+        let (_, im1) ←
+          indexmap.map.IndexMap.insert (alloc.vec.Vec.Insts.CoreHashHash
+            alloc.alloc.Global
+            automata.terms_multitape.MultiTapeState.Insts.CoreHashHash)
+            (alloc.vec.Vec.Insts.CoreCmpEq alloc.alloc.Global
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpEq)
+            std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+            im v1 new_tape_state
+        let (_, hm1) ←
+          std.collections.hash.map.HashMap.insert core.cmp.EqU32
+            U32.Insts.CoreHashHash
+            std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+            hm new_tape_state path
+        ok (core.result.Result.Ok (some new_tape_state), bs, bs1, im1, hm1)
+  | some multi_tape_state =>
+    let b ←
+      automata.multi_tape_builder.MultiTapeStatePathRemap.has_tape_no
+        {
+          tape_nos := v,
+          remap_counter_start := i,
+          void_state_paths := bs,
+          halt_state_paths := bs1,
+          tape_state_path_remap := im,
+          rev_state_path_remap := hm
+        } multi_tape_state.tape_no
+    if b
+    then
+      automata.multi_tape_builder.MultiTapeStatePathRemap.insert_overlap_path_loop
+        iter1 v i bs bs1 im hm path
+    else
+      let a ←
+        core.fmt.rt.Argument.new_debug (core.fmt.DebugVec
+          automata.terms_multitape.MultiTapeState.Insts.CoreFmtDebug) path
+      let a1 ←
+        core.fmt.rt.Argument.new_display U16.Insts.CoreFmtDisplay
+          multi_tape_state.tape_no
+      let a2 ←
+        core.fmt.Arguments.new
+          (Array.make 31#usize [
+            5#u8, 80#u8, 97#u8, 116#u8, 104#u8, 32#u8, 192#u8, 21#u8, 32#u8,
+            104#u8, 97#u8, 115#u8, 32#u8, 105#u8, 110#u8, 118#u8, 97#u8,
+            108#u8, 105#u8, 100#u8, 32#u8, 116#u8, 97#u8, 112#u8, 101#u8,
+            95#u8, 110#u8, 111#u8, 32#u8, 192#u8, 0#u8
+            ]) (Array.make 2#usize [ a, a1 ])
+      let s ← alloc.fmt.format a2
+      let s1 ← core.hint.must_use s
+      ok (core.result.Result.Err s1, bs, bs1, im, hm)
+partial_fixpoint
+
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::insert_overlap_path]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 259:4-275:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 269:4-297:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeStatePathRemap.insert_overlap_path
   (self : automata.multi_tape_builder.MultiTapeStatePathRemap)
   (path : alloc.vec.Vec automata.terms_multitape.MultiTapeState) :
-  Result ((Option Std.U32) ×
+  Result ((core.result.Result (Option Std.U32) String) ×
     automata.multi_tape_builder.MultiTapeStatePathRemap)
   := do
   let b ←
@@ -7942,60 +8096,27 @@ def automata.multi_tape_builder.MultiTapeStatePathRemap.insert_overlap_path
       automata.terms_multitape.MultiTapeState))) self.tape_state_path_remap
       path
   if b
-  then ok (none, self)
+  then ok (core.result.Result.Ok none, self)
   else
     let s := alloc.vec.Vec.deref path
-    let b1 ←
-      automata.multi_tape_builder.MultiTapeStatePathRemap.is_halt_path s
-    if b1
-    then
-      let (_, bs) ←
-        alloc.collections.btree.set.BTreeSet.insert
-          alloc.alloc.Global.Insts.CoreAllocAllocatorClone
-          (alloc.vec.Vec.Insts.CoreCmpOrd alloc.alloc.Global
-          automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd)
-          self.halt_state_paths path
-      ok (some automata.rule_generator.HALT_STATE,
-        { self with halt_state_paths := bs })
-    else
-      let s1 := alloc.vec.Vec.deref path
-      let b2 ←
-        automata.multi_tape_builder.MultiTapeStatePathRemap.is_void_path s1
-      if b2
-      then
-        let (_, bs) ←
-          alloc.collections.btree.set.BTreeSet.insert
-            alloc.alloc.Global.Insts.CoreAllocAllocatorClone
-            (alloc.vec.Vec.Insts.CoreCmpOrd alloc.alloc.Global
-            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd)
-            self.void_state_paths path
-        ok (some automata.rule_generator.VOID_STATE,
-          { self with void_state_paths := bs })
-      else
-        let new_tape_state ←
-          automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end
-            self
-        let v ←
-          alloc.vec.CloneVec.clone
-            automata.terms_multitape.MultiTapeState.Insts.CoreCloneClone path
-        let (_, im) ←
-          indexmap.map.IndexMap.insert (alloc.vec.Vec.Insts.CoreHashHash
-            alloc.alloc.Global
-            automata.terms_multitape.MultiTapeState.Insts.CoreHashHash)
-            (alloc.vec.Vec.Insts.CoreCmpEq alloc.alloc.Global
-            automata.terms_multitape.MultiTapeState.Insts.CoreCmpEq)
-            std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
-            self.tape_state_path_remap v new_tape_state
-        let (_, hm) ←
-          std.collections.hash.map.HashMap.insert core.cmp.EqU32
-            U32.Insts.CoreHashHash
-            std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
-            self.rev_state_path_remap new_tape_state path
-        ok (some new_tape_state,
-          { self with tape_state_path_remap := im, rev_state_path_remap := hm })
+    let iter ← core.slice.Slice.iter s
+    let (r, bs, bs1, im, hm) ←
+      automata.multi_tape_builder.MultiTapeStatePathRemap.insert_overlap_path_loop
+        iter self.tape_nos self.remap_counter_start self.void_state_paths
+        self.halt_state_paths self.tape_state_path_remap
+        self.rev_state_path_remap path
+    ok (r,
+      {
+        self
+          with
+          void_state_paths := bs,
+          halt_state_paths := bs1,
+          tape_state_path_remap := im,
+          rev_state_path_remap := hm
+      })
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap::{impl core::ops::function::FnOnce<(), automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap::{closure#1}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 296:24-299:14 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 318:24-321:14 -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap.closure_1.Insts.CoreOpsFunctionFnOnceTupleCompileTapesError.call_once
   (c : automata.multi_tape_builder.MultiTapeStatePathRemap.remap.closure_1)
@@ -8022,7 +8143,7 @@ def
   ok (automata.multi_tape_builder.CompileTapesError.MissingRemap s1)
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap::{impl core::ops::function::FnOnce<(), automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap::{closure#1}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 296:24-299:14 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 318:24-321:14 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap.closure_1.Insts.CoreOpsFunctionFnOnceTupleCompileTapesError
@@ -8063,7 +8184,7 @@ def automata.terms_multitape.MultiTapeState.Insts.CoreFmtDisplay :
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), alloc::string::String> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap::{closure}<'_0>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 289:17-289:42 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 311:17-311:42 -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateString.call_mut
   (c : automata.multi_tape_builder.MultiTapeStatePathRemap.remap.closure)
@@ -8077,7 +8198,7 @@ def
   ok (s, ())
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), alloc::string::String> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap::{closure}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 289:17-289:42 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 311:17-311:42 -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeStateString.call_once
   (c : automata.multi_tape_builder.MultiTapeStatePathRemap.remap.closure)
@@ -8090,7 +8211,7 @@ def
   ok s
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), alloc::string::String> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 289:17-289:42 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 311:17-311:42 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeStateString
@@ -8102,7 +8223,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), alloc::string::String> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 289:17-289:42 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 311:17-311:42 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateString
@@ -8116,7 +8237,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 279:4-300:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 301:4-322:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeStatePathRemap.remap
   (self : automata.multi_tape_builder.MultiTapeStatePathRemap)
@@ -8169,7 +8290,7 @@ def automata.multi_tape_builder.MultiTapeStatePathRemap.remap
         o1 state_path_str
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::rev_lookup::{impl core::ops::function::FnOnce<(), automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::rev_lookup::{closure}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 319:24-321:14 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 341:24-343:14 -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.rev_lookup.closure.Insts.CoreOpsFunctionFnOnceTupleCompileTapesError.call_once
   (c : automata.multi_tape_builder.MultiTapeStatePathRemap.rev_lookup.closure)
@@ -8190,7 +8311,7 @@ def
   ok (automata.multi_tape_builder.CompileTapesError.MissingRemap s1)
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::rev_lookup::{impl core::ops::function::FnOnce<(), automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::rev_lookup::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 319:24-321:14 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 341:24-343:14 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.rev_lookup.closure.Insts.CoreOpsFunctionFnOnceTupleCompileTapesError
@@ -8202,7 +8323,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::rev_lookup]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 303:4-322:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 325:4-344:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeStatePathRemap.rev_lookup
   (self : automata.multi_tape_builder.MultiTapeStatePathRemap)
@@ -8223,7 +8344,7 @@ def automata.terms_multitape.MultiTapeState.to_multi_tape_cell_state
   ok (self.tape_no, self.tape_cell_state)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_term_to_multi_tape::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), automata_builder::automata::terms_multitape::MultiTapeTerm> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_term_to_multi_tape::{closure}<'_0, '_1>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 355:17-355:94 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 377:17-377:94 -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap_term_to_multi_tape.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateMultiTapeTerm.call_mut
   (c :
@@ -8239,7 +8360,7 @@ def
   ok (mtt, c)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_term_to_multi_tape::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), automata_builder::automata::terms_multitape::MultiTapeTerm> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_term_to_multi_tape::{closure}<'_0, '_1>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 355:17-355:94 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 377:17-377:94 -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap_term_to_multi_tape.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeStateMultiTapeTerm.call_once
   (c :
@@ -8253,7 +8374,7 @@ def
   ok mtt
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_term_to_multi_tape::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), automata_builder::automata::terms_multitape::MultiTapeTerm> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_term_to_multi_tape::{closure}<'_0, '_1>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 355:17-355:94 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 377:17-377:94 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap_term_to_multi_tape.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeStateMultiTapeTerm
@@ -8266,7 +8387,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_term_to_multi_tape::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), automata_builder::automata::terms_multitape::MultiTapeTerm> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_term_to_multi_tape::{closure}<'_0, '_1>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 355:17-355:94 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 377:17-377:94 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap_term_to_multi_tape.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateMultiTapeTerm
@@ -8281,7 +8402,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_term_to_multi_tape]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 348:4-358:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 370:4-380:5
     Visibility: public -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap_term_to_multi_tape
@@ -8457,7 +8578,7 @@ def automata.terms_multitape.MultiTapeProduct.set_annotation
   ok { self with _annotation := annotation }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_single_tape_terms]: loop 0:
-    Source: 'src/automata/multi_tape_builder.rs', lines 364:8-370:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 386:8-392:5
     Visibility: public -/
 @[rust_loop]
 def
@@ -8498,7 +8619,7 @@ def
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_single_tape_terms]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 360:4-370:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 382:4-392:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeStatePathRemap.remap_single_tape_terms
   (self : automata.multi_tape_builder.MultiTapeStatePathRemap)
@@ -8533,7 +8654,7 @@ def automata.terms_multitape.MultiTapeState.new
   ok { tape_no, tape_cell_state }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeTerm,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{closure#1}<'_0>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 386:17-386:71 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 408:17-408:71 -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap_from_product_to_term.closure_1.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeTermMultiTapeState.call_mut
   (c :
@@ -8547,7 +8668,7 @@ def
   ok (mts, ())
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeTerm,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{closure#1}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 386:17-386:71 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 408:17-408:71 -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap_from_product_to_term.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeTermMultiTapeState.call_once
   (c :
@@ -8561,7 +8682,7 @@ def
   ok mts
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeTerm,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{closure#1}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 386:17-386:71 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 408:17-408:71 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap_from_product_to_term.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeTermMultiTapeState
@@ -8574,7 +8695,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeTerm,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{closure#1}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 386:17-386:71 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 408:17-408:71 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap_from_product_to_term.closure_1.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeTermMultiTapeState
@@ -8589,7 +8710,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeTerm,), i64> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{closure}<'_0>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 375:65-375:85 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 397:65-397:85 -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap_from_product_to_term.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeTermI64.call_mut
   (c :
@@ -8601,7 +8722,7 @@ def
   ok (tupled_args.position, ())
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeTerm,), i64> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{closure}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 375:65-375:85 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 397:65-397:85 -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap_from_product_to_term.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeTermI64.call_once
   (c :
@@ -8615,7 +8736,7 @@ def
   ok i
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeTerm,), i64> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 375:65-375:85 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 397:65-397:85 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap_from_product_to_term.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeTermI64
@@ -8627,7 +8748,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeTerm,), i64> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 375:65-375:85 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 397:65-397:85 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap_from_product_to_term.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeTermI64
@@ -8641,7 +8762,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 374:4-389:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 396:4-411:5
     Visibility: public -/
 def
   automata.multi_tape_builder.MultiTapeStatePathRemap.remap_from_product_to_term
@@ -8812,7 +8933,7 @@ def automata.rule_generator.AutomataTransitionsGroup.Insts.CoreFmtDebug :
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::fmt::Debug for automata_builder::automata::multi_tape_builder::CompileTapesResult}::fmt]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 393:9-393:14
+    Source: 'src/automata/multi_tape_builder.rs', lines 415:9-415:14
     Visibility: public -/
 def automata.multi_tape_builder.CompileTapesResult.Insts.CoreFmtDebug.fmt
   (self : automata.multi_tape_builder.CompileTapesResult)
@@ -8835,7 +8956,7 @@ def automata.multi_tape_builder.CompileTapesResult.Insts.CoreFmtDebug.fmt
     "num_unrepresentable_products") dyn2
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::fmt::Debug for automata_builder::automata::multi_tape_builder::CompileTapesResult}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 393:9-393:14 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 415:9-415:14 -/
 @[reducible]
 def automata.multi_tape_builder.CompileTapesResult.Insts.CoreFmtDebug :
   core.fmt.Debug automata.multi_tape_builder.CompileTapesResult := {
@@ -8907,7 +9028,7 @@ def automata.rule_generator.AutomataTransitionsGroup.Insts.CoreCloneClone.clone
   ok { num_states := o, transitions_map := hm, transitions := v }
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::clone::Clone for automata_builder::automata::multi_tape_builder::CompileTapesResult}::clone]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 393:16-393:21
+    Source: 'src/automata/multi_tape_builder.rs', lines 415:16-415:21
     Visibility: public -/
 def automata.multi_tape_builder.CompileTapesResult.Insts.CoreCloneClone.clone
   (self : automata.multi_tape_builder.CompileTapesResult) :
@@ -8929,7 +9050,7 @@ def automata.multi_tape_builder.CompileTapesResult.Insts.CoreCloneClone.clone
     }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::clone::Clone for automata_builder::automata::multi_tape_builder::CompileTapesResult}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 393:16-393:21 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 415:16-415:21 -/
 @[reducible]
 def automata.multi_tape_builder.CompileTapesResult.Insts.CoreCloneClone :
   core.clone.Clone automata.multi_tape_builder.CompileTapesResult := {
@@ -8938,7 +9059,7 @@ def automata.multi_tape_builder.CompileTapesResult.Insts.CoreCloneClone :
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::CompileTapesResult}::count_unique_states]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 401:4-403:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 423:4-425:5
     Visibility: public -/
 def automata.multi_tape_builder.CompileTapesResult.count_unique_states
   (self : automata.multi_tape_builder.CompileTapesResult) :
@@ -9036,7 +9157,7 @@ def automata.product_writes_map.ProductWritesMap.Insts.CoreFmtDebug :
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::fmt::Debug for automata_builder::automata::multi_tape_builder::TransitionOptimizations}::fmt]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 409:9-409:14
+    Source: 'src/automata/multi_tape_builder.rs', lines 431:9-431:14
     Visibility: public -/
 def automata.multi_tape_builder.TransitionOptimizations.Insts.CoreFmtDebug.fmt
   (self : automata.multi_tape_builder.TransitionOptimizations)
@@ -9059,7 +9180,7 @@ def automata.multi_tape_builder.TransitionOptimizations.Insts.CoreFmtDebug.fmt
     "new_prod_to_state_map") dyn1 (toStr "whitelist_overlaps") dyn2
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::fmt::Debug for automata_builder::automata::multi_tape_builder::TransitionOptimizations}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 409:9-409:14 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 431:9-431:14 -/
 @[reducible]
 def automata.multi_tape_builder.TransitionOptimizations.Insts.CoreFmtDebug :
   core.fmt.Debug automata.multi_tape_builder.TransitionOptimizations := {
@@ -9087,7 +9208,7 @@ def automata.tape_overlaps.TapeOverlaps.Insts.CoreCloneClone.clone
   ok { overlaps := bm }
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::clone::Clone for automata_builder::automata::multi_tape_builder::TransitionOptimizations}::clone]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 409:16-409:21
+    Source: 'src/automata/multi_tape_builder.rs', lines 431:16-431:21
     Visibility: public -/
 def
   automata.multi_tape_builder.TransitionOptimizations.Insts.CoreCloneClone.clone
@@ -9112,7 +9233,7 @@ def
     }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::clone::Clone for automata_builder::automata::multi_tape_builder::TransitionOptimizations}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 409:16-409:21 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 431:16-431:21 -/
 @[reducible]
 def automata.multi_tape_builder.TransitionOptimizations.Insts.CoreCloneClone :
   core.clone.Clone automata.multi_tape_builder.TransitionOptimizations := {
@@ -9152,7 +9273,7 @@ def automata.tape_overlaps_fsm.TapeOverlapsFSMState.get_all_states
   ok self.all_states
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{closure}::{impl core::ops::function::FnMut<(&'_2 usize,), &'_3 alloc::collections::btree::set::BTreeSet<automata_builder::automata::terms_multitape::MultiTapeState, alloc::alloc::Global>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{closure}::{closure}<'a, '_1, '_2, '_3, '_4>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 444:25-444:94 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 466:25-466:94 -/
 def
   automata.multi_tape_builder.RepresentabilityIndex.new.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared1UsizeShared2BTreeSetMultiTapeStateGlobal.call_mut
   (c : automata.multi_tape_builder.RepresentabilityIndex.new.closure.closure)
@@ -9167,7 +9288,7 @@ def
   ok (bs, c)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{closure}::{impl core::ops::function::FnOnce<(&'_2 usize,), &'_3 alloc::collections::btree::set::BTreeSet<automata_builder::automata::terms_multitape::MultiTapeState, alloc::alloc::Global>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{closure}::{closure}<'a, '_1, '_2, '_3, '_4>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 444:25-444:94 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 466:25-466:94 -/
 def
   automata.multi_tape_builder.RepresentabilityIndex.new.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared1UsizeShared2BTreeSetMultiTapeStateGlobal.call_once
   (c : automata.multi_tape_builder.RepresentabilityIndex.new.closure.closure)
@@ -9181,7 +9302,7 @@ def
   ok bs
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{closure}::{impl core::ops::function::FnOnce<(&'_2 usize,), &'_3 alloc::collections::btree::set::BTreeSet<automata_builder::automata::terms_multitape::MultiTapeState, alloc::alloc::Global>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{closure}::{closure}<'a, '_1, '_2, '_3, '_4>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 444:25-444:94 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 466:25-466:94 -/
 @[reducible]
 def
   automata.multi_tape_builder.RepresentabilityIndex.new.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared1UsizeShared2BTreeSetMultiTapeStateGlobal
@@ -9194,7 +9315,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{closure}::{impl core::ops::function::FnMut<(&'_2 usize,), &'_3 alloc::collections::btree::set::BTreeSet<automata_builder::automata::terms_multitape::MultiTapeState, alloc::alloc::Global>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{closure}::{closure}<'a, '_1, '_2, '_3, '_4>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 444:25-444:94 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 466:25-466:94 -/
 @[reducible]
 def
   automata.multi_tape_builder.RepresentabilityIndex.new.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared1UsizeShared2BTreeSetMultiTapeStateGlobal
@@ -9209,7 +9330,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{impl core::ops::function::FnMut<((&'_2 automata_builder::automata::terms_multitape::MultiTapeProduct, &'_3 alloc::vec::Vec<usize>),), (&'_4 [automata_builder::automata::terms_multitape::MultiTapeTerm], alloc::vec::Vec<&'_5 alloc::collections::btree::set::BTreeSet<automata_builder::automata::terms_multitape::MultiTapeState, alloc::alloc::Global>>)> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{closure}<'a, '_1, '_2, '_3, '_4, '_5, '_6>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 441:17-447:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 463:17-469:13 -/
 def
   automata.multi_tape_builder.RepresentabilityIndex.new.closure.Insts.CoreOpsFunctionFnMutTuplePairShared1MultiTapeProductShared2VecUsizePairShared3SliceMultiTapeTermVecShared4BTreeSetMultiTapeStateGlobal.call_mut
   (c : automata.multi_tape_builder.RepresentabilityIndex.new.closure)
@@ -9223,7 +9344,7 @@ def
   sorry
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{impl core::ops::function::FnOnce<((&'_2 automata_builder::automata::terms_multitape::MultiTapeProduct, &'_3 alloc::vec::Vec<usize>),), (&'_4 [automata_builder::automata::terms_multitape::MultiTapeTerm], alloc::vec::Vec<&'_5 alloc::collections::btree::set::BTreeSet<automata_builder::automata::terms_multitape::MultiTapeState, alloc::alloc::Global>>)> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{closure}<'a, '_1, '_2, '_3, '_4, '_5, '_6>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 441:17-447:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 463:17-469:13 -/
 def
   automata.multi_tape_builder.RepresentabilityIndex.new.closure.Insts.CoreOpsFunctionFnOnceTuplePairShared1MultiTapeProductShared2VecUsizePairShared3SliceMultiTapeTermVecShared4BTreeSetMultiTapeStateGlobal.call_once
   (c : automata.multi_tape_builder.RepresentabilityIndex.new.closure)
@@ -9239,7 +9360,7 @@ def
   ok (s, v)
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{impl core::ops::function::FnOnce<((&'_2 automata_builder::automata::terms_multitape::MultiTapeProduct, &'_3 alloc::vec::Vec<usize>),), (&'_4 [automata_builder::automata::terms_multitape::MultiTapeTerm], alloc::vec::Vec<&'_5 alloc::collections::btree::set::BTreeSet<automata_builder::automata::terms_multitape::MultiTapeState, alloc::alloc::Global>>)> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{closure}<'a, '_1, '_2, '_3, '_4, '_5, '_6>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 441:17-447:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 463:17-469:13 -/
 @[reducible]
 def
   automata.multi_tape_builder.RepresentabilityIndex.new.closure.Insts.CoreOpsFunctionFnOnceTuplePairShared1MultiTapeProductShared2VecUsizePairShared3SliceMultiTapeTermVecShared4BTreeSetMultiTapeStateGlobal
@@ -9254,7 +9375,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{impl core::ops::function::FnMut<((&'_2 automata_builder::automata::terms_multitape::MultiTapeProduct, &'_3 alloc::vec::Vec<usize>),), (&'_4 [automata_builder::automata::terms_multitape::MultiTapeTerm], alloc::vec::Vec<&'_5 alloc::collections::btree::set::BTreeSet<automata_builder::automata::terms_multitape::MultiTapeState, alloc::alloc::Global>>)> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{closure}<'a, '_1, '_2, '_3, '_4, '_5, '_6>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 441:17-447:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 463:17-469:13 -/
 @[reducible]
 def
   automata.multi_tape_builder.RepresentabilityIndex.new.closure.Insts.CoreOpsFunctionFnMutTuplePairShared1MultiTapeProductShared2VecUsizePairShared3SliceMultiTapeTermVecShared4BTreeSetMultiTapeStateGlobal
@@ -9271,7 +9392,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 437:4-450:5 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 459:4-472:5 -/
 def automata.multi_tape_builder.RepresentabilityIndex.new
   (tape_overlaps_fsm : automata.tape_overlaps_fsm.TapeOverlapsFSM) :
   Result automata.multi_tape_builder.RepresentabilityIndex
@@ -9404,7 +9525,7 @@ def automata.multi_tape_product_trie.terms_satisfiable_with
   automata.multi_tape_product_trie.terms_satisfiable_with_loop iter self_terms
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::is_representable::{impl core::ops::function::FnMut<(&'_2 automata_builder::automata::terms_multitape::MultiTapeTerm,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::is_representable::{closure}<'a, '_1, '_2>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 459:17-459:71 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 481:17-481:71 -/
 def
   automata.multi_tape_builder.RepresentabilityIndex.is_representable.closure.Insts.CoreOpsFunctionFnMutTupleShared1MultiTapeTermMultiTapeState.call_mut
   (c :
@@ -9418,7 +9539,7 @@ def
   ok (mts, ())
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::is_representable::{impl core::ops::function::FnOnce<(&'_2 automata_builder::automata::terms_multitape::MultiTapeTerm,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::is_representable::{closure}<'a, '_1, '_2>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 459:17-459:71 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 481:17-481:71 -/
 def
   automata.multi_tape_builder.RepresentabilityIndex.is_representable.closure.Insts.CoreOpsFunctionFnOnceTupleShared1MultiTapeTermMultiTapeState.call_once
   (c :
@@ -9432,7 +9553,7 @@ def
   ok mts
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::is_representable::{impl core::ops::function::FnOnce<(&'_2 automata_builder::automata::terms_multitape::MultiTapeTerm,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::is_representable::{closure}<'a, '_1, '_2>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 459:17-459:71 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 481:17-481:71 -/
 @[reducible]
 def
   automata.multi_tape_builder.RepresentabilityIndex.is_representable.closure.Insts.CoreOpsFunctionFnOnceTupleShared1MultiTapeTermMultiTapeState
@@ -9445,7 +9566,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::is_representable::{impl core::ops::function::FnMut<(&'_2 automata_builder::automata::terms_multitape::MultiTapeTerm,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::is_representable::{closure}<'a, '_1, '_2>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 459:17-459:71 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 481:17-481:71 -/
 @[reducible]
 def
   automata.multi_tape_builder.RepresentabilityIndex.is_representable.closure.Insts.CoreOpsFunctionFnMutTupleShared1MultiTapeTermMultiTapeState
@@ -9460,7 +9581,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::cartesian_product]: loop 2:
-    Source: 'src/automata/multi_tape_builder.rs', lines 483:12-487:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 505:12-509:13 -/
 @[rust_loop]
 def automata.multi_tape_builder.cartesian_product_loop0_loop0_loop0
   {T : Type _} (corecloneCloneInst : core.clone.Clone T)
@@ -9481,7 +9602,7 @@ def automata.multi_tape_builder.cartesian_product_loop0_loop0_loop0
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::cartesian_product]: loop 1:
-    Source: 'src/automata/multi_tape_builder.rs', lines 482:8-488:9 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 504:8-510:9 -/
 @[rust_loop]
 def automata.multi_tape_builder.cartesian_product_loop0_loop0
   {T : Type _} (corecloneCloneInst : core.clone.Clone T)
@@ -9503,7 +9624,7 @@ def automata.multi_tape_builder.cartesian_product_loop0_loop0
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::cartesian_product]: loop 0:
-    Source: 'src/automata/multi_tape_builder.rs', lines 480:4-490:5 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 502:4-512:5 -/
 @[rust_loop]
 def automata.multi_tape_builder.cartesian_product_loop0
   {T : Type _} (corecloneCloneInst : core.clone.Clone T)
@@ -9529,7 +9650,7 @@ def automata.multi_tape_builder.cartesian_product_loop0
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::cartesian_product]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 478:0-492:1 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 500:0-514:1 -/
 def automata.multi_tape_builder.cartesian_product
   {T : Type _} (corecloneCloneInst : core.clone.Clone T)
   (sequences : Slice (alloc.vec.Vec T)) :
@@ -9588,7 +9709,7 @@ def automata.multi_tape_transition.MultiTapeTransitionsGroup.Insts.CoreFmtDebug
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::fmt::Debug for automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::fmt]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 495:9-495:14
+    Source: 'src/automata/multi_tape_builder.rs', lines 517:9-517:14
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.Insts.CoreFmtDebug.fmt
   (self : automata.multi_tape_builder.MultiTapeBuilder)
@@ -9628,7 +9749,7 @@ def automata.multi_tape_builder.MultiTapeBuilder.Insts.CoreFmtDebug.fmt
     values
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::fmt::Debug for automata_builder::automata::multi_tape_builder::MultiTapeBuilder}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 495:9-495:14 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 517:9-517:14 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.Insts.CoreFmtDebug :
   core.fmt.Debug automata.multi_tape_builder.MultiTapeBuilder := {
@@ -9669,7 +9790,7 @@ def
     }
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::clone::Clone for automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::clone]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 495:16-495:21
+    Source: 'src/automata/multi_tape_builder.rs', lines 517:16-517:21
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.Insts.CoreCloneClone.clone
   (self : automata.multi_tape_builder.MultiTapeBuilder) :
@@ -9704,7 +9825,7 @@ def automata.multi_tape_builder.MultiTapeBuilder.Insts.CoreCloneClone.clone
     }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{impl core::clone::Clone for automata_builder::automata::multi_tape_builder::MultiTapeBuilder}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 495:16-495:21 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 517:16-517:21 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.Insts.CoreCloneClone :
   core.clone.Clone automata.multi_tape_builder.MultiTapeBuilder := {
@@ -10097,7 +10218,7 @@ def automata.tape_overlaps.TapeOverlaps.insert_direct_overlap
          ok (false, self3)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::declare_initial_group_overlaps]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 573:4-598:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 595:4-620:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.declare_initial_group_overlaps
   (self : automata.multi_tape_builder.MultiTapeBuilder)
@@ -10108,7 +10229,7 @@ def automata.multi_tape_builder.MultiTapeBuilder.declare_initial_group_overlaps
   sorry
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::from_parts::{impl core::ops::function::FnMut<(&'_0 u16,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::from_parts::{closure}<'_0>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 540:17-540:68 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 562:17-562:68 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.from_parts.closure.Insts.CoreOpsFunctionFnMutTupleShared0U16MultiTapeState.call_mut
   (c : automata.multi_tape_builder.MultiTapeBuilder.from_parts.closure)
@@ -10122,7 +10243,7 @@ def
   ok (mts, ())
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::from_parts::{impl core::ops::function::FnOnce<(&'_0 u16,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::from_parts::{closure}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 540:17-540:68 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 562:17-562:68 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.from_parts.closure.Insts.CoreOpsFunctionFnOnceTupleShared0U16MultiTapeState.call_once
   (c : automata.multi_tape_builder.MultiTapeBuilder.from_parts.closure)
@@ -10135,7 +10256,7 @@ def
   ok mts
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::from_parts::{impl core::ops::function::FnOnce<(&'_0 u16,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::from_parts::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 540:17-540:68 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 562:17-562:68 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.from_parts.closure.Insts.CoreOpsFunctionFnOnceTupleShared0U16MultiTapeState
@@ -10147,7 +10268,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::from_parts::{impl core::ops::function::FnMut<(&'_0 u16,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::from_parts::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 540:17-540:68 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 562:17-562:68 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.from_parts.closure.Insts.CoreOpsFunctionFnMutTupleShared0U16MultiTapeState
@@ -10161,7 +10282,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::from_parts]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 519:4-544:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 541:4-566:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.from_parts
   (prod_to_state_map : automata.product_writes_map.ProductWritesMap)
@@ -10201,7 +10322,7 @@ def automata.multi_tape_builder.MultiTapeBuilder.from_parts
     } void_overlap_states
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::new]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 508:4-517:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 530:4-539:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.new
   (automata : automata.multi_tape_automata.MultiTapeAutomata) :
@@ -10234,21 +10355,21 @@ def automata.multi_tape_builder.MultiTapeBuilder.new
   automata.multi_tape_builder.MultiTapeBuilder.from_parts pwm im1 mttg1 v i i1
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::leftmost_extent]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 546:4-548:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 568:4-570:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.impl.leftmost_extent
   (self : automata.multi_tape_builder.MultiTapeBuilder) : Result Std.I64 := do
   ok self.leftmost_extent
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::rightmost_extent]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 550:4-552:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 572:4-574:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.impl.rightmost_extent
   (self : automata.multi_tape_builder.MultiTapeBuilder) : Result Std.I64 := do
   ok self.rightmost_extent
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::get_tape_nos]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 554:4-556:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 576:4-578:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.get_tape_nos
   (self : automata.multi_tape_builder.MultiTapeBuilder) :
@@ -10257,7 +10378,7 @@ def automata.multi_tape_builder.MultiTapeBuilder.get_tape_nos
   alloc.vec.CloneVec.clone core.clone.CloneU16 self.tape_nos
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::get_prod_to_state_map]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 558:4-560:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 580:4-582:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.get_prod_to_state_map
   (self : automata.multi_tape_builder.MultiTapeBuilder) :
@@ -10266,7 +10387,7 @@ def automata.multi_tape_builder.MultiTapeBuilder.get_prod_to_state_map
   ok self.prod_to_state_map
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::get_initial_overlaps]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 562:4-564:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 584:4-586:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.get_initial_overlaps
   (self : automata.multi_tape_builder.MultiTapeBuilder) :
@@ -10355,7 +10476,7 @@ def automata.product_writes_map.ProductWritesMap.get
     product
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps::{impl core::ops::function::FnOnce<(), automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps::{closure#2}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 669:36-671:26 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 691:36-693:26 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_whitelist_overlaps.closure_2.Insts.CoreOpsFunctionFnOnceTupleCompileTapesError.call_once
   (c :
@@ -10379,7 +10500,7 @@ def
   ok (automata.multi_tape_builder.CompileTapesError.Invalid s1)
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps::{impl core::ops::function::FnOnce<(), automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps::{closure#2}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 669:36-671:26 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 691:36-693:26 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_whitelist_overlaps.closure_2.Insts.CoreOpsFunctionFnOnceTupleCompileTapesError
@@ -10391,7 +10512,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps::{impl core::ops::function::FnOnce<(&'_0 alloc::collections::btree::map::BTreeMap<u16, u32, alloc::alloc::Global>,), core::option::Option<&'_1 u32>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps::{closure#1}<'_0, '_1, '_2>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 668:34-668:77 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 690:34-690:77 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_whitelist_overlaps.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0BTreeMapU16U32GlobalOptionShared1U32.call_once
   (c :
@@ -10403,7 +10524,7 @@ def
   sorry
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps::{impl core::ops::function::FnOnce<(&'_0 alloc::collections::btree::map::BTreeMap<u16, u32, alloc::alloc::Global>,), core::option::Option<&'_1 u32>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps::{closure#1}<'_0, '_1, '_2>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 668:34-668:77 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 690:34-690:77 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_whitelist_overlaps.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0BTreeMapU16U32GlobalOptionShared1U32
@@ -10416,7 +10537,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps::{impl core::ops::function::FnOnce<(&'_0 alloc::collections::btree::map::BTreeMap<u16, u32, alloc::alloc::Global>,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps::{closure}<'_0, '_1>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 638:29-638:81 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 660:29-660:81 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_whitelist_overlaps.closure.Insts.CoreOpsFunctionFnOnceTupleShared0BTreeMapU16U32GlobalBool.call_once
   (c :
@@ -10431,7 +10552,7 @@ def
     tupled_args c
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps::{impl core::ops::function::FnOnce<(&'_0 alloc::collections::btree::map::BTreeMap<u16, u32, alloc::alloc::Global>,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps::{closure}<'_0, '_1>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 638:29-638:81 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 660:29-660:81 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_whitelist_overlaps.closure.Insts.CoreOpsFunctionFnOnceTupleShared0BTreeMapU16U32GlobalBool
@@ -11457,7 +11578,7 @@ def automata.product_writes_map.ProductWritesMap.to_unfrozen
   ok { prod_to_state_map := ptsm, frozen := false }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::create_optimizations]: loop 0:
-    Source: 'src/automata/multi_tape_builder.rs', lines 700:8-713:9
+    Source: 'src/automata/multi_tape_builder.rs', lines 722:8-735:9
     Visibility: public -/
 @[rust_loop]
 def automata.multi_tape_builder.MultiTapeBuilder.create_optimizations_loop0
@@ -11533,7 +11654,7 @@ def automata.multi_tape_builder.MultiTapeBuilder.create_optimizations_loop0
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::create_optimizations]: loop 1:
-    Source: 'src/automata/multi_tape_builder.rs', lines 725:12-727:13
+    Source: 'src/automata/multi_tape_builder.rs', lines 747:12-749:13
     Visibility: public -/
 @[rust_loop]
 def automata.multi_tape_builder.MultiTapeBuilder.create_optimizations_loop1
@@ -11567,7 +11688,7 @@ def automata.multi_tape_builder.MultiTapeBuilder.create_optimizations_loop1
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::create_optimizations]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 688:4-735:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 710:4-757:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.create_optimizations
   (start_overlaps_fsm_state : automata.tape_overlaps_fsm.TapeOverlapsFSMState)
@@ -11760,7 +11881,7 @@ def automata.tape_overlaps.is_product_satisfiable
       default_if_term_missing
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::determine_state_written]: loop 1:
-    Source: 'src/automata/multi_tape_builder.rs', lines 760:12-763:13
+    Source: 'src/automata/multi_tape_builder.rs', lines 782:12-785:13
     Visibility: public -/
 @[rust_loop]
 def
@@ -11811,7 +11932,7 @@ def
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::determine_state_written]: loop 0:
-    Source: 'src/automata/multi_tape_builder.rs', lines 747:8-764:9
+    Source: 'src/automata/multi_tape_builder.rs', lines 769:8-786:9
     Visibility: public -/
 @[rust_loop]
 def automata.multi_tape_builder.MultiTapeBuilder.determine_state_written_loop0
@@ -11906,7 +12027,7 @@ def automata.multi_tape_builder.MultiTapeBuilder.determine_state_written_loop0
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::determine_state_written]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 740:4-766:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 762:4-788:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.determine_state_written
   (overlaps_fsm_state : automata.tape_overlaps_fsm.TapeOverlapsFSMState)
@@ -12925,7 +13046,7 @@ def automata.product_writes_map.ProductWritesMap.build_input_state_to_prod_map
     iter input_state_to_prod
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::transition_overlaps::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), alloc::string::String> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::transition_overlaps::{closure}<'_0>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 832:60-832:77 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 854:60-854:77 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateString.call_mut
   (c :
@@ -12940,7 +13061,7 @@ def
   ok (s, ())
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::transition_overlaps::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), alloc::string::String> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::transition_overlaps::{closure}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 832:60-832:77 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 854:60-854:77 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeStateString.call_once
   (c :
@@ -12954,7 +13075,7 @@ def
   ok s
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::transition_overlaps::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), alloc::string::String> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::transition_overlaps::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 832:60-832:77 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 854:60-854:77 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeStateString
@@ -12966,7 +13087,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::transition_overlaps::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), alloc::string::String> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::transition_overlaps::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 832:60-832:77 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 854:60-854:77 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateString
@@ -12980,7 +13101,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::transition_overlaps]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 768:4-842:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 790:4-864:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps
   (self : automata.multi_tape_builder.MultiTapeBuilder)
@@ -13840,7 +13961,7 @@ def automata.tape_overlaps.TapeOverlaps.group_states_by_tape
     tape_states
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_tape_state_combos::{impl core::ops::function::FnMut<(alloc::collections::btree::set::BTreeSet<automata_builder::automata::terms_multitape::MultiTapeState, alloc::alloc::Global>,), alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeState>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_tape_state_combos::{closure}}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 889:17-889:54 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 911:17-911:54 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_tape_state_combos.closure.Insts.CoreOpsFunctionFnMutTupleBTreeSetMultiTapeStateGlobalVecMultiTapeState.call_mut
   (c :
@@ -13863,7 +13984,7 @@ def
   ok (v, c)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_tape_state_combos::{impl core::ops::function::FnOnce<(alloc::collections::btree::set::BTreeSet<automata_builder::automata::terms_multitape::MultiTapeState, alloc::alloc::Global>,), alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeState>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_tape_state_combos::{closure}}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 889:17-889:54 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 911:17-911:54 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_tape_state_combos.closure.Insts.CoreOpsFunctionFnOnceTupleBTreeSetMultiTapeStateGlobalVecMultiTapeState.call_once
   (c :
@@ -13878,7 +13999,7 @@ def
   ok v
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_tape_state_combos::{impl core::ops::function::FnOnce<(alloc::collections::btree::set::BTreeSet<automata_builder::automata::terms_multitape::MultiTapeState, alloc::alloc::Global>,), alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeState>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_tape_state_combos::{closure}}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 889:17-889:54 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 911:17-911:54 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_tape_state_combos.closure.Insts.CoreOpsFunctionFnOnceTupleBTreeSetMultiTapeStateGlobalVecMultiTapeState
@@ -13892,7 +14013,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_tape_state_combos::{impl core::ops::function::FnMut<(alloc::collections::btree::set::BTreeSet<automata_builder::automata::terms_multitape::MultiTapeState, alloc::alloc::Global>,), alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeState>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_tape_state_combos::{closure}}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 889:17-889:54 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 911:17-911:54 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_tape_state_combos.closure.Insts.CoreOpsFunctionFnMutTupleBTreeSetMultiTapeStateGlobalVecMultiTapeState
@@ -13908,7 +14029,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_tape_state_combos]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 885:4-892:5 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 907:4-914:5 -/
 def automata.multi_tape_builder.MultiTapeBuilder.build_tape_state_combos
   (overlaps : automata.tape_overlaps.TapeOverlaps) :
   Result (alloc.vec.Vec (alloc.vec.Vec
@@ -13941,7 +14062,7 @@ def automata.multi_tape_builder.MultiTapeBuilder.build_tape_state_combos
     automata.terms_multitape.MultiTapeState.Insts.CoreCloneClone s
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::combo_to_group::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), automata_builder::automata::terms_multitape::MultiTapeTerm> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::combo_to_group::{closure}<'_0, '_1>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 897:17-897:92 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 919:17-919:92 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.combo_to_group.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateMultiTapeTerm.call_mut
   (c : automata.multi_tape_builder.MultiTapeBuilder.combo_to_group.closure)
@@ -13956,7 +14077,7 @@ def
   ok (mtt, c)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::combo_to_group::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), automata_builder::automata::terms_multitape::MultiTapeTerm> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::combo_to_group::{closure}<'_0, '_1>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 897:17-897:92 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 919:17-919:92 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.combo_to_group.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeStateMultiTapeTerm.call_once
   (c : automata.multi_tape_builder.MultiTapeBuilder.combo_to_group.closure)
@@ -13969,7 +14090,7 @@ def
   ok mtt
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::combo_to_group::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), automata_builder::automata::terms_multitape::MultiTapeTerm> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::combo_to_group::{closure}<'_0, '_1>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 897:17-897:92 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 919:17-919:92 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.combo_to_group.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeStateMultiTapeTerm
@@ -13982,7 +14103,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::combo_to_group::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), automata_builder::automata::terms_multitape::MultiTapeTerm> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::combo_to_group::{closure}<'_0, '_1>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 897:17-897:92 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 919:17-919:92 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.combo_to_group.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateMultiTapeTerm
@@ -13997,7 +14118,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::combo_to_group]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 894:4-900:5 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 916:4-922:5 -/
 def automata.multi_tape_builder.MultiTapeBuilder.combo_to_group
   (combo : Slice automata.terms_multitape.MultiTapeState) (offset : Std.I64) :
   Result automata.multi_tape_product_trie.OffsetGroupedTerms
@@ -15193,7 +15314,7 @@ def automata.product_writes_map.ProductWritesMap.insert_neutral_product
     self product
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map::{impl core::ops::function::Fn<(&'_0 alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeState>,), core::result::Result<alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeProduct>, automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map::{closure}<'_0, '_1, '_2>}::call]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 966:21-975:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 988:21-997:17 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map.closure.Insts.CoreOpsFunctionFnTupleShared0VecMultiTapeStateResultVecMultiTapeProductCompileTapesError.call
   (c :
@@ -15238,7 +15359,7 @@ def
       residual
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map::{impl core::ops::function::FnMut<(&'_0 alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeState>,), core::result::Result<alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeProduct>, automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map::{closure}<'_0, '_1, '_2>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 966:21-975:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 988:21-997:17 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map.closure.Insts.CoreOpsFunctionFnMutTupleShared0VecMultiTapeStateResultVecMultiTapeProductCompileTapesError.call_mut
   (state :
@@ -15255,7 +15376,7 @@ def
   ok (r, state)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map::{impl core::ops::function::FnOnce<(&'_0 alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeState>,), core::result::Result<alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeProduct>, automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map::{closure}<'_0, '_1, '_2>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 966:21-975:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 988:21-997:17 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map.closure.Insts.CoreOpsFunctionFnOnceTupleShared0VecMultiTapeStateResultVecMultiTapeProductCompileTapesError.call_once
   (c :
@@ -15271,7 +15392,7 @@ def
   ok r
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map::{impl core::ops::function::FnOnce<(&'_0 alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeState>,), core::result::Result<alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeProduct>, automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map::{closure}<'_0, '_1, '_2>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 966:21-975:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 988:21-997:17 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map.closure.Insts.CoreOpsFunctionFnOnceTupleShared0VecMultiTapeStateResultVecMultiTapeProductCompileTapesError
@@ -15285,7 +15406,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map::{impl core::ops::function::FnMut<(&'_0 alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeState>,), core::result::Result<alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeProduct>, automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map::{closure}<'_0, '_1, '_2>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 966:21-975:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 988:21-997:17 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map.closure.Insts.CoreOpsFunctionFnMutTupleShared0VecMultiTapeStateResultVecMultiTapeProductCompileTapesError
@@ -15301,7 +15422,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map::{impl core::ops::function::Fn<(&'_0 alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeState>,), core::result::Result<alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeProduct>, automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map::{closure}<'_0, '_1, '_2>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 966:21-975:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 988:21-997:17 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map.closure.Insts.CoreOpsFunctionFnTupleShared0VecMultiTapeStateResultVecMultiTapeProductCompileTapesError
@@ -15329,7 +15450,7 @@ def automata.multi_tape_product_trie.OffsetGroupedTerms.to_product
   automata.terms_multitape.MultiTapeProduct.new v
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_self_writes_map]: loop 0:
-    Source: 'src/automata/multi_tape_builder.rs', lines 995:8-1000:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 1017:8-1022:5
     Visibility: public -/
 @[rust_loop]
 def automata.multi_tape_builder.MultiTapeBuilder.build_self_writes_map_loop
@@ -15364,7 +15485,7 @@ def automata.multi_tape_builder.MultiTapeBuilder.build_self_writes_map_loop
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_self_writes_map]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 993:4-1000:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 1015:4-1022:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.build_self_writes_map
   (global_overlaps : automata.tape_overlaps.TapeOverlaps) :
@@ -15848,7 +15969,7 @@ def automata.tape_overlaps.MultiTapeStatesMap.Insts.CoreCloneClone :
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{closure}::{impl core::ops::function::FnMut<(&'_0 alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeState>,), automata_builder::automata::multi_tape_product_trie::OffsetGroupedTerms> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{closure}::{closure}<'_0, '_1>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1028:25-1028:69 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1050:25-1050:69 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_offset_group_choices.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared0VecMultiTapeStateOffsetGroupedTerms.call_mut
   (c :
@@ -15862,7 +15983,7 @@ def
   ok (ogt, c)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{closure}::{impl core::ops::function::FnOnce<(&'_0 alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeState>,), automata_builder::automata::multi_tape_product_trie::OffsetGroupedTerms> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{closure}::{closure}<'_0, '_1>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1028:25-1028:69 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1050:25-1050:69 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_offset_group_choices.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared0VecMultiTapeStateOffsetGroupedTerms.call_once
   (c :
@@ -15876,7 +15997,7 @@ def
   ok ogt
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{closure}::{impl core::ops::function::FnOnce<(&'_0 alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeState>,), automata_builder::automata::multi_tape_product_trie::OffsetGroupedTerms> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{closure}::{closure}<'_0, '_1>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1028:25-1028:69 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1050:25-1050:69 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_offset_group_choices.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared0VecMultiTapeStateOffsetGroupedTerms
@@ -15889,7 +16010,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{closure}::{impl core::ops::function::FnMut<(&'_0 alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeState>,), automata_builder::automata::multi_tape_product_trie::OffsetGroupedTerms> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{closure}::{closure}<'_0, '_1>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1028:25-1028:69 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1050:25-1050:69 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_offset_group_choices.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared0VecMultiTapeStateOffsetGroupedTerms
@@ -15904,7 +16025,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{impl core::ops::function::FnMut<(&'_0 i64,), alloc::vec::Vec<automata_builder::automata::multi_tape_product_trie::OffsetGroupedTerms>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{closure}<'_0, '_1, '_2, '_3>}::call_mut]: loop 0:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1018:16-1024:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1040:16-1046:17 -/
 @[rust_loop]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_offset_group_choices.closure.Insts.CoreOpsFunctionFnMutTupleShared0I64VecOffsetGroupedTerms.call_mut_loop
@@ -15943,7 +16064,7 @@ def
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{impl core::ops::function::FnMut<(&'_0 i64,), alloc::vec::Vec<automata_builder::automata::multi_tape_product_trie::OffsetGroupedTerms>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{closure}<'_0, '_1, '_2, '_3>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1013:17-1030:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1035:17-1052:13 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_offset_group_choices.closure.Insts.CoreOpsFunctionFnMutTupleShared0I64VecOffsetGroupedTerms.call_mut
   (c :
@@ -15997,7 +16118,7 @@ def
   ok (v1, c)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{impl core::ops::function::FnOnce<(&'_0 i64,), alloc::vec::Vec<automata_builder::automata::multi_tape_product_trie::OffsetGroupedTerms>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{closure}<'_0, '_1, '_2, '_3>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1013:17-1030:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1035:17-1052:13 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_offset_group_choices.closure.Insts.CoreOpsFunctionFnOnceTupleShared0I64VecOffsetGroupedTerms.call_once
   (c :
@@ -16011,7 +16132,7 @@ def
   ok v
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{impl core::ops::function::FnOnce<(&'_0 i64,), alloc::vec::Vec<automata_builder::automata::multi_tape_product_trie::OffsetGroupedTerms>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{closure}<'_0, '_1, '_2, '_3>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1013:17-1030:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1035:17-1052:13 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_offset_group_choices.closure.Insts.CoreOpsFunctionFnOnceTupleShared0I64VecOffsetGroupedTerms
@@ -16024,7 +16145,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{impl core::ops::function::FnMut<(&'_0 i64,), alloc::vec::Vec<automata_builder::automata::multi_tape_product_trie::OffsetGroupedTerms>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{closure}<'_0, '_1, '_2, '_3>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1013:17-1030:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1035:17-1052:13 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_offset_group_choices.closure.Insts.CoreOpsFunctionFnMutTupleShared0I64VecOffsetGroupedTerms
@@ -16039,7 +16160,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1005:4-1032:5 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1027:4-1054:5 -/
 def automata.multi_tape_builder.MultiTapeBuilder.build_offset_group_choices
   (overlaps : automata.tape_overlaps.TapeOverlaps) (offsets : Slice Std.I64)
   (requirements_by_offset : alloc.collections.btree.map.BTreeMap Std.I64
@@ -16063,7 +16184,7 @@ def automata.multi_tape_builder.MultiTapeBuilder.build_offset_group_choices
     automata.multi_tape_product_trie.OffsetGroupedTerms)) m
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_full_group_paths_satisfying]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1035:4-1043:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 1057:4-1065:5
     Visibility: public -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_full_group_paths_satisfying
@@ -16393,7 +16514,7 @@ def
     iter all_products
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeProduct,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#3}<'_0, '_1>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1136:72-1138:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1158:72-1160:17 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_3.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeProductBool.call_mut
   (c :
@@ -16408,7 +16529,7 @@ def
   ok (b, c)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeProduct,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#3}<'_0, '_1>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1136:72-1138:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1158:72-1160:17 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_3.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeProductBool.call_once
   (c :
@@ -16422,7 +16543,7 @@ def
   ok b
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeProduct,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#3}<'_0, '_1>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1136:72-1138:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1158:72-1160:17 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_3.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeProductBool
@@ -16434,7 +16555,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeProduct,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#3}<'_0, '_1>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1136:72-1138:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1158:72-1160:17 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_3.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeProductBool
@@ -16448,7 +16569,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{impl core::ops::function::FnOnce<((usize, &'_0 usize),), core::iter::adapters::cloned::Cloned<core::slice::iter::Iter<'_1, automata_builder::automata::terms_multitape::MultiTapeTerm>>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#2}<'_0, '_1, '_2>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1133:30-1133:89 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1155:30-1155:89 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_2.Insts.CoreOpsFunctionFnOnceTuplePairUsizeShared0UsizeClonedIter1MultiTapeTerm.call_once
   (c :
@@ -16463,7 +16584,7 @@ def
   ok c1
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{impl core::ops::function::FnOnce<((usize, &'_0 usize),), core::iter::adapters::cloned::Cloned<core::slice::iter::Iter<'_1, automata_builder::automata::terms_multitape::MultiTapeTerm>>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#2}<'_0, '_1, '_2>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1133:30-1133:89 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1155:30-1155:89 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_2.Insts.CoreOpsFunctionFnOnceTuplePairUsizeShared0UsizeClonedIter1MultiTapeTerm
@@ -16476,7 +16597,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{impl core::ops::function::FnMut<((usize, &'_0 usize),), core::iter::adapters::cloned::Cloned<core::slice::iter::Iter<'_1, automata_builder::automata::terms_multitape::MultiTapeTerm>>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#2}<'_0, '_1, '_2>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1133:30-1133:89 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1155:30-1155:89 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_2.Insts.CoreOpsFunctionFnMutTuplePairUsizeShared0UsizeClonedIter1MultiTapeTerm
@@ -16491,7 +16612,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{impl core::ops::function::FnMut<(&'_0 alloc::vec::Vec<automata_builder::automata::multi_tape_product_trie::OffsetGroupedTerms>,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#1}<'_0>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1125:36-1125:65 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1147:36-1147:65 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_1.Insts.CoreOpsFunctionFnMutTupleShared0VecOffsetGroupedTermsBool.call_mut
   (c :
@@ -16505,7 +16626,7 @@ def
   ok (¬ b, ())
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{impl core::ops::function::FnOnce<(&'_0 alloc::vec::Vec<automata_builder::automata::multi_tape_product_trie::OffsetGroupedTerms>,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#1}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1125:36-1125:65 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1147:36-1147:65 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0VecOffsetGroupedTermsBool.call_once
   (c :
@@ -16519,7 +16640,7 @@ def
   ok b
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{impl core::ops::function::FnOnce<(&'_0 alloc::vec::Vec<automata_builder::automata::multi_tape_product_trie::OffsetGroupedTerms>,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#1}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1125:36-1125:65 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1147:36-1147:65 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0VecOffsetGroupedTermsBool
@@ -16531,7 +16652,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{impl core::ops::function::FnMut<(&'_0 alloc::vec::Vec<automata_builder::automata::multi_tape_product_trie::OffsetGroupedTerms>,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#1}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1125:36-1125:65 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1147:36-1147:65 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_1.Insts.CoreOpsFunctionFnMutTupleShared0VecOffsetGroupedTermsBool
@@ -16545,7 +16666,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure}::{impl core::ops::function::FnOnce<(), automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure}::{closure}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1060:28-1060:88 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1082:28-1082:88 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure.closure.Insts.CoreOpsFunctionFnOnceTupleCompileTapesError.call_once
   (c :
@@ -16557,7 +16678,7 @@ def
   ok (automata.multi_tape_builder.CompileTapesError.MissingPriority s)
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure}::{impl core::ops::function::FnOnce<(), automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure}::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1060:28-1060:88 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1082:28-1082:88 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure.closure.Insts.CoreOpsFunctionFnOnceTupleCompileTapesError
@@ -16569,7 +16690,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{impl core::ops::function::Fn<(&'_1 automata_builder::automata::terms_multitape::MultiTapeProduct,), core::result::Result<u32, automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure}<'_0>}::call]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1056:27-1061:9 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1078:27-1083:9 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure.Insts.CoreOpsFunctionFnTupleShared1MultiTapeProductResultU32CompileTapesError.call
   (c :
@@ -16605,7 +16726,7 @@ def automata.tape_overlaps.MultiTapeStatesMap.get_ref
     self.whitelist tape_no
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::_build_remap_state_paths]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1194:4-1240:5 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1216:4-1262:5 -/
 def automata.multi_tape_builder.MultiTapeBuilder._build_remap_state_paths
   (tape_nos : Slice Std.U16) (tape_no_index : Std.Usize)
   (multi_tape_states_map : automata.tape_overlaps.MultiTapeStatesMap)
@@ -16619,7 +16740,7 @@ def automata.multi_tape_builder.MultiTapeBuilder._build_remap_state_paths
   sorry
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_remap_state_paths]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1180:4-1192:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 1202:4-1214:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.build_remap_state_paths
   (tape_nos : Slice Std.U16)
@@ -16639,7 +16760,7 @@ def automata.multi_tape_builder.MultiTapeBuilder.build_remap_state_paths
   ok state_paths
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_remap_states]: loop 0:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1249:8-1253:9
+    Source: 'src/automata/multi_tape_builder.rs', lines 1273:8-1277:9
     Visibility: public -/
 @[rust_loop]
 def automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop
@@ -16652,15 +16773,17 @@ def automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop
   match o with
   | none => ok remap
   | some state_path =>
-    let (_, remap1) ←
+    let (r, remap1) ←
       automata.multi_tape_builder.MultiTapeStatePathRemap.insert_overlap_path
         remap state_path
+    let _ ←
+      core.result.Result.unwrap alloc.string.String.Insts.CoreFmtDebug r
     automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter1
       remap1
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_remap_states]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1242:4-1255:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 1264:4-1279:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.build_remap_states
   (tape_nos : Slice Std.U16)
@@ -16670,7 +16793,8 @@ def automata.multi_tape_builder.MultiTapeBuilder.build_remap_states
   Result automata.multi_tape_builder.MultiTapeStatePathRemap
   := do
   let remap ←
-    automata.multi_tape_builder.MultiTapeStatePathRemap.new remap_counter_start
+    automata.multi_tape_builder.MultiTapeStatePathRemap.new tape_nos
+      remap_counter_start
   let v ←
     automata.multi_tape_builder.MultiTapeBuilder.build_remap_state_paths
       tape_nos multi_tape_states_map tape_overlaps
@@ -16689,7 +16813,7 @@ def automata.tape_overlaps.MultiTapeStatesMap.new
   ok { whitelist := bm }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_global_state_path_remap]: loop 1:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1265:12-1267:13
+    Source: 'src/automata/multi_tape_builder.rs', lines 1289:12-1291:13
     Visibility: public -/
 @[rust_loop]
 def
@@ -16713,7 +16837,7 @@ def
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_global_state_path_remap]: loop 2:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1269:12-1272:13
+    Source: 'src/automata/multi_tape_builder.rs', lines 1293:12-1296:13
     Visibility: public -/
 @[rust_loop]
 def
@@ -16735,7 +16859,7 @@ def
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_global_state_path_remap]: loop 0:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1263:8-1273:9
+    Source: 'src/automata/multi_tape_builder.rs', lines 1287:8-1297:9
     Visibility: public -/
 @[rust_loop]
 def
@@ -16768,7 +16892,7 @@ def
 partial_fixpoint
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_global_state_path_remap]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1258:4-1278:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 1282:4-1302:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap
   (product_writes_map : automata.product_writes_map.ProductWritesMap)
@@ -16790,7 +16914,7 @@ def automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap
     automata.multi_tape_builder.REMAP_COUNTER_START
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::reassign_state_path::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::reassign_state_path::{closure}<'_0, '_1>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1287:17-1290:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1311:17-1314:13 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.reassign_state_path.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateMultiTapeState.call_mut
   (c :
@@ -16813,7 +16937,7 @@ def
     ok (mts, c)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::reassign_state_path::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::reassign_state_path::{closure}<'_0, '_1>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1287:17-1290:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1311:17-1314:13 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.reassign_state_path.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeStateMultiTapeState.call_once
   (c :
@@ -16827,7 +16951,7 @@ def
   ok mts1
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::reassign_state_path::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::reassign_state_path::{closure}<'_0, '_1>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1287:17-1290:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1311:17-1314:13 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.reassign_state_path.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MultiTapeStateMultiTapeState
@@ -16840,7 +16964,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::reassign_state_path::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::terms_multitape::MultiTapeState,), automata_builder::automata::terms_multitape::MultiTapeState> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::reassign_state_path::{closure}<'_0, '_1>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1287:17-1290:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1311:17-1314:13 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.reassign_state_path.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateMultiTapeState
@@ -16855,7 +16979,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::reassign_state_path]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1282:4-1292:5
+    Source: 'src/automata/multi_tape_builder.rs', lines 1306:4-1316:5
     Visibility: public -/
 def automata.multi_tape_builder.MultiTapeBuilder.reassign_state_path
   (input_state_path : Slice automata.terms_multitape.MultiTapeState)
@@ -17214,7 +17338,7 @@ def
     self s
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{impl core::ops::function::FnOnce<(automata_builder::automata::multi_tape_builder::CompileTapesError,), automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{closure#3}<'_0, '_1, '_2, '_3, '_4>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1446:33-1458:25 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1470:33-1482:25 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product.closure_3.Insts.CoreOpsFunctionFnOnceTupleCompileTapesErrorCompileTapesError.call_once
   (c :
@@ -17284,7 +17408,7 @@ def
   | automata.multi_tape_builder.CompileTapesError.Invalid _ => ok tupled_args
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{impl core::ops::function::FnOnce<(automata_builder::automata::multi_tape_builder::CompileTapesError,), automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{closure#3}<'_0, '_1, '_2, '_3, '_4>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1446:33-1458:25 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1470:33-1482:25 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product.closure_3.Insts.CoreOpsFunctionFnOnceTupleCompileTapesErrorCompileTapesError
@@ -17297,7 +17421,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{impl core::ops::function::FnMut<(&'_1 &'_0 automata_builder::automata::terms::Term,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{closure#2}<'_0>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1425:24-1425:49 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1449:24-1449:49 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product.closure_2.Insts.CoreOpsFunctionFnMutTupleShared1Shared0TermBool.call_mut
   (c :
@@ -17309,7 +17433,7 @@ def
   ok (tupled_args.position = 0#i64, ())
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{impl core::ops::function::FnOnce<(&'_1 &'_0 automata_builder::automata::terms::Term,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{closure#2}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1425:24-1425:49 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1449:24-1449:49 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product.closure_2.Insts.CoreOpsFunctionFnOnceTupleShared1Shared0TermBool.call_once
   (c :
@@ -17323,7 +17447,7 @@ def
   ok b
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{impl core::ops::function::FnOnce<(&'_1 &'_0 automata_builder::automata::terms::Term,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{closure#2}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1425:24-1425:49 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1449:24-1449:49 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product.closure_2.Insts.CoreOpsFunctionFnOnceTupleShared1Shared0TermBool
@@ -17335,7 +17459,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{impl core::ops::function::FnMut<(&'_1 &'_0 automata_builder::automata::terms::Term,), bool> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{closure#2}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1425:24-1425:49 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1449:24-1449:49 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product.closure_2.Insts.CoreOpsFunctionFnMutTupleShared1Shared0TermBool
@@ -17349,7 +17473,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{impl core::ops::function::FnOnce<(automata_builder::automata::multi_tape_builder::CompileTapesError,), automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{closure#1}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1366:29-1374:21 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1390:29-1398:21 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product.closure_1.Insts.CoreOpsFunctionFnOnceTupleCompileTapesErrorCompileTapesError.call_once
   (c :
@@ -17398,7 +17522,7 @@ def
   | automata.multi_tape_builder.CompileTapesError.Invalid _ => ok tupled_args
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{impl core::ops::function::FnOnce<(automata_builder::automata::multi_tape_builder::CompileTapesError,), automata_builder::automata::multi_tape_builder::CompileTapesError> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{closure#1}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1366:29-1374:21 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1390:29-1398:21 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product.closure_1.Insts.CoreOpsFunctionFnOnceTupleCompileTapesErrorCompileTapesError
@@ -17411,7 +17535,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{impl core::ops::function::FnOnce<(), automata_builder::automata::product_writes_map::ProductWritesError> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{closure}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1309:24-1311:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1333:24-1335:13 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product.closure.Insts.CoreOpsFunctionFnOnceTupleProductWritesError.call_once
   (c :
@@ -17423,7 +17547,7 @@ def
   ok (automata.product_writes_map.ProductWritesError.MissingProduct s)
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{impl core::ops::function::FnOnce<(), automata_builder::automata::product_writes_map::ProductWritesError> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{closure}<'_0>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1309:24-1311:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1333:24-1335:13 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product.closure.Insts.CoreOpsFunctionFnOnceTupleProductWritesError
@@ -17884,7 +18008,7 @@ def automata.multi_tape_transition.MultiTapeTransitionsGroup.iter_transitions
   core.slice.Slice.iter s
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{impl core::ops::function::Fn<(&'_0 &'_1 automata_builder::automata::terms_multitape::MultiTapeProduct,), core::result::Result<(automata_builder::automata::rule_generator::AutomataTransitionsGroup, alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeProduct>), automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{closure#1}<'_0, '_1, '_2, '_3>}::call]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1613:21-1613:81 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1637:21-1637:81 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure_1.Insts.CoreOpsFunctionFnTupleShared0Shared1MultiTapeProductResultPairAutomataTransitionsGroupVecMultiTapeProductCompileTapesError.call
   (c : automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure_1)
@@ -17897,7 +18021,7 @@ def
     tupled_args
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{impl core::ops::function::FnMut<(&'_0 &'_1 automata_builder::automata::terms_multitape::MultiTapeProduct,), core::result::Result<(automata_builder::automata::rule_generator::AutomataTransitionsGroup, alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeProduct>), automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{closure#1}<'_0, '_1, '_2, '_3>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1613:21-1613:81 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1637:21-1637:81 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure_1.Insts.CoreOpsFunctionFnMutTupleShared0Shared1MultiTapeProductResultPairAutomataTransitionsGroupVecMultiTapeProductCompileTapesError.call_mut
   (state :
@@ -17914,7 +18038,7 @@ def
   ok (r, state)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{impl core::ops::function::FnOnce<(&'_0 &'_1 automata_builder::automata::terms_multitape::MultiTapeProduct,), core::result::Result<(automata_builder::automata::rule_generator::AutomataTransitionsGroup, alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeProduct>), automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{closure#1}<'_0, '_1, '_2, '_3>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1613:21-1613:81 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1637:21-1637:81 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0Shared1MultiTapeProductResultPairAutomataTransitionsGroupVecMultiTapeProductCompileTapesError.call_once
   (c : automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure_1)
@@ -17929,7 +18053,7 @@ def
   ok r
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{impl core::ops::function::FnOnce<(&'_0 &'_1 automata_builder::automata::terms_multitape::MultiTapeProduct,), core::result::Result<(automata_builder::automata::rule_generator::AutomataTransitionsGroup, alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeProduct>), automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{closure#1}<'_0, '_1, '_2, '_3>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1613:21-1613:81 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1637:21-1637:81 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0Shared1MultiTapeProductResultPairAutomataTransitionsGroupVecMultiTapeProductCompileTapesError
@@ -17944,7 +18068,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{impl core::ops::function::FnMut<(&'_0 &'_1 automata_builder::automata::terms_multitape::MultiTapeProduct,), core::result::Result<(automata_builder::automata::rule_generator::AutomataTransitionsGroup, alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeProduct>), automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{closure#1}<'_0, '_1, '_2, '_3>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1613:21-1613:81 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1637:21-1637:81 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure_1.Insts.CoreOpsFunctionFnMutTupleShared0Shared1MultiTapeProductResultPairAutomataTransitionsGroupVecMultiTapeProductCompileTapesError
@@ -17961,7 +18085,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{impl core::ops::function::Fn<(&'_0 &'_1 automata_builder::automata::terms_multitape::MultiTapeProduct,), core::result::Result<(automata_builder::automata::rule_generator::AutomataTransitionsGroup, alloc::vec::Vec<automata_builder::automata::terms_multitape::MultiTapeProduct>), automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{closure#1}<'_0, '_1, '_2, '_3>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1613:21-1613:81 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1637:21-1637:81 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure_1.Insts.CoreOpsFunctionFnTupleShared0Shared1MultiTapeProductResultPairAutomataTransitionsGroupVecMultiTapeProductCompileTapesError
@@ -17978,7 +18102,7 @@ def
 }
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{impl core::ops::function::Fn<(&'_0 &'_1 automata_builder::automata::terms_multitape::MultiTapeProduct,), core::result::Result<indexmap::set::IndexSet<automata_builder::automata::terms_multitape::MultiTapeProduct, std::hash::random::RandomState>, automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{closure}<'_0, '_1, '_2, '_3, '_4, '_5>}::call]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1493:21-1501:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1517:21-1525:17 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure.Insts.CoreOpsFunctionFnTupleShared0Shared1MultiTapeProductResultIndexSetMultiTapeProductRandomStateCompileTapesError.call
   (c : automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure)
@@ -17992,7 +18116,7 @@ def
     tupled_args «to» mtpt im pwm
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{impl core::ops::function::FnMut<(&'_0 &'_1 automata_builder::automata::terms_multitape::MultiTapeProduct,), core::result::Result<indexmap::set::IndexSet<automata_builder::automata::terms_multitape::MultiTapeProduct, std::hash::random::RandomState>, automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{closure}<'_0, '_1, '_2, '_3, '_4, '_5>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1493:21-1501:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1517:21-1525:17 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure.Insts.CoreOpsFunctionFnMutTupleShared0Shared1MultiTapeProductResultIndexSetMultiTapeProductRandomStateCompileTapesError.call_mut
   (state : automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure)
@@ -18008,7 +18132,7 @@ def
   ok (r, state)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{impl core::ops::function::FnOnce<(&'_0 &'_1 automata_builder::automata::terms_multitape::MultiTapeProduct,), core::result::Result<indexmap::set::IndexSet<automata_builder::automata::terms_multitape::MultiTapeProduct, std::hash::random::RandomState>, automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{closure}<'_0, '_1, '_2, '_3, '_4, '_5>}::call_once]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1493:21-1501:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1517:21-1525:17 -/
 def
   automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure.Insts.CoreOpsFunctionFnOnceTupleShared0Shared1MultiTapeProductResultIndexSetMultiTapeProductRandomStateCompileTapesError.call_once
   (c : automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure)
@@ -18023,7 +18147,7 @@ def
   ok r
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{impl core::ops::function::FnOnce<(&'_0 &'_1 automata_builder::automata::terms_multitape::MultiTapeProduct,), core::result::Result<indexmap::set::IndexSet<automata_builder::automata::terms_multitape::MultiTapeProduct, std::hash::random::RandomState>, automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{closure}<'_0, '_1, '_2, '_3, '_4, '_5>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1493:21-1501:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1517:21-1525:17 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure.Insts.CoreOpsFunctionFnOnceTupleShared0Shared1MultiTapeProductResultIndexSetMultiTapeProductRandomStateCompileTapesError
@@ -18038,7 +18162,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{impl core::ops::function::FnMut<(&'_0 &'_1 automata_builder::automata::terms_multitape::MultiTapeProduct,), core::result::Result<indexmap::set::IndexSet<automata_builder::automata::terms_multitape::MultiTapeProduct, std::hash::random::RandomState>, automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{closure}<'_0, '_1, '_2, '_3, '_4, '_5>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1493:21-1501:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1517:21-1525:17 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure.Insts.CoreOpsFunctionFnMutTupleShared0Shared1MultiTapeProductResultIndexSetMultiTapeProductRandomStateCompileTapesError
@@ -18055,7 +18179,7 @@ def
 }
 
 /-- Trait implementation: [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{impl core::ops::function::Fn<(&'_0 &'_1 automata_builder::automata::terms_multitape::MultiTapeProduct,), core::result::Result<indexmap::set::IndexSet<automata_builder::automata::terms_multitape::MultiTapeProduct, std::hash::random::RandomState>, automata_builder::automata::multi_tape_builder::CompileTapesError>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{closure}<'_0, '_1, '_2, '_3, '_4, '_5>}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1493:21-1501:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1517:21-1525:17 -/
 @[reducible]
 def
   automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure.Insts.CoreOpsFunctionFnTupleShared0Shared1MultiTapeProductResultIndexSetMultiTapeProductRandomStateCompileTapesError
