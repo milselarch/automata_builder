@@ -183,19 +183,49 @@ class TestLeanFormalization(unittest.TestCase):
             )
 
     def test_committed_lean_module_is_up_to_date(self) -> None:
-        """`lean/AutomataBuilder/CounterCTReducedBase2.lean` must match the
-        generator output (regenerate with `python scripts/generate_lean_rules.py`).
+        """The committed modules must match the generator output.
+
+        Regenerate them with `python scripts/generate_lean_rules.py`.
         """
         from pathlib import Path
 
-        lean_dir = Path(__file__).resolve().parent.parent / "lean" / "AutomataBuilder"
-        committed = (lean_dir / "CounterCTReducedBase2.lean").read_text()
-        generated = ct_reduced_base2_group().generate_lean_formalization(
-            import_path="AutomataBuilder.CellularAutomata",
-            namespace="AutomataBuilder.CounterCTReducedBase2",
-            definition_name="rules",
-        )
-        self.assertEqual(committed, generated)
+        import scripts.generate_lean_rules as generator
+
+        for module in generator.MODULES:
+            with self.subTest(base=module.base):
+                self.assertEqual(
+                    module.rules_path.read_text(), module.render_rules()
+                )
+                self.assertEqual(
+                    module.proof_path.read_text(), module.render_proof()
+                )
+
+    def test_generated_rules_for_every_base_up_to_16(self) -> None:
+        """`generate_lean_formalization` works for every base in `2 .. 16`
+        (the proof modules are generated from these rule tables)."""
+        from automata_builder.counter_automata import CounterAutomataBuilder
+
+        for base in range(2, 17):
+            with self.subTest(base=base):
+                group = CounterAutomataBuilder(
+                    base=base
+                ).build_ct_reduced_transitions_group()
+                lean = group.generate_lean_formalization(
+                    import_path="AutomataBuilder.CellularAutomata",
+                    namespace=f"AutomataBuilder.CounterCTReducedBase{base}",
+                    definition_name="rules",
+                )
+                rule_lines = [
+                    line for line in lean.splitlines()
+                    if line.startswith("  \u27e8\"")
+                ]
+                # more rules than a base-1 automaton, fewer than the raw
+                # transition count (products are deduplicated)
+                self.assertGreater(len(rule_lines), 0)
+                self.assertLessEqual(len(rule_lines), len(group.transitions))
+                self.assertIn(
+                    f"namespace AutomataBuilder.CounterCTReducedBase{base}", lean
+                )
 
 
 if __name__ == "__main__":
