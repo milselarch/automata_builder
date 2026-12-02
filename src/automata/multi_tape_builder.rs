@@ -26,7 +26,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 
 use indexmap::{IndexMap, IndexSet};
-use rayon::prelude::*;
 use crate::automata::multi_tape_automata::MultiTapeAutomata;
 use crate::automata::multi_tape_product_trie::{
     offset_group_path_to_product, terms_satisfiable_with, MultiTapeProductTrie,
@@ -982,10 +981,10 @@ impl MultiTapeBuilder {
             // empty product path
             vec![]
         } else {
-            // parallelize over the combos at the root (output) offset
-            let sub_products: Vec<CompileResult<Vec<MultiTapeProduct>>> = combos
-                .par_iter()
-                .map(|combo| {
+            // (sequentially or in parallel) over the combos at the root
+            // (output) offset
+            let sub_products: Vec<CompileResult<Vec<MultiTapeProduct>>> =
+                crate::automata::par_iter::map_collect(&combos, |combo| {
                     let offset_group = Self::combo_to_group(combo, 0);
                     let next_exclusions = product_exclusions.advance_exclusions(&offset_group)?;
                     let mut current_product_path = vec![offset_group];
@@ -994,8 +993,7 @@ impl MultiTapeBuilder {
                         &combos, &mut current_product_path, &next_exclusions, &mut products,
                     )?;
                     Ok(products)
-                })
-                .collect();
+                });
 
             let mut all_products: Vec<MultiTapeProduct> = vec![];
             for products in sub_products.into_iter() {
@@ -1512,18 +1510,15 @@ impl MultiTapeBuilder {
         let preexisting_products: Vec<&MultiTapeProduct> =
             preexisting_writes_map.products().collect();
         let all_product_extensions: Vec<CompileResult<IndexSet<MultiTapeProduct>>> =
-            preexisting_products
-                .par_iter()
-                .map(|product| {
-                    Self::build_extended_products_for(
-                        product,
-                        &global_overlaps,
-                        &preexisting_products_trie,
-                        prod_priority_map,
-                        preexisting_writes_map,
-                    )
-                })
-                .collect();
+            crate::automata::par_iter::map_collect(&preexisting_products, |product| {
+                Self::build_extended_products_for(
+                    product,
+                    &global_overlaps,
+                    &preexisting_products_trie,
+                    prod_priority_map,
+                    preexisting_writes_map,
+                )
+            });
 
         let mut extended_preexisting_products = ProductWritesMap::new();
         let mut extended_preexisting_products_trie = MultiTapeProductTrie::spawn_root();
@@ -1632,10 +1627,9 @@ impl MultiTapeBuilder {
 
         let products: Vec<&MultiTapeProduct> = product_writes_map.products().collect();
         let build_results: Vec<CompileResult<(AutomataTransitionsGroup, Vec<MultiTapeProduct>)>> =
-            products
-                .par_iter()
-                .map(|product| Self::build_transitions_for_product(&ctx, product))
-                .collect();
+            crate::automata::par_iter::map_collect(&products, |product| {
+                Self::build_transitions_for_product(&ctx, product)
+            });
 
         // input-output pairs for the final combined (single-tape) automata
         let mut global_transitions_group = AutomataTransitionsGroup::spawn_new(None);

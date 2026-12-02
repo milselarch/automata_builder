@@ -10,6 +10,10 @@ jobs:
   generate:
     name: Check generated Lean definitions are up to date
     runs-on: ubuntu-latest
+    env:
+      # translate the sequential implementation of src/automata/par_iter.rs
+      # (rayon's parallel iterators cannot be represented by Aeneas)
+      LEAN_SEQUENTIAL: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -24,7 +28,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .aeneas
-          key: aeneas-${{ runner.os }}-${{ hashFiles('scripts/generate_lean.sh') }}
+          key: aeneas-${{ runner.os }}-${{ env.LEAN_SEQUENTIAL }}-${{ hashFiles('scripts/generate_lean.sh') }}
 
       - name: Generate Lean definitions with Charon + Aeneas
         run: ./scripts/generate_lean.sh

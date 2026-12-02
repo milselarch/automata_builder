@@ -3132,25 +3132,111 @@ axiom automata.single_tape_automata.SingleTapeAutomata.reverse_state_eq_map
     automata.single_tape_automata.ProductWriteMap
     automata.single_tape_automata.SingleTapeAutomataError)
 
-/-- [automata_builder::automata::terms::{impl automata_builder::automata::terms::AbstractExpression<automata_builder::automata::terms::Expression, automata_builder::automata::terms::Expression> for automata_builder::automata::terms::Expression}::_expand]:
-    Source: 'src/automata/terms.rs', lines 812:4-835:5
+/-- [alloc::vec::into_iter::{impl core::iter::traits::iterator::Iterator<T> for alloc::vec::into_iter::IntoIter<T, A>}::fold]:
+    Source: '/rustc/library/alloc/src/vec/into_iter.rs', lines 367:4-369:37
+    Name pattern: [alloc::vec::into_iter::{core::iter::traits::iterator::Iterator<alloc::vec::into_iter::IntoIter<@T, @A>, @T>}::fold]
     Visibility: public -/
-axiom
-  automata.terms.Expression.Insts.Automata_builderAutomataTermsAbstractExpressionExpressionExpression._expand
-  :
-  automata.terms.Expression → std.collections.hash.map.HashMap Std.U32
-    automata.terms.Expression std.hash.random.RandomState alloc.alloc.Global
-    → Bool → Bool → Result automata.terms.Expression
+@[rust_fun
+  "alloc::vec::into_iter::{core::iter::traits::iterator::Iterator<alloc::vec::into_iter::IntoIter<@T, @A>, @T>}::fold"]
+axiom alloc.vec.into_iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.fold
+  {T : Type _} {A : Type _} {B : Type _} {F : Type _}
+  (coreopsfunctionFnMutFPairBInst : core.ops.function.FnMut F (B × T) B) :
+  alloc.vec.into_iter.IntoIter T → B → F → Result B
 
-/-- [automata_builder::automata::terms_multitape::{impl automata_builder::automata::terms_multitape::AbstractMultiTapeExpression<automata_builder::automata::terms_multitape::MultiTapeExpression, automata_builder::automata::terms_multitape::MultiTapeExpression> for automata_builder::automata::terms_multitape::MultiTapeExpression}::_expand]:
-    Source: 'src/automata/terms_multitape.rs', lines 876:4-899:5
+/-- [core::iter::adapters::cloned::{impl core::iter::traits::iterator::Iterator<T> for core::iter::adapters::cloned::Cloned<I>}::fold]:
+    Source: '/rustc/library/core/src/iter/adapters/cloned.rs', lines 57:4-59:41
+    Name pattern: [core::iter::adapters::cloned::{core::iter::traits::iterator::Iterator<core::iter::adapters::cloned::Cloned<@I>, @T>}::fold]
     Visibility: public -/
+@[rust_fun
+  "core::iter::adapters::cloned::{core::iter::traits::iterator::Iterator<core::iter::adapters::cloned::Cloned<@I>, @T>}::fold"]
 axiom
-  automata.terms_multitape.MultiTapeExpression.Insts.Automata_builderAutomataTerms_multitapeAbstractMultiTapeExpressionMultiTapeExpressionMultiTapeExpression._expand
-  :
-  automata.terms_multitape.MultiTapeExpression →
-    std.collections.hash.map.HashMap (Std.U16 × Std.U32)
-    automata.terms_multitape.MultiTapeExpression std.hash.random.RandomState
-    alloc.alloc.Global → Bool → Bool → Result
-    automata.terms_multitape.MultiTapeExpression
+  core.iter.adapters.cloned.Cloned.Insts.CoreIterTraitsIteratorIterator.fold
+  {I : Type _} {T : Type _} {Acc : Type _} {F : Type _}
+  (traitsiteratorIteratorISharedATInst : core.iter.traits.iterator.Iterator I
+  T) (cloneCloneInst : core.clone.Clone T) (opsfunctionFnMutFPairAccInst :
+  core.ops.function.FnMut F (Acc × T) Acc) :
+  core.iter.adapters.cloned.Cloned I → Acc → F → Result Acc
 
+/-- [core::iter::adapters::filter::{impl core::iter::traits::iterator::Iterator<Clause0_Item> for core::iter::adapters::filter::Filter<I, P>}::fold]:
+    Source: '/rustc/library/core/src/iter/adapters/filter.rs', lines 161:4-163:44
+    Name pattern: [core::iter::adapters::filter::{core::iter::traits::iterator::Iterator<core::iter::adapters::filter::Filter<@I, @P>, @Clause0_Item>}::fold]
+    Visibility: public -/
+@[rust_fun
+  "core::iter::adapters::filter::{core::iter::traits::iterator::Iterator<core::iter::adapters::filter::Filter<@I, @P>, @Clause0_Item>}::fold"]
+axiom
+  core.iter.adapters.filter.Filter.Insts.CoreIterTraitsIteratorIterator.fold
+  {I : Type _} {P : Type _} {Acc : Type _} {Fold : Type _} {Clause0_Item :
+  Type _} (traitsiteratorIteratorInst : core.iter.traits.iterator.Iterator I
+  Clause0_Item) (opsfunctionFnMutPTupleSharedClause0_ItemBoolInst :
+  core.ops.function.FnMut P Clause0_Item Bool) (opsfunctionFnMutFoldPairAccInst
+  : core.ops.function.FnMut Fold (Acc × Clause0_Item) Acc) :
+  core.iter.adapters.filter.Filter I P → Acc → Fold → Result Acc
+
+/-- [core::iter::adapters::flatten::{impl core::iter::traits::iterator::Iterator<Clause1_Item> for core::iter::adapters::flatten::FlatMap<I, U, F, Clause1_Item, Clause1_IntoIter>}::fold]:
+    Source: '/rustc/library/core/src/iter/adapters/flatten.rs', lines 83:4-85:44
+    Name pattern: [core::iter::adapters::flatten::{core::iter::traits::iterator::Iterator<core::iter::adapters::flatten::FlatMap<@I, @U, @F, @Clause1_Item, @Clause1_IntoIter>, @Clause1_Item>}::fold]
+    Visibility: public -/
+@[rust_fun
+  "core::iter::adapters::flatten::{core::iter::traits::iterator::Iterator<core::iter::adapters::flatten::FlatMap<@I, @U, @F, @Clause1_Item, @Clause1_IntoIter>, @Clause1_Item>}::fold"]
+axiom
+  core.iter.adapters.flatten.FlatMap.Insts.CoreIterTraitsIteratorIterator.fold
+  {I : Type _} {U : Type _} {F : Type _} {Acc : Type _} {Fold : Type _}
+  {Clause0_Item : Type _} {Clause1_Item : Type _} {Clause1_IntoIter : Type _}
+  (traitsiteratorIteratorInst : core.iter.traits.iterator.Iterator I
+  Clause0_Item) (traitscollectIntoIteratorInst :
+  core.iter.traits.collect.IntoIterator U Clause1_Item Clause1_IntoIter)
+  (opsfunctionFnMutFTupleClause0_ItemUInst : core.ops.function.FnMut F
+  Clause0_Item U) (opsfunctionFnMutFoldPairAccInst : core.ops.function.FnMut
+  Fold (Acc × Clause1_Item) Acc) :
+  core.iter.adapters.flatten.FlatMap I U F Clause1_Item Clause1_IntoIter →
+    Acc → Fold → Result Acc
+
+/-- [core::iter::adapters::map::{impl core::iter::traits::iterator::Iterator<B> for core::iter::adapters::map::Map<I, F>}::fold]:
+    Source: '/rustc/library/core/src/iter/adapters/map.rs', lines 124:4-126:41
+    Name pattern: [core::iter::adapters::map::{core::iter::traits::iterator::Iterator<core::iter::adapters::map::Map<@I, @F>, @B>}::fold]
+    Visibility: public -/
+@[rust_fun
+  "core::iter::adapters::map::{core::iter::traits::iterator::Iterator<core::iter::adapters::map::Map<@I, @F>, @B>}::fold"]
+axiom core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.fold
+  {B : Type _} {I : Type _} {F : Type _} {Acc : Type _} {G : Type _}
+  {Clause0_Item : Type _} (traitsiteratorIteratorInst :
+  core.iter.traits.iterator.Iterator I Clause0_Item)
+  (opsfunctionFnMutFTupleClause0_ItemBInst : core.ops.function.FnMut F
+  Clause0_Item B) (opsfunctionFnMutGPairAccInst : core.ops.function.FnMut G
+  (Acc × B) Acc) :
+  core.iter.adapters.map.Map I F → Acc → G → Result Acc
+
+/-- [core::iter::traits::iterator::Iterator::fold]:
+    Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 2674:4-2677:64
+    Name pattern: [core::iter::traits::iterator::Iterator::fold]
+    Visibility: public -/
+@[trait_default, rust_fun "core::iter::traits::iterator::Iterator::fold"]
+axiom core.iter.traits.iterator.Iterator.fold.default
+  {Self : Type _} {B : Type _} {F : Type _} {Clause0_Item : Type _}
+  (IteratorInst : core.iter.traits.iterator.Iterator Self Clause0_Item)
+  (opsfunctionFnMutFPairBInst : core.ops.function.FnMut F (B × Clause0_Item)
+  B) :
+  Self → B → F → Result B
+
+/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a T> for core::slice::iter::Iter<'a, T>}::fold]:
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 254:12-256:49; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::fold]
+    Visibility: public -/
+@[rust_fun
+  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::fold"]
+axiom core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.fold
+  {T : Type _} {B : Type _} {F : Type _} (opsfunctionFnMutFPairBSharedATBInst :
+  core.ops.function.FnMut F (B × T) B) :
+  core.slice.iter.Iter T → B → F → Result B
+
+/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a mut T> for core::slice::iter::IterMut<'a, T>}::fold]:
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 254:12-256:49; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 369:0-369:81
+    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::fold]
+    Visibility: public -/
+@[rust_fun
+  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::fold"]
+axiom core.slice.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorMutAT.fold
+  {T : Type _} {B : Type _} {F : Type _} (opsfunctionFnMutFPairBMutATBInst :
+  core.ops.function.FnMut F (B × T) B) :
+  core.slice.iter.IterMut T → B → F → Result (B ×
+    (core.slice.iter.IterMut T))

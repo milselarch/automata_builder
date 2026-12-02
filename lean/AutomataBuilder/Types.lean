@@ -252,14 +252,14 @@ structure num_traits.sign.Signed (Self : Type _) (Self_Clause0_FromStrRadixErr
   is_negative : Self → Result Bool
 
 /-- [automata_builder::automata::terms::ExprPosition]
-    Source: 'src/automata/terms.rs', lines 35:0-38:1
+    Source: 'src/automata/terms.rs', lines 33:0-36:1
     Visibility: public -/
 structure automata.terms.ExprPosition where
   product_idx : Std.U64
   term_idx : Std.U64
 
 /-- [automata_builder::automata::terms::ExprDebugInfo]
-    Source: 'src/automata/terms.rs', lines 41:0-45:1
+    Source: 'src/automata/terms.rs', lines 39:0-43:1
     Visibility: public -/
 structure automata.terms.ExprDebugInfo where
   expansion_index : Std.U16
@@ -267,7 +267,7 @@ structure automata.terms.ExprDebugInfo where
   parent_position_info : Option automata.terms.ExprPosition
 
 /-- [automata_builder::automata::terms_multitape::MultiTapeTerm]
-    Source: 'src/automata/terms_multitape.rs', lines 72:0-80:1
+    Source: 'src/automata/terms_multitape.rs', lines 70:0-78:1
     Visibility: public -/
 structure automata.terms_multitape.MultiTapeTerm where
   position : Std.I64
@@ -276,7 +276,7 @@ structure automata.terms_multitape.MultiTapeTerm where
   _debug_info : automata.terms.ExprDebugInfo
 
 /-- [automata_builder::automata::terms_multitape::MultiTapeProduct]
-    Source: 'src/automata/terms_multitape.rs', lines 359:0-363:1
+    Source: 'src/automata/terms_multitape.rs', lines 357:0-361:1
     Visibility: public -/
 structure automata.terms_multitape.MultiTapeProduct where
   _terms : alloc.vec.Vec automata.terms_multitape.MultiTapeTerm
@@ -293,7 +293,7 @@ structure automata.multi_tape_automata.WriteRecord where
   annotation : String
 
 /-- [automata_builder::automata::terms_multitape::{impl automata_builder::automata::terms_multitape::AbstractMultiTapeExpression<automata_builder::automata::terms_multitape::MultiTapeProduct, automata_builder::automata::terms_multitape::MultiTapeExpression> for automata_builder::automata::terms_multitape::MultiTapeProduct}::_to_string::{closure}]
-    Source: 'src/automata/terms_multitape.rs', lines 658:17-658:50 -/
+    Source: 'src/automata/terms_multitape.rs', lines 656:17-656:50 -/
 @[reducible]
 def automata.terms_multitape.AbstractMultiTapeExpressionMultiTapeProductMultiTapeProductMultiTapeExpression._to_string.closure
   :=
@@ -323,14 +323,14 @@ structure automata.multi_tape_automata.ProcessStepResult where
   active_writes : alloc.vec.Vec automata.multi_tape_automata.WriteRecord
 
 /-- [automata_builder::automata::terms_multitape::MultiTapeExpression]
-    Source: 'src/automata/terms_multitape.rs', lines 672:0-675:1
+    Source: 'src/automata/terms_multitape.rs', lines 670:0-673:1
     Visibility: public -/
 structure automata.terms_multitape.MultiTapeExpression where
   products : alloc.vec.Vec automata.terms_multitape.MultiTapeProduct
   _optimized : Bool
 
 /-- [automata_builder::automata::terms_multitape::MultiTapeState]
-    Source: 'src/automata/terms_multitape.rs', lines 23:0-26:1
+    Source: 'src/automata/terms_multitape.rs', lines 21:0-24:1
     Visibility: public -/
 structure automata.terms_multitape.MultiTapeState where
   tape_no : Std.U16
@@ -464,7 +464,7 @@ inductive automata.rule_generator_multitape.AutomataError where
   automata.rule_generator_multitape.AutomataError
 
 /-- [automata_builder::automata::terms_multitape::MultiTapeProductFactory]
-    Source: 'src/automata/terms_multitape.rs', lines 312:0-316:1
+    Source: 'src/automata/terms_multitape.rs', lines 310:0-314:1
     Visibility: public -/
 structure automata.terms_multitape.MultiTapeProductFactory where
   _terms : alloc.vec.Vec automata.terms_multitape.MultiTapeTerm
@@ -560,7 +560,7 @@ def automata.multi_tape_automata.MultiTapeAutomata.process_step.closure_1 :=
 def automata.multi_tape_automata.MultiTapeAutomata.process_step.closure := Unit
 
 /-- [automata_builder::automata::terms::Term]
-    Source: 'src/automata/terms.rs', lines 57:0-65:1
+    Source: 'src/automata/terms.rs', lines 55:0-63:1
     Visibility: public -/
 structure automata.terms.Term where
   position : Std.I64
@@ -569,7 +569,7 @@ structure automata.terms.Term where
   _debug_info : automata.terms.ExprDebugInfo
 
 /-- [automata_builder::automata::multi_tape_builder::terms_repr::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 62:13-62:66 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 61:13-61:66 -/
 @[reducible]
 def automata.multi_tape_builder.terms_repr.closure := Unit
 
@@ -594,7 +594,7 @@ inductive automata.multi_tape_product_trie.TrieError where
   automata.multi_tape_product_trie.TrieError
 
 /-- [automata_builder::automata::multi_tape_builder::CompileTapesError]
-    Source: 'src/automata/multi_tape_builder.rs', lines 69:0-94:1
+    Source: 'src/automata/multi_tape_builder.rs', lines 68:0-93:1
     Visibility: public -/
 @[discriminant isize]
 inductive automata.multi_tape_builder.CompileTapesError where
@@ -621,21 +621,21 @@ inductive automata.multi_tape_builder.CompileTapesError where
 | Invalid : String → automata.multi_tape_builder.CompileTapesError
 
 /-- [automata_builder::automata::terms_multitape::{impl automata_builder::automata::terms_multitape::AbstractMultiTapeExpression<automata_builder::automata::terms_multitape::MultiTapeExpression, automata_builder::automata::terms_multitape::MultiTapeExpression> for automata_builder::automata::terms_multitape::MultiTapeExpression}::_expand::{closure#2}]
-    Source: 'src/automata/terms_multitape.rs', lines 913:12-913:28 -/
+    Source: 'src/automata/terms_multitape.rs', lines 904:12-904:28 -/
 @[reducible]
 def automata.terms_multitape.AbstractMultiTapeExpressionMultiTapeExpressionMultiTapeExpressionMultiTapeExpression._expand.closure_2
   :=
 Unit
 
 /-- [automata_builder::automata::terms_multitape::{impl automata_builder::automata::terms_multitape::AbstractMultiTapeExpression<automata_builder::automata::terms_multitape::MultiTapeExpression, automata_builder::automata::terms_multitape::MultiTapeExpression> for automata_builder::automata::terms_multitape::MultiTapeExpression}::_expand::{closure#1}]
-    Source: 'src/automata/terms_multitape.rs', lines 912:12-912:47 -/
+    Source: 'src/automata/terms_multitape.rs', lines 903:12-903:47 -/
 @[reducible]
 def automata.terms_multitape.AbstractMultiTapeExpressionMultiTapeExpressionMultiTapeExpressionMultiTapeExpression._expand.closure_1
   :=
 Unit
 
 /-- [automata_builder::automata::terms_multitape::{impl automata_builder::automata::terms_multitape::AbstractMultiTapeExpression<automata_builder::automata::terms_multitape::MultiTapeExpression, automata_builder::automata::terms_multitape::MultiTapeExpression> for automata_builder::automata::terms_multitape::MultiTapeExpression}::_expand::{closure}]
-    Source: 'src/automata/terms_multitape.rs', lines 908:17-909:76 -/
+    Source: 'src/automata/terms_multitape.rs', lines 901:12-901:82 -/
 def automata.terms_multitape.AbstractMultiTapeExpressionMultiTapeExpressionMultiTapeExpressionMultiTapeExpression._expand.closure
   :=
   std.collections.hash.map.HashMap (Std.U16 × Std.U32)
@@ -643,33 +643,33 @@ def automata.terms_multitape.AbstractMultiTapeExpressionMultiTapeExpressionMulti
   alloc.alloc.Global × Bool × Bool
 
 /-- [automata_builder::automata::terms_multitape::{impl core::cmp::Ord for automata_builder::automata::terms_multitape::MultiTapeProduct}::cmp::{closure}]
-    Source: 'src/automata/terms_multitape.rs', lines 585:23-585:56 -/
+    Source: 'src/automata/terms_multitape.rs', lines 583:23-583:56 -/
 def automata.terms_multitape.OrdMultiTapeProduct.cmp.closure :=
   automata.terms_multitape.MultiTapeProduct ×
   automata.terms_multitape.MultiTapeProduct
 
 /-- [automata_builder::automata::terms_multitape::{impl core::cmp::Ord for automata_builder::automata::terms_multitape::MultiTapeTerm}::cmp::{closure}]
-    Source: 'src/automata/terms_multitape.rs', lines 95:23-95:54 -/
+    Source: 'src/automata/terms_multitape.rs', lines 93:23-93:54 -/
 def automata.terms_multitape.OrdMultiTapeTerm.cmp.closure :=
   automata.terms_multitape.MultiTapeTerm ×
   automata.terms_multitape.MultiTapeTerm
 
 /-- [automata_builder::automata::terms_multitape::{automata_builder::automata::terms_multitape::MultiTapeExpression}::_assign_base_expansion_indexes::{closure}]
-    Source: 'src/automata/terms_multitape.rs', lines 719:47-722:13 -/
+    Source: 'src/automata/terms_multitape.rs', lines 717:47-720:13 -/
 @[reducible]
 def automata.terms_multitape.MultiTapeExpression._assign_base_expansion_indexes.closure
   :=
   Std.Usize
 
 /-- [automata_builder::automata::terms_multitape::{automata_builder::automata::terms_multitape::MultiTapeExpression}::_assign_parent_debug_info::{closure}]
-    Source: 'src/automata/terms_multitape.rs', lines 707:47-710:13 -/
+    Source: 'src/automata/terms_multitape.rs', lines 705:47-708:13 -/
 @[reducible]
 def automata.terms_multitape.MultiTapeExpression._assign_parent_debug_info.closure
   :=
   automata.terms.ExprDebugInfo
 
 /-- Trait declaration: [automata_builder::automata::terms_multitape::AbstractMultiTapeExpression]
-    Source: 'src/automata/terms_multitape.rs', lines 50:0-69:1
+    Source: 'src/automata/terms_multitape.rs', lines 48:0-67:1
     Visibility: public -/
 structure automata.terms_multitape.AbstractMultiTapeExpression (Self : Type _)
   (Self_Clause0_Output : Type _) (Self_Clause1_Output : Type _) where
@@ -696,12 +696,12 @@ structure automata.terms_multitape.AbstractMultiTapeExpression (Self : Type _)
   _assign_indexes_as_base : Self → Result Self
 
 /-- [automata_builder::automata::multi_tape_builder::{impl core::fmt::Display for automata_builder::automata::multi_tape_builder::CompileTapesError}::fmt::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 128:29-134:25 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 127:29-133:25 -/
 @[reducible]
 def automata.multi_tape_builder.DisplayCompileTapesError.fmt.closure := Unit
 
 /-- [automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap]
-    Source: 'src/automata/multi_tape_builder.rs', lines 189:0-196:1
+    Source: 'src/automata/multi_tape_builder.rs', lines 188:0-195:1
     Visibility: public -/
 structure automata.multi_tape_builder.MultiTapeStatePathRemap where
   tape_nos : alloc.vec.Vec Std.U16
@@ -718,55 +718,55 @@ structure automata.multi_tape_builder.MultiTapeStatePathRemap where
     std.hash.random.RandomState alloc.alloc.Global
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_void_path::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 252:24-252:67 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 251:24-251:67 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeStatePathRemap.is_void_path.closure :=
 Unit
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::is_halt_path::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 258:24-258:67 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 257:24-257:67 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeStatePathRemap.is_halt_path.closure :=
 Unit
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap::{closure#1}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 318:24-321:14 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 317:24-320:14 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeStatePathRemap.remap.closure_1 :=
   String
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 311:17-311:42 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 310:17-310:42 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeStatePathRemap.remap.closure := Unit
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::rev_lookup::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 341:24-343:14 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 340:24-342:14 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeStatePathRemap.rev_lookup.closure :=
   Std.U32
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_term_to_multi_tape::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 377:17-377:94 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 376:17-376:94 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeStatePathRemap.remap_term_to_multi_tape.closure
   :=
   Std.I64
 
 /-- [automata_builder::automata::terms_multitape::{automata_builder::automata::terms_multitape::MultiTapeProduct}::merge_products::{closure}]
-    Source: 'src/automata/terms_multitape.rs', lines 390:48-390:64 -/
+    Source: 'src/automata/terms_multitape.rs', lines 388:48-388:64 -/
 @[reducible]
 def automata.terms_multitape.MultiTapeProduct.merge_products.closure := Unit
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{closure#1}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 408:17-408:71 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 407:17-407:71 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeStatePathRemap.remap_from_product_to_term.closure_1
   :=
 Unit
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::remap_from_product_to_term::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 397:65-397:85 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 396:65-396:85 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeStatePathRemap.remap_from_product_to_term.closure
   :=
@@ -791,7 +791,7 @@ structure automata.rule_generator.AutomataTransitionsGroup where
   transitions : alloc.vec.Vec automata.rule_generator.AutomataTransition
 
 /-- [automata_builder::automata::multi_tape_builder::CompileTapesResult]
-    Source: 'src/automata/multi_tape_builder.rs', lines 416:0-420:1
+    Source: 'src/automata/multi_tape_builder.rs', lines 415:0-419:1
     Visibility: public -/
 structure automata.multi_tape_builder.CompileTapesResult where
   transitions_group : automata.rule_generator.AutomataTransitionsGroup
@@ -810,7 +810,7 @@ structure automata.tape_overlaps.TapeOverlaps where
     alloc.alloc.Global) alloc.alloc.Global
 
 /-- [automata_builder::automata::multi_tape_builder::TransitionOptimizations]
-    Source: 'src/automata/multi_tape_builder.rs', lines 432:0-436:1
+    Source: 'src/automata/multi_tape_builder.rs', lines 431:0-435:1
     Visibility: public -/
 structure automata.multi_tape_builder.TransitionOptimizations where
   disappeared_states : alloc.collections.btree.set.BTreeSet
@@ -910,14 +910,14 @@ theorem
     next_groups := by rfl
 
 /-- [automata_builder::automata::multi_tape_builder::RepresentabilityIndex]
-    Source: 'src/automata/multi_tape_builder.rs', lines 454:0-456:1 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 453:0-455:1 -/
 structure automata.multi_tape_builder.RepresentabilityIndex where
   entries : alloc.vec.Vec ((Slice automata.terms_multitape.MultiTapeTerm) ×
     (alloc.vec.Vec (alloc.collections.btree.set.BTreeSet
     automata.terms_multitape.MultiTapeState alloc.alloc.Global)))
 
 /-- [automata_builder::automata::multi_tape_builder::TransitionsContext]
-    Source: 'src/automata/multi_tape_builder.rs', lines 442:0-450:1 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 441:0-449:1 -/
 structure automata.multi_tape_builder.TransitionsContext where
   all_tape_nos : alloc.vec.Vec Std.U16
   product_writes_map : automata.product_writes_map.ProductWritesMap
@@ -951,13 +951,13 @@ structure automata.tape_overlaps_fsm.TapeOverlapsFSM where
     std.hash.random.RandomState
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{closure}::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 466:25-466:94 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 465:25-465:94 -/
 @[reducible]
 def automata.multi_tape_builder.RepresentabilityIndex.new.closure.closure :=
   automata.tape_overlaps_fsm.TapeOverlapsFSM
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::new::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 463:17-469:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 462:17-468:13 -/
 @[reducible]
 def automata.multi_tape_builder.RepresentabilityIndex.new.closure :=
   automata.tape_overlaps_fsm.TapeOverlapsFSM
@@ -968,14 +968,14 @@ def automata.multi_tape_product_trie.terms_satisfiable_with.closure :=
   automata.terms_multitape.MultiTapeTerm × Std.U16
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::is_representable::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 481:17-481:71 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 480:17-480:71 -/
 @[reducible]
 def automata.multi_tape_builder.RepresentabilityIndex.is_representable.closure
   :=
 Unit
 
 /-- [automata_builder::automata::multi_tape_builder::MultiTapeBuilder]
-    Source: 'src/automata/multi_tape_builder.rs', lines 518:0-527:1
+    Source: 'src/automata/multi_tape_builder.rs', lines 517:0-526:1
     Visibility: public -/
 structure automata.multi_tape_builder.MultiTapeBuilder where
   prod_to_state_map : automata.product_writes_map.ProductWritesMap
@@ -1002,26 +1002,26 @@ def automata.tape_overlaps.TapeOverlaps.validate_mutual_overlaps_for.closure :=
   automata.terms_multitape.MultiTapeState
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::from_parts::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 562:17-562:68 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 561:17-561:68 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.from_parts.closure := Unit
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps::{closure#2}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 691:36-693:26 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 690:36-692:26 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.build_whitelist_overlaps.closure_2
   :=
   automata.terms_multitape.MultiTapeProduct
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps::{closure#1}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 690:34-690:77 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 689:34-689:77 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.build_whitelist_overlaps.closure_1
   :=
   Std.U16
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 660:29-660:81 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 659:29-659:81 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.build_whitelist_overlaps.closure
   :=
@@ -1092,7 +1092,7 @@ def automata.tape_overlaps.TapeOverlaps.list_for_offset.closure := Unit
 def automata.tape_overlaps.TapeOverlaps.apply_whitelist.closure := Unit
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::transition_overlaps::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 854:60-854:77 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 853:60-853:77 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps.closure :=
 Unit
@@ -1128,14 +1128,14 @@ def automata.tape_overlaps_fsm.TapeOverlapsFSM.find_state.closure :=
   automata.tape_overlaps_fsm.TapeOverlapsFSMState
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_tape_state_combos::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 911:17-911:54 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 910:17-910:54 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.build_tape_state_combos.closure
   :=
 Unit
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::combo_to_group::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 919:17-919:92 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 918:17-918:92 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.combo_to_group.closure :=
   Std.I64
@@ -1168,7 +1168,7 @@ def automata.multi_tape_product_trie.offset_group_path_to_product.closure :=
 Unit
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 988:21-997:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 987:64-996:17 -/
 def automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map.closure
   :=
   automata.multi_tape_product_trie.MultiTapeProductTrie × alloc.vec.Vec
@@ -1205,14 +1205,14 @@ def automata.tape_overlaps.MultiTapeStatesMap.get_multi_tape_states_for.closure
   Std.U16
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{closure}::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1050:25-1050:69 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1048:25-1048:69 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.build_offset_group_choices.closure.closure
   :=
   Std.I64
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_offset_group_choices::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1035:17-1052:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1033:17-1050:13 -/
 def automata.multi_tape_builder.MultiTapeBuilder.build_offset_group_choices.closure
   :=
   alloc.collections.btree.map.BTreeMap Std.I64
@@ -1235,14 +1235,14 @@ def automata.product_writes_map.ProductWritesMap.get_state_writes_for.closure
   automata.terms_multitape.MultiTapeProduct
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#3}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1158:72-1160:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1156:72-1158:17 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_3
   :=
   alloc.vec.Vec automata.terms_multitape.MultiTapeTerm
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#2}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1155:30-1155:89 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1153:30-1153:89 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_2
   :=
@@ -1250,21 +1250,21 @@ def automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.clo
   automata.multi_tape_product_trie.OffsetGroupedTerms)
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#1}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1147:36-1147:65 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1145:36-1145:65 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_1
   :=
 Unit
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure}::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1082:28-1082:88 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1080:28-1080:88 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure.closure
   :=
   automata.terms_multitape.MultiTapeProduct
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1078:27-1083:9 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1076:27-1081:9 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure
   :=
@@ -1272,7 +1272,7 @@ def automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.clo
   std.hash.random.RandomState
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::reassign_state_path::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1311:17-1314:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1309:17-1312:13 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.reassign_state_path.closure :=
   alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global
@@ -1284,7 +1284,7 @@ def automata.rule_generator.AutomataTransitionsGroup.terms_to_string.closure :=
 Unit
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{closure#3}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1470:33-1482:25 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1468:33-1480:25 -/
 def automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product.closure_3
   :=
   alloc.vec.Vec automata.terms_multitape.MultiTapeState ×
@@ -1293,21 +1293,21 @@ def automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product.c
   automata.terms_multitape.MultiTapeProduct
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{closure#2}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1449:24-1449:49 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1447:24-1447:49 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product.closure_2
   :=
 Unit
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{closure#1}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1390:29-1398:21 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1388:29-1396:21 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product.closure_1
   :=
   automata.terms_multitape.MultiTapeProduct
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1333:24-1335:13 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1331:24-1333:13 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product.closure
   :=
@@ -1333,13 +1333,13 @@ def automata.product_writes_map.ProductWritesMap.get_multi_tape_writes_for.closu
 Unit
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{closure#1}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1637:21-1637:81 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1630:62-1632:13 -/
 @[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure_1 :=
   automata.multi_tape_builder.TransitionsContext
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes::{closure}]
-    Source: 'src/automata/multi_tape_builder.rs', lines 1517:21-1525:17 -/
+    Source: 'src/automata/multi_tape_builder.rs', lines 1513:74-1521:13 -/
 def automata.multi_tape_builder.MultiTapeBuilder.compile_tapes.closure :=
   automata.tape_overlaps.TapeOverlaps ×
   automata.multi_tape_product_trie.MultiTapeProductTrie ×
@@ -1457,7 +1457,7 @@ def automata.renderer.RenderFrame.new.closure_1 := Std.Usize
 def automata.renderer.RenderFrame.new.closure := Unit
 
 /-- [automata_builder::automata::terms::Product]
-    Source: 'src/automata/terms.rs', lines 320:0-324:1
+    Source: 'src/automata/terms.rs', lines 318:0-322:1
     Visibility: public -/
 structure automata.terms.Product where
   _terms : alloc.vec.Vec automata.terms.Term
@@ -1465,7 +1465,7 @@ structure automata.terms.Product where
   _annotation : String
 
 /-- [automata_builder::automata::terms::ProductFactory]
-    Source: 'src/automata/terms.rs', lines 273:0-277:1
+    Source: 'src/automata/terms.rs', lines 271:0-275:1
     Visibility: public -/
 structure automata.terms.ProductFactory where
   _terms : alloc.vec.Vec automata.terms.Term
@@ -1535,7 +1535,7 @@ inductive automata.single_tape_automata.SingleTapeAutomataError where
   automata.single_tape_automata.SingleTapeAutomataError
 
 /-- [automata_builder::automata::terms::{impl automata_builder::automata::terms::AbstractExpression<automata_builder::automata::terms::Product, automata_builder::automata::terms::Expression> for automata_builder::automata::terms::Product}::_to_string::{closure}]
-    Source: 'src/automata/terms.rs', lines 576:17-576:45 -/
+    Source: 'src/automata/terms.rs', lines 574:17-574:45 -/
 @[reducible]
 def automata.terms.AbstractExpressionProductProductExpression._to_string.closure
   :=
@@ -1662,7 +1662,7 @@ structure automata.single_tape_automata.ProcessStepResult where
   active_writes : alloc.vec.Vec automata.single_tape_automata.WriteRecord
 
 /-- [automata_builder::automata::terms::Expression]
-    Source: 'src/automata/terms.rs', lines 590:0-593:1
+    Source: 'src/automata/terms.rs', lines 588:0-591:1
     Visibility: public -/
 structure automata.terms.Expression where
   products : alloc.vec.Vec automata.terms.Product
@@ -1688,12 +1688,12 @@ def automata.single_tape_automata.SingleTapeAutomata.reverse_state_eq_map.closur
 Unit
 
 /-- [automata_builder::automata::terms::{impl core::cmp::Ord for automata_builder::automata::terms::Product}::cmp::{closure}]
-    Source: 'src/automata/terms.rs', lines 506:23-506:56 -/
+    Source: 'src/automata/terms.rs', lines 504:23-504:56 -/
 def automata.terms.OrdProduct.cmp.closure :=
   automata.terms.Product × automata.terms.Product
 
 /-- [automata_builder::automata::terms::{impl core::cmp::Ord for automata_builder::automata::terms::Term}::cmp::{closure}]
-    Source: 'src/automata/terms.rs', lines 80:23-80:54 -/
+    Source: 'src/automata/terms.rs', lines 78:23-78:54 -/
 def automata.terms.OrdTerm.cmp.closure :=
   automata.terms.Term × automata.terms.Term
 
@@ -1710,7 +1710,7 @@ def automata.tape_overlaps_fsm.TapeOverlapsFSM.get_fsm_states_for.closure :=
 Unit
 
 /-- Trait declaration: [automata_builder::automata::terms::AbstractExpression]
-    Source: 'src/automata/terms.rs', lines 16:0-32:1
+    Source: 'src/automata/terms.rs', lines 14:0-30:1
     Visibility: public -/
 structure automata.terms.AbstractExpression (Self : Type _)
   (Self_Clause0_Output : Type _) (Self_Clause1_Output : Type _) where
@@ -1733,61 +1733,61 @@ structure automata.terms.AbstractExpression (Self : Type _)
   _assign_indexes_as_base : Self → Result Self
 
 /-- [automata_builder::automata::terms::{impl automata_builder::automata::terms::AbstractExpression<automata_builder::automata::terms::Expression, automata_builder::automata::terms::Expression> for automata_builder::automata::terms::Expression}::_expand::{closure#2}]
-    Source: 'src/automata/terms.rs', lines 830:12-830:28 -/
+    Source: 'src/automata/terms.rs', lines 821:12-821:28 -/
 @[reducible]
 def automata.terms.AbstractExpressionExpressionExpressionExpression._expand.closure_2
   :=
 Unit
 
 /-- [automata_builder::automata::terms::{impl automata_builder::automata::terms::AbstractExpression<automata_builder::automata::terms::Expression, automata_builder::automata::terms::Expression> for automata_builder::automata::terms::Expression}::_expand::{closure#1}]
-    Source: 'src/automata/terms.rs', lines 829:12-829:38 -/
+    Source: 'src/automata/terms.rs', lines 820:12-820:38 -/
 @[reducible]
 def automata.terms.AbstractExpressionExpressionExpressionExpression._expand.closure_1
   :=
 Unit
 
 /-- [automata_builder::automata::terms::{impl automata_builder::automata::terms::AbstractExpression<automata_builder::automata::terms::Expression, automata_builder::automata::terms::Expression> for automata_builder::automata::terms::Expression}::_expand::{closure}]
-    Source: 'src/automata/terms.rs', lines 825:17-826:76 -/
+    Source: 'src/automata/terms.rs', lines 818:12-818:82 -/
 def automata.terms.AbstractExpressionExpressionExpressionExpression._expand.closure
   :=
   std.collections.hash.map.HashMap Std.U32 automata.terms.Expression
   std.hash.random.RandomState alloc.alloc.Global × Bool × Bool
 
 /-- [automata_builder::automata::terms::{automata_builder::automata::terms::Expression}::_assign_base_expansion_indexes::{closure}]
-    Source: 'src/automata/terms.rs', lines 637:47-640:13 -/
+    Source: 'src/automata/terms.rs', lines 635:47-638:13 -/
 @[reducible]
 def automata.terms.Expression._assign_base_expansion_indexes.closure :=
   Std.Usize
 
 /-- [automata_builder::automata::terms::{automata_builder::automata::terms::Expression}::_assign_parent_debug_info::{closure}]
-    Source: 'src/automata/terms.rs', lines 625:47-628:13 -/
+    Source: 'src/automata/terms.rs', lines 623:47-626:13 -/
 @[reducible]
 def automata.terms.Expression._assign_parent_debug_info.closure :=
   automata.terms.ExprDebugInfo
 
 /-- [automata_builder::automata::terms::{impl automata_builder::automata::terms::AbstractExpression<automata_builder::automata::terms::Expression, automata_builder::automata::terms::Expression> for automata_builder::automata::terms::Expression}::_get_num_terms::{closure}]
-    Source: 'src/automata/terms.rs', lines 860:33-860:67 -/
+    Source: 'src/automata/terms.rs', lines 851:33-851:67 -/
 @[reducible]
 def automata.terms.AbstractExpressionExpressionExpressionExpression._get_num_terms.closure
   :=
 Unit
 
 /-- [automata_builder::automata::terms::{impl automata_builder::automata::terms::AbstractExpression<automata_builder::automata::terms::Expression, automata_builder::automata::terms::Expression> for automata_builder::automata::terms::Expression}::_to_string::{closure}]
-    Source: 'src/automata/terms.rs', lines 855:17-855:51 -/
+    Source: 'src/automata/terms.rs', lines 846:17-846:51 -/
 @[reducible]
 def automata.terms.AbstractExpressionExpressionExpressionExpression._to_string.closure
   :=
   Str
 
 /-- [automata_builder::automata::terms_multitape::{impl automata_builder::automata::terms_multitape::AbstractMultiTapeExpression<automata_builder::automata::terms_multitape::MultiTapeExpression, automata_builder::automata::terms_multitape::MultiTapeExpression> for automata_builder::automata::terms_multitape::MultiTapeExpression}::_get_num_terms::{closure}]
-    Source: 'src/automata/terms_multitape.rs', lines 943:33-943:67 -/
+    Source: 'src/automata/terms_multitape.rs', lines 934:33-934:67 -/
 @[reducible]
 def automata.terms_multitape.AbstractMultiTapeExpressionMultiTapeExpressionMultiTapeExpressionMultiTapeExpression._get_num_terms.closure
   :=
 Unit
 
 /-- [automata_builder::automata::terms_multitape::{impl automata_builder::automata::terms_multitape::AbstractMultiTapeExpression<automata_builder::automata::terms_multitape::MultiTapeExpression, automata_builder::automata::terms_multitape::MultiTapeExpression> for automata_builder::automata::terms_multitape::MultiTapeExpression}::_to_string::{closure}]
-    Source: 'src/automata/terms_multitape.rs', lines 938:17-938:51 -/
+    Source: 'src/automata/terms_multitape.rs', lines 929:17-929:51 -/
 @[reducible]
 def automata.terms_multitape.AbstractMultiTapeExpressionMultiTapeExpressionMultiTapeExpressionMultiTapeExpression._to_string.closure
   :=

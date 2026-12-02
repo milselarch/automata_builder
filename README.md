@@ -142,6 +142,17 @@ The script (Linux x86_64 / aarch64 or macOS arm64; needs `rustup` and `curl`):
   modules), serde derives, `Iterator::{copied,cloned}` (which crash
   Aeneas) and rayon (whose mutually recursive traits Aeneas does not
   support) are excluded
+- the handful of pure `map`/`reduce`s that the compiler parallelises with
+  rayon go through `src/automata/par_iter.rs`, which has a rayon-backed and a
+  sequential implementation (cargo feature `parallel`, enabled by default in
+  the rust/python build). Aeneas cannot represent rayon's parallel iterators,
+  so the script builds the crate with `--no-default-features`
+  (`LEAN_SEQUENTIAL`, on by default) and translates the *sequential*
+  implementation instead. Both implementations compute the same values (the
+  closures are pure and order-preserving), so the formalization contains the
+  actual bodies of e.g. `Expression::_expand` instead of axioms. Set
+  `LEAN_SEQUENTIAL=0` to translate the rayon build instead (notes live outside
+  this repo, in `findings/rayon_formalization.md` next to the checkout)
 - runs Aeneas with the Lean backend, `-split-files`, `-loops-to-rec`
   (loops become recursive functions, which Lean can prove monotone inside
   mutually recursive definitions) and `-filter-trait-methods` (trait impls
@@ -158,7 +169,11 @@ Generated files in `lean/AutomataBuilder/`:
   missing, so update them by hand when the templates change. `HashMap`,
   `IndexMap` and `Arc` are modelled as structures (instead of axioms) since
   recursive rust types such as `MultiTapeProductTrie` nest through them,
-  which the Lean kernel only accepts for inductive types
+  which the Lean kernel only accepts for inductive types. The generation
+  script runs `scripts/check_lean_external.py` afterwards: it fails if an
+  axiom of the hand-maintained file is now a `def` in the generated files
+  (Lean would reject the duplicate declaration) and lists template axioms
+  that the file does not declare
 
 To type-check the generated definitions (needs
 [elan](https://github.com/leanprover/elan); `lean/lake-manifest.json` pins
@@ -188,10 +203,15 @@ To upgrade Aeneas, update `AENEAS_RELEASE` in `scripts/generate_lean.sh`
 (copy `backends/lean/lean-toolchain` from the release), then regenerate.
 
 ## TODO
+- hand-model `core::iter::traits::iterator::Iterator::fold` (and the
+  `*::fold` impls the sequential `map`/`reduce` helpers lower to) so that the
+  bodies of `par_iter::map_reduce`/`map_collect` are no longer axiomatic
+  (notes in `findings/rayon_formalization.md`, outside this repo)
 - mechanize the general `(n + 1) / 2` conversion proof for all `n` (phase
-  invariant; see `findings/automata_counter_lean_formalization.md`)
+  invariant; notes in `findings/automata_counter_lean_formalization.md`, outside
+  this repo)
 - make the counter value stationary after `2n` steps (currently it keeps moving
-  for every base; see the same findings file, §4)
+  for every base; see §4 of the same findings file)
 - design counter automata that operates within data range
 - add unittest for single-tape compiled automata
 - implement web automata visualizer tool
