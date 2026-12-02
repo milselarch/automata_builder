@@ -9,6 +9,16 @@
 #                   Charon). Keep in sync with the `rev` in lean/lakefile.toml
 #   AENEAS_DIR      Directory containing the `aeneas` and `charon` binaries.
 #                   Defaults to .aeneas/$AENEAS_RELEASE (downloaded if missing)
+#   LEAN_SEQUENTIAL Defaults to 1: the crate is built without the default
+#                   `parallel` feature, so the pure map/reduce helpers in
+#                   src/automata/par_iter.rs resolve to their sequential
+#                   (`iter()`) implementation and the functions using them are
+#                   translated instead of being emitted as axioms. Set to 0 to
+#                   translate the rayon build instead (rayon's mutually
+#                   recursive iterator traits are unsupported by Aeneas, so the
+#                   functions that use it become axioms). The two versions
+#                   compute the same values for these pure closures. See
+#                   findings/rayon_formalization.md
 set -euo pipefail
 
 AENEAS_RELEASE="${AENEAS_RELEASE:-nightly-2026.10.30-de16f3c}"
@@ -54,7 +64,15 @@ if ! rustup component list --toolchain "$toolchain" --installed 2> /dev/null \
 fi
 
 # 3. Rust -> LLBC with Charon. Only the pure rust modules are translated: the
-#    pyo3 bindings (`py_*` modules) and serde derives are out of scope
+#    pyo3 bindings (`py_*` modules) and serde derives are out of scope.
+#
+#    Unless LEAN_SEQUENTIAL=0 the crate is built without the default `parallel`
+#    feature, so `src/automata/par_iter.rs` resolves to its sequential (plain
+#    `iter()`) implementation and none of the translated code mentions rayon.
+cargo_features=()
+if [[ "${LEAN_SEQUENTIAL:-1}" != "0" ]]; then
+    cargo_features+=(--no-default-features)
+fi
 # Note: `lean_formalization` is a Lean code-generation utility (it renders
 # rule tables as Lean source), not part of the automata runtime, so it is
 # excluded from the translation as well.
@@ -72,7 +90,9 @@ mkdir -p "$BUILD_DIR"
 #   `PyInit__rust` symbol exported by the cdylib does not exist at link time
 # - `Iterator::{copied,cloned}` signatures crash Aeneas, so they are excluded
 # - rayon's parallel iterator traits are mutually recursive, which Aeneas does
-#   not support, so rayon is excluded (functions using it become axioms)
+#   not support, so rayon itself is excluded as well (with LEAN_SEQUENTIAL=0 the
+#   functions that use it become axioms). The generated definitions use the
+#   sequential implementation from src/automata/par_iter.rs instead
 "$AENEAS_DIR/charon" cargo --preset=aeneas \
     --rustc-arg=-Clink-arg=-Wl,--undefined-version \
     "${start_from[@]}" \
@@ -82,7 +102,7 @@ mkdir -p "$BUILD_DIR"
     --exclude 'core::iter::traits::iterator::Iterator::cloned' \
     --exclude 'rayon' \
     --dest-file "$LLBC_FILE" \
-    -- --lib
+    -- --lib ${cargo_features[@]+"${cargo_features[@]}"}
 
 # 4. LLBC -> Lean with Aeneas
 mkdir -p "$LEAN_OUT_DIR"
@@ -113,3 +133,12 @@ for kind in Types Funs; do
 done
 
 echo "Lean definitions written to $LEAN_OUT_DIR"
+
+# The hand-maintained *External.lean models are not regenerated: report axioms
+# that have become definitions (Lean would reject the duplicate declaration)
+# or that the template gained. Fails only on the former.
+if command -v python3 > /dev/null 2>&1; then
+    python3 "$REPO_ROOT/scripts/check_lean_external.py" "$LEAN_OUT_DIR"
+else
+    echo "note: python3 not found, skipping scripts/check_lean_external.py" >&2
+fi

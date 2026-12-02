@@ -1,11 +1,9 @@
-use rayon::iter::ParallelIterator;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::ops::{BitOr, Mul};
 use indexmap::IndexSet;
-use rayon::iter::IntoParallelRefIterator;
 use serde::{Deserialize, Serialize};
 use crate::automata::terms::{
     clip_after_space, CellState, ExprDebugInfo, ExprPosition
@@ -896,21 +894,14 @@ impl AbstractMultiTapeExpression for MultiTapeExpression {
         &self, expansion_mapping: &HashMap<MultiTapeCellState, MultiTapeExpression>,
         include_debug_info: bool, fold: bool
     ) -> MultiTapeExpression {
-        /*
-        // non-parallelized implementation
-        let mut expanded_expression = MultiTapeExpression::new(vec![]);
-        for product in self.products.iter() {
-            let expanded_subexpression = product._expand(expansion_mapping);
-            expanded_expression = expanded_expression | expanded_subexpression;
-        }
-        */
-        let mut result = self.products.par_iter()
-            .map(|product|
-                product._expand(expansion_mapping, include_debug_info, fold)
-            ).reduce(
+        // sequential (`iter`) or parallel (`par_iter`) map + reduce over the
+        // products; both compute the same expression
+        let mut result = crate::automata::par_iter::map_reduce(
+            &self.products,
+            |product| product._expand(expansion_mapping, include_debug_info, fold),
             // sum up all the individual expanded products
             || MultiTapeExpression::new(vec![]),
-            |a, b| { a | b }
+            |a, b| { a | b },
         );
         if fold { result = result.to_normalized(true); }
         if include_debug_info { result._assign_expr_positions(); }
