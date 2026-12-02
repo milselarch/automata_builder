@@ -373,6 +373,24 @@ class PyMultiTapeTransitionsGroup:
     def add_transition(self, input_terms:typing.Sequence[D], output_tape_no:builtins.int, output_cell_state:builtins.int, validate_void:builtins.bool=True, validate_halt:builtins.bool=True, annotation:builtins.str='', priority:builtins.int=0) -> None: ...
     def __or__(self, other:PyMultiTapeTransitionsGroup) -> PyMultiTapeTransitionsGroup: ...
     def generate_equations(self, require_annotations:builtins.bool=False) -> builtins.dict[PyMultiTapeState, PyMultiTapeExpression]: ...
+    def generate_lean_formalization(self, import_path:typing.Optional[builtins.str]=..., namespace:typing.Optional[builtins.str]=None, definition_name:builtins.str='rules', include_comments:builtins.bool=True) -> builtins.str:
+        r"""
+        Render the automata rules of this transitions group as a Lean 4 module.
+
+        The generated module contains the operative rule table
+        (`product -> {tape_no: output cell state}`) as a `List Rule`, where the
+        `Rule` and `Term` structures and the `step`/`run` semantics are defined
+        in `import_path` (the hand-written `AutomataBuilder.CellularAutomata`
+        module by default).
+
+        :param import_path: import line emitted at the top of the module
+            (None emits no import)
+        :param namespace: namespace wrapping the generated definition
+            (None emits no namespace)
+        :param definition_name: name of the generated `List Rule` definition
+        :param include_comments: whether to emit explanatory doc comments
+        :return: the generated Lean source code
+        """
     def build_prod_priority_map(self) -> builtins.dict[PyMultiTapeProduct, builtins.int]: ...
     def get_all_states(self) -> builtins.set[PyMultiTapeState]: ...
 

@@ -65,6 +65,23 @@ jobs:
       - name: Build Lean types and external models
         run: lake build AutomataBuilder.Types AutomataBuilder.FunsExternal
 
+      # the counter automaton formalization (hand-written, no Mathlib) and the
+      # per-base reflection checks of the `(n + 1) / 2` conversion theorem.
+      # Building all of them takes a while (~20min on 2 cores); `lake build`
+      # parallelises across modules.
+      - name: Build counter automaton formalization and proofs
+        run: |
+          lake build AutomataBuilder.CellularAutomata \
+            AutomataBuilder.CellularAutomataReflect \
+            AutomataBuilder.CounterProofSupport
+          modules=""
+          for proof in AutomataBuilder/CounterCTReducedBase*Proof.lean; do
+            name="$(basename "$proof" .lean)"
+            modules="$modules AutomataBuilder.$name"
+          done
+          echo "building:$modules"
+          lake build $modules
+
       # Funs.lean still hits limitations of the Aeneas Lean backend /
       # standard library, so building it is reported but not enforced
       - name: Build Lean function definitions (best effort)

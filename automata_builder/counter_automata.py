@@ -92,7 +92,7 @@ class CounterAutomataBuilder(object):
                     input_terms=(
                         ST_MID(active_counter(mid_digit)),
                         ST_RIGHT(active_counter(right_digit)),
-                        CT_MID(carry_tape_state)
+                        CT_MID(carry_tape_state),
                     ),
                     output_tape_no=SIGNALS_TAPE,
                     output_cell_state=paused_counter(right_digit),
@@ -121,7 +121,7 @@ class CounterAutomataBuilder(object):
                 input_terms=(
                     ST_MID(active_counter(digit)),
                     ST_RIGHT(counter_right_state),
-                    CT_MID(carry_tape_state)
+                    CT_MID(carry_tape_state),
                 ),
                 output_tape_no=SIGNALS_TAPE,
                 output_cell_state=counter_right_state,
@@ -135,7 +135,7 @@ class CounterAutomataBuilder(object):
                 input_terms=(
                     ST_MID(active_counter(digit)),
                     ST_RIGHT(counter_right_state),
-                    CT_MID(carry_tape_state)
+                    CT_MID(carry_tape_state),
                 ),
                 output_tape_no=SIGNALS_TAPE,
                 output_cell_state=counter_right_state,
@@ -313,6 +313,7 @@ class CounterAutomataBuilder(object):
                 )
 
         max_counter_digit = self.base - 1
+        # a data cell must be under the new head for the counter to move
         # shift counter-tape cell leftwards and increment if needed
         for digit in range(self.base):
             if digit == max_counter_digit:
@@ -322,7 +323,7 @@ class CounterAutomataBuilder(object):
                     input_terms=(
                         increment_trigger_term,
                         ST_MID(VOID_STATE),
-                        ST_RIGHT(active_counter(max_counter_digit))
+                        ST_RIGHT(active_counter(max_counter_digit)),
                     ),
                     output_tape_no=SIGNALS_TAPE,
                     output_cell_state=paused_counter(0),
@@ -335,7 +336,7 @@ class CounterAutomataBuilder(object):
                         increment_trigger_term,
                         ST_MID(VOID_STATE),
                         ST_RIGHT(active_counter(max_counter_digit)),
-                        CT_RIGHT(VOID_STATE)  # CT-reducer collapse compat
+                        CT_RIGHT(VOID_STATE),  # CT-reducer collapse compat
                     ),
                     output_tape_no=CARRY_TAPE,
                     output_cell_state=CT_DATA,
@@ -636,7 +637,7 @@ class CounterAutomataRunner(object):
         self, base: int = 8, initial_write_start: int = 0,
         initial_write_end: int = 20,
         apply_reduction: bool = False,
-        collapse_reduction_tape: bool = False
+        collapse_reduction_tape: bool = False,
     ):
         """
         Counter-automata instance with initial cells populated

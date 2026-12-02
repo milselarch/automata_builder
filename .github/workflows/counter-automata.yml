@@ -36,3 +36,7 @@ jobs:
       - name: Run counter automata unittests
         run: |
           python -m unittest discover -s unittests
+
+      - name: Check the generated Lean rule tables are up to date
+        run: |
+          python scripts/generate_lean_rules.py --check

@@ -55,10 +55,13 @@ fi
 
 # 3. Rust -> LLBC with Charon. Only the pure rust modules are translated: the
 #    pyo3 bindings (`py_*` modules) and serde derives are out of scope
+# Note: `lean_formalization` is a Lean code-generation utility (it renders
+# rule tables as Lean source), not part of the automata runtime, so it is
+# excluded from the translation as well.
 start_from=()
 for module_file in src/automata/*.rs; do
     module="$(basename "$module_file" .rs)"
-    if [[ "$module" == "mod" || "$module" == py_* ]]; then
+    if [[ "$module" == "mod" || "$module" == py_* || "$module" == "lean_formalization" ]]; then
         continue
     fi
     start_from+=(--start-from "crate::automata::$module")

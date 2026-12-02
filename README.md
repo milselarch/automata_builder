@@ -77,6 +77,46 @@ raw_result = builder.compile_tapes_rust()  # rust PyCompileTapesResult
 2. Execute counter automata unittests with
    - `python -m unittest discover -s unittests`
 
+### Lean formalization of a transitions group
+
+Every `MultiTapeTransitionsGroup` can render the automata rules it contains as
+a Lean 4 module (the operative `product -> {tape_no: output cell state}` table
+the simulator iterates over):
+
+```python
+group = CounterAutomataBuilder(base=2).build_ct_reduced_transitions_group()
+print(group.generate_lean_formalization(
+    import_path="AutomataBuilder.CellularAutomata",
+    namespace="AutomataBuilder.CounterCTReducedBase2",
+    definition_name="rules",
+))
+```
+
+The generated module only contains the rule table; the semantics (`Rule`,
+`Term`, `step`, `run`), an executable windowed simulation with its agreement
+theorem with `run`, and the shared part of the conversion proof are
+hand-written in:
+- `lean/AutomataBuilder/CellularAutomata.lean`
+- `lean/AutomataBuilder/CellularAutomataReflect.lean`
+- `lean/AutomataBuilder/CounterProofSupport.lean`
+
+Committed modules (rule tables *and* proof modules) are regenerated with
+
+```shell
+python scripts/generate_lean_rules.py          # --check to verify in CI
+```
+
+For every base `b` in `2 .. 16` this writes
+`lean/AutomataBuilder/CounterCTReducedBase{b}.lean` (the rule table of
+`CounterAutomataBuilder(base=b).build_ct_reduced_transitions_group()`, 39 rules
+for base 2 up to ~1150 for base 16) and
+`lean/AutomataBuilder/CounterCTReducedBase{b}Proof.lean`, which proves that the
+automaton converts `n` unary data cells into the base-`b` encoding of
+`(n + 1) / 2` within `2 * n` timesteps. The proof is a reflection check
+(`native_decide`) of the generated rules over a finite `n` range per base (see
+`CHECKED_HI` in the script); the general induction is documented in
+`findings/automata_counter_lean_formalization.md`.
+
 ### Lean definitions (Aeneas)
 [Aeneas](https://github.com/AeneasVerif/aeneas) is used to translate the rust
 crate into Lean definitions (in `lean/`) that can be used to reason about /
@@ -148,6 +188,10 @@ To upgrade Aeneas, update `AENEAS_RELEASE` in `scripts/generate_lean.sh`
 (copy `backends/lean/lean-toolchain` from the release), then regenerate.
 
 ## TODO
+- mechanize the general `(n + 1) / 2` conversion proof for all `n` (phase
+  invariant; see `findings/automata_counter_lean_formalization.md`)
+- make the counter value stationary after `2n` steps (currently it keeps moving
+  for every base; see the same findings file, §4)
 - design counter automata that operates within data range
 - add unittest for single-tape compiled automata
 - implement web automata visualizer tool
