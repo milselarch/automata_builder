@@ -18,12 +18,14 @@ pub struct MultiTapeStatesMap {
 
 impl MultiTapeStatesMap {
     pub fn new() -> Self {
-        Self { whitelist: BTreeMap::new() }
+        Self {
+            whitelist: BTreeMap::new(),
+        }
     }
 
     /// Sorted tape numbers present in the map.
     pub fn get_tape_nos(&self) -> Vec<TapeNo> {
-        self.whitelist.keys().copied().collect()
+        self.whitelist.keys().map(|k| *k).collect()
     }
 
     pub fn contains_tape(&self, tape_no: TapeNo) -> bool {
@@ -61,7 +63,10 @@ impl MultiTapeStatesMap {
     }
 
     pub fn insert(&mut self, tape_no: TapeNo, tape_cell_state: CellState) {
-        self.whitelist.entry(tape_no).or_default().insert(tape_cell_state);
+        self.whitelist
+            .entry(tape_no)
+            .or_default()
+            .insert(tape_cell_state);
     }
 
     pub fn insert_multi_tape_state(&mut self, state: MultiTapeState) {
@@ -69,7 +74,8 @@ impl MultiTapeStatesMap {
     }
 
     pub fn insert_multi_tape_states<'a>(
-        &mut self, states: impl IntoIterator<Item = &'a MultiTapeState>,
+        &mut self,
+        states: impl IntoIterator<Item = &'a MultiTapeState>,
     ) {
         for state in states {
             self.insert_multi_tape_state(*state);
@@ -82,7 +88,9 @@ impl MultiTapeStatesMap {
         self.get_tape_nos()
             .into_iter()
             .map(|tape_no| {
-                self.get_multi_tape_states_for(tape_no).into_iter().collect()
+                self.get_multi_tape_states_for(tape_no)
+                    .into_iter()
+                    .collect()
             })
             .collect()
     }
@@ -112,7 +120,9 @@ pub struct TapeOverlaps {
 
 impl TapeOverlaps {
     pub fn new() -> Self {
-        Self { overlaps: BTreeMap::new() }
+        Self {
+            overlaps: BTreeMap::new(),
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -137,13 +147,15 @@ impl TapeOverlaps {
     }
 
     pub fn get_overlaps_for_offset(
-        &self, source_state: &MultiTapeState, offset: i64,
+        &self,
+        source_state: &MultiTapeState,
+        offset: i64,
     ) -> Option<&BTreeSet<MultiTapeState>> {
         self.overlaps.get(source_state)?.get(&offset)
     }
 
     pub fn get_all_states(&self) -> BTreeSet<MultiTapeState> {
-        self.overlaps.keys().copied().collect()
+        self.overlaps.keys().map(|k| *k).collect()
     }
 
     pub fn get_all_tape_nos(&self) -> BTreeSet<TapeNo> {
@@ -153,7 +165,10 @@ impl TapeOverlaps {
     pub fn group_states_by_tape(&self) -> BTreeMap<TapeNo, BTreeSet<MultiTapeState>> {
         let mut tape_states: BTreeMap<TapeNo, BTreeSet<MultiTapeState>> = BTreeMap::new();
         for source_state in self.overlaps.keys() {
-            tape_states.entry(source_state.tape_no).or_default().insert(*source_state);
+            tape_states
+                .entry(source_state.tape_no)
+                .or_default()
+                .insert(*source_state);
         }
         tape_states
     }
@@ -162,7 +177,7 @@ impl TapeOverlaps {
         self.overlaps
             .keys()
             .filter(|state| state.tape_no == tape_no)
-            .copied()
+            .map(|x| *x)
             .collect()
     }
 
@@ -181,19 +196,27 @@ impl TapeOverlaps {
     /// Equivalent of the python `self._overlaps[state][offset]`
     /// defaultdict access.
     fn touch(&mut self, state: MultiTapeState, offset: i64) -> &mut BTreeSet<MultiTapeState> {
-        self.overlaps.entry(state).or_default().entry(offset).or_default()
+        self.overlaps
+            .entry(state)
+            .or_default()
+            .entry(offset)
+            .or_default()
     }
 
     /// Python `get_overlaps(source_state)[offset]`, creating missing
     /// entries like the python defaultdict implementation does.
     pub fn get_overlaps_for_offset_mut(
-        &mut self, source_state: MultiTapeState, offset: i64,
+        &mut self,
+        source_state: MultiTapeState,
+        offset: i64,
     ) -> &BTreeSet<MultiTapeState> {
         self.touch(source_state, offset)
     }
 
     fn has_tape_mutual_exclusion(
-        source_state: &MultiTapeState, target_state: &MultiTapeState, offset: i64,
+        source_state: &MultiTapeState,
+        target_state: &MultiTapeState,
+        offset: i64,
     ) -> bool {
         source_state.tape_no == target_state.tape_no
             && source_state.tape_cell_state != target_state.tape_cell_state
@@ -307,13 +330,21 @@ impl TapeOverlaps {
         max_offset: i64,
     ) -> bool {
         let source_updated = self.insert_overlaps_for(
-            source_state, target_state, offset, Some(min_offset), Some(max_offset),
+            source_state,
+            target_state,
+            offset,
+            Some(min_offset),
+            Some(max_offset),
         );
         self.validate_mutual_overlaps_for(source_state);
         self.validate_symmetric_overlaps_for(source_state);
 
         let target_updated = self.insert_overlaps_for(
-            target_state, source_state, -offset, Some(min_offset), Some(max_offset),
+            target_state,
+            source_state,
+            -offset,
+            Some(min_offset),
+            Some(max_offset),
         );
         self.validate_mutual_overlaps_for(source_state);
         self.validate_symmetric_overlaps_for(source_state);
@@ -332,7 +363,7 @@ impl TapeOverlaps {
         let source_cell_state = source_state.tape_cell_state;
         self.touch_state(source_state);
         let target_overlap_offsets: Vec<i64> =
-            self.touch_state(target_state).keys().copied().collect();
+            self.touch_state(target_state).keys().map(|k| *k).collect();
         let mut overlaps_inserted = false;
 
         for target_state_offset in target_overlap_offsets {
@@ -361,11 +392,14 @@ impl TapeOverlaps {
             let prev_target_overlap_states: Vec<MultiTapeState> = self
                 .touch(target_state, target_state_offset)
                 .iter()
-                .copied()
+                .map(|x| *x)
                 .collect();
 
             for target_overlap_state in prev_target_overlap_states {
-                if self.touch(source_state, source_state_offset).contains(&target_overlap_state) {
+                if self
+                    .touch(source_state, source_state_offset)
+                    .contains(&target_overlap_state)
+                {
                     continue;
                 }
 
@@ -379,7 +413,9 @@ impl TapeOverlaps {
                 }
 
                 overlaps_inserted |= self.insert_direct_overlap(
-                    source_state, target_overlap_state, source_state_offset,
+                    source_state,
+                    target_overlap_state,
+                    source_state_offset,
                 );
                 debug_assert!(self
                     .touch(source_state, source_state_offset)
@@ -388,9 +424,8 @@ impl TapeOverlaps {
                 The target_overlap_state also would now overlap with
                 source_state at an offset of -offset
                 */
-                overlaps_inserted |= self.insert_direct_overlap(
-                    target_overlap_state, source_state, -offset,
-                );
+                overlaps_inserted |=
+                    self.insert_direct_overlap(target_overlap_state, source_state, -offset);
                 self.validate_mutual_overlaps_for(source_state);
                 self.validate_symmetric_overlaps_for(source_state);
             }
@@ -403,9 +438,7 @@ impl TapeOverlaps {
             necessarily never be able to overlap with one another directly
             (i.e. with an overlap offset=0)
             */
-            overlaps_inserted |= self.insert_direct_overlap(
-                source_state, target_state, offset,
-            );
+            overlaps_inserted |= self.insert_direct_overlap(source_state, target_state, offset);
             self.validate_mutual_overlaps_for(source_state);
         }
 
@@ -438,7 +471,7 @@ impl TapeOverlaps {
     /// input tape states that can exist grouped by tape no.
     pub fn create_whitelist_for_offset(&mut self, offset: i64) -> MultiTapeStatesMap {
         let mut whitelist = MultiTapeStatesMap::new();
-        let source_states: Vec<MultiTapeState> = self.overlaps.keys().copied().collect();
+        let source_states: Vec<MultiTapeState> = self.overlaps.keys().map(|k| *k).collect();
 
         for source_state in source_states {
             for offset_state_overlap in self.touch(source_state, offset).iter() {
@@ -456,7 +489,7 @@ impl TapeOverlaps {
     /// (source_state, states with tape_no = target_state.tape_no, offset)
     /// overlaps, then we remove said overlap.
     pub fn apply_whitelist(&mut self, whitelist_overlaps: &TapeOverlaps, verbose: bool) {
-        let source_states: Vec<MultiTapeState> = self.overlaps.keys().copied().collect();
+        let source_states: Vec<MultiTapeState> = self.overlaps.keys().map(|k| *k).collect();
 
         for source_state in source_states {
             let Some(whitelisted_state_overlaps) = whitelist_overlaps.get(&source_state) else {
@@ -469,8 +502,11 @@ impl TapeOverlaps {
 
             for (offset, whitelisted_offset_states) in whitelisted_state_overlaps.iter() {
                 let offset = *offset;
-                let offset_states: Vec<MultiTapeState> =
-                    self.touch(source_state, offset).iter().copied().collect();
+                let offset_states: Vec<MultiTapeState> = self
+                    .touch(source_state, offset)
+                    .iter()
+                    .map(|x| *x)
+                    .collect();
                 let whitelisted_offset_tapes: BTreeSet<TapeNo> = whitelisted_offset_states
                     .iter()
                     .map(|state| state.tape_no)
@@ -513,9 +549,7 @@ impl TapeOverlaps {
             for (source_state, source_overlaps) in tape_overlaps.overlaps.iter() {
                 for (offset, offset_overlaps) in source_overlaps.iter() {
                     for target_state in offset_overlaps.iter() {
-                        new_overlaps.insert_direct_overlap(
-                            *source_state, *target_state, *offset,
-                        );
+                        new_overlaps.insert_direct_overlap(*source_state, *target_state, *offset);
                     }
                 }
             }
@@ -551,7 +585,9 @@ impl TapeOverlaps {
     }
 
     pub fn visualize_for_state(
-        &self, source_state: &MultiTapeState, prefix_length: usize,
+        &self,
+        source_state: &MultiTapeState,
+        prefix_length: usize,
     ) -> Vec<String> {
         let mut tree_prefix = Self::state_to_str(source_state);
         let prefix_char_count = tree_prefix.chars().count();
@@ -607,8 +643,7 @@ impl TapeOverlaps {
                 '|'
             };
 
-            let offset_pad_chars =
-                " ".repeat(offset_pad_length.saturating_sub(offset_str.len()));
+            let offset_pad_chars = " ".repeat(offset_pad_length.saturating_sub(offset_str.len()));
             lines.push(format!(
                 "{}{}— {}{} —> {}",
                 pre_line, branch_char, offset_pad_chars, offset_str, target_states_str
@@ -633,16 +668,19 @@ impl TapeOverlaps {
         lines
     }
 
-    pub fn print_for_states(&self, source_states: Option<&BTreeSet<MultiTapeState>>) {
-        let all_states;
-        let source_states = match source_states {
-            Some(states) => states,
-            None => {
-                all_states = self.get_all_states();
-                &all_states
-            }
-        };
+    /// Print the overlaps of the given states.
+    ///
+    /// Split into two functions (instead of taking `Option<&BTreeSet<..>>` and
+    /// returning a reference out of a `match`) because Aeneas cannot translate
+    /// that shape.
+    pub fn print_for_states(&self, source_states: &BTreeSet<MultiTapeState>) {
         println!("{}", self.visualize_for_states(source_states).join("\n"));
+    }
+
+    /// Print the overlaps of every state.
+    pub fn print_all_states(&self) {
+        let all_states = self.get_all_states();
+        self.print_for_states(&all_states);
     }
 }
 
@@ -666,9 +704,8 @@ pub fn is_product_satisfiable(
         let state_b = MultiTapeState::new(term_b.state.0, term_b.state.1);
         let relative_offset = term_b.position - term_a.position;
 
-        if !overlaps.can_overlap_exist(
-            &state_a, &state_b, relative_offset, default_if_term_missing,
-        ) {
+        if !overlaps.can_overlap_exist(&state_a, &state_b, relative_offset, default_if_term_missing)
+        {
             /*
             state_b cannot possibly be found at a position offset
             of relative_offset from state_a

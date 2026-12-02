@@ -33,22 +33,6 @@ axiom core.iter.adapters.chain.Chain (A : Type _) (B : Type _) : Type
 @[rust_type "core::iter::adapters::skip::Skip"]
 axiom core.iter.adapters.skip.Skip (I : Type _) : Type
 
-/-- [core::iter::adapters::flatten::Flatten]
-    Source: '/rustc/library/core/src/iter/adapters/flatten.rs', lines 184:0-184:51
-    Name pattern: [core::iter::adapters::flatten::Flatten]
-    Visibility: public -/
-@[rust_type "core::iter::adapters::flatten::Flatten"]
-axiom core.iter.adapters.flatten.Flatten (I : Type _) (Clause0_Item : Type _)
-  (Clause1_Item : Type _) (Clause1_IntoIter : Type _) : Type
-
-/-- [core::iter::adapters::flatten::FlatMap]
-    Source: '/rustc/library/core/src/iter/adapters/flatten.rs', lines 17:0-17:41
-    Name pattern: [core::iter::adapters::flatten::FlatMap]
-    Visibility: public -/
-@[rust_type "core::iter::adapters::flatten::FlatMap"]
-axiom core.iter.adapters.flatten.FlatMap (I : Type _) (U : Type _) (F : Type _)
-  (Clause0_Item : Type _) (Clause0_IntoIter : Type _) : Type
-
 /-- [core::iter::adapters::filter::Filter]
     Source: '/rustc/library/core/src/iter/adapters/filter.rs', lines 21:0-21:23
     Name pattern: [core::iter::adapters::filter::Filter]
@@ -63,13 +47,6 @@ axiom core.iter.adapters.filter.Filter (I : Type _) (P : Type _) : Type
 @[rust_type "core::iter::adapters::cloned::Cloned"]
 axiom core.iter.adapters.cloned.Cloned (I : Type _) : Type
 
-/-- [core::iter::adapters::copied::Copied]
-    Source: '/rustc/library/core/src/iter/adapters/copied.rs', lines 19:0-19:20
-    Name pattern: [core::iter::adapters::copied::Copied]
-    Visibility: public -/
-@[rust_type "core::iter::adapters::copied::Copied"]
-axiom core.iter.adapters.copied.Copied (I : Type _) : Type
-
 /-- [core::mem::maybe_uninit::MaybeUninit]
     Source: '/rustc/library/core/src/mem/maybe_uninit.rs', lines 355:0-355:24
     Name pattern: [core::mem::maybe_uninit::MaybeUninit]
@@ -83,13 +60,6 @@ axiom core.mem.maybe_uninit.MaybeUninit (T : Type _) : Type
     Visibility: public -/
 @[rust_type "core::num::error::ParseIntError"]
 axiom core.num.error.ParseIntError : Type
-
-/-- [core::option::IntoIter]
-    Source: '/rustc/library/core/src/option.rs', lines 2625:0-2625:22
-    Name pattern: [core::option::IntoIter]
-    Visibility: public -/
-@[rust_type "core::option::IntoIter"]
-axiom core.option.IntoIter (A : Type _) : Type
 
 /-- [core::slice::iter::Windows]
     Source: '/rustc/library/core/src/slice/iter.rs', lines 1329:0-1329:29

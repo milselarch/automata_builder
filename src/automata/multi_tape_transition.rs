@@ -1,13 +1,16 @@
+use indexmap::{IndexMap, IndexSet};
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::hash::Hash;
-use indexmap::{IndexMap, IndexSet};
-use serde::{Deserialize, Serialize};
 
 use crate::automata::rule_generator::{HALT_STATE, VOID_STATE};
 use crate::automata::rule_generator_multitape::AutomataError;
 use crate::automata::terms::CellState;
-use crate::automata::terms_multitape::{AbstractMultiTapeExpression, MultiTapeExpression, MultiTapeProduct, MultiTapeProductFactory, MultiTapeState, MultiTapeTerm, TapeNo};
+use crate::automata::terms_multitape::{
+    AbstractMultiTapeExpression, MultiTapeExpression, MultiTapeProduct, MultiTapeProductFactory,
+    MultiTapeState, MultiTapeTerm, TapeNo,
+};
 
 pub type TransitionPriority = u32;
 
@@ -42,11 +45,14 @@ impl MultiTapeTransition {
 impl fmt::Display for MultiTapeTransition {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
-            f, "MultiTapeTransition {{ \
+            f,
+            "MultiTapeTransition {{ \
                 input_terms: {}, output_state: {:?}, \
                 annotation: {:?}, priority: {} }}",
             self.to_product()._to_string("D"),
-            self.output_state, self.annotation, self.priority
+            self.output_state,
+            self.annotation,
+            self.priority
         )
     }
 }
@@ -60,7 +66,7 @@ pub enum AddTransitionError {
         existing_transitions: Vec<MultiTapeTransition>,
         existing_priority: TransitionPriority,
         new_transition: MultiTapeTransition,
-    }
+    },
 }
 
 impl fmt::Display for AddTransitionError {
@@ -92,8 +98,7 @@ impl fmt::Display for AddTransitionError {
                     "Cannot add transition {new_transition} \
                     with priority {new_priority} because \
                     there are already transitions {} with priority {}",
-                    existing_transitions_str,
-                    existing_priority
+                    existing_transitions_str, existing_priority
                 )
             }
         }
@@ -112,13 +117,15 @@ impl fmt::Display for CombineTransitionsError {
         match self {
             CombineTransitionsError::SelfRequiresAnnotation => {
                 write!(
-                    f, "Cannot combine transitions while other \
+                    f,
+                    "Cannot combine transitions while other \
                     group does not require annotation"
                 )
             }
             CombineTransitionsError::OtherRequiresAnnotation => {
                 write!(
-                    f, "Cannot combine transitions while own \
+                    f,
+                    "Cannot combine transitions while own \
                     group requires annotation"
                 )
             }
@@ -151,7 +158,7 @@ impl MultiTapeTransitionsGroup {
             require_annotation,
         }
     }
-    
+
     pub fn iter_transitions(&self) -> impl Iterator<Item = &MultiTapeTransition> {
         self.transitions.iter()
     }
@@ -165,7 +172,8 @@ impl MultiTapeTransitionsGroup {
     }
 
     pub fn get_transitions_for_product(
-        &self, product: &MultiTapeProduct
+        &self,
+        product: &MultiTapeProduct,
     ) -> Option<&IndexSet<MultiTapeTransition>> {
         self.prod_to_transitions.get(product)
     }
@@ -210,7 +218,7 @@ impl MultiTapeTransitionsGroup {
             reduce / remove it being necessary by analyzing tape overlaps FSM
          */
         if self.require_annotation && annotation.is_empty() {
-            return Err(AddTransitionError::AnnotationExpected)
+            return Err(AddTransitionError::AnnotationExpected);
         }
         if validate_void {
             let is_all_void = input_terms.iter().all(|term| {
@@ -231,42 +239,46 @@ impl MultiTapeTransitionsGroup {
             }
         }
         let output_state = MultiTapeState::new(output_tape_no, output_cell_state);
-        let transition = MultiTapeTransition::new(
-            input_terms, output_state, annotation, priority
-        );
+        let transition = MultiTapeTransition::new(input_terms, output_state, annotation, priority);
         // println!("TRANSITION_ADD {:?}", transition);
         self._insert_transition(transition)?;
         Ok(())
     }
 
     pub fn _insert_transition(
-        &mut self, transition: MultiTapeTransition
+        &mut self,
+        transition: MultiTapeTransition,
     ) -> Result<(), AddTransitionError> {
         let transition_product = transition.priority;
         let product = transition.to_product();
-        let existing_priority = *self.prod_priority_map.get(&product)
+        let existing_priority = *self
+            .prod_priority_map
+            .get(&product)
             .unwrap_or(&transition.priority);
 
         if (existing_priority != transition.priority) {
             let existing_transitions_set = &self.prod_to_transitions[&product];
             let existing_transitions: Vec<MultiTapeTransition> =
-                existing_transitions_set.iter().cloned().collect();
+                existing_transitions_set.iter().map(|x| x.clone()).collect();
 
             return Err(AddTransitionError::MultipleTransitionPriorities {
                 existing_transitions,
                 existing_priority,
-                new_transition: transition
-            })
+                new_transition: transition,
+            });
         }
         self.transitions.push(transition.clone());
-        self.prod_to_transitions.entry(product.clone())
-            .or_insert_with(IndexSet::new).insert(transition);
+        self.prod_to_transitions
+            .entry(product.clone())
+            .or_insert_with(IndexSet::new)
+            .insert(transition);
         self.prod_priority_map.insert(product, transition_product);
         Ok(())
     }
 
     pub fn _insert_transitions(
-        &mut self, transitions: Vec<MultiTapeTransition>
+        &mut self,
+        transitions: Vec<MultiTapeTransition>,
     ) -> Result<(), AddTransitionError> {
         for transition in transitions {
             self._insert_transition(transition)?;
@@ -275,7 +287,8 @@ impl MultiTapeTransitionsGroup {
     }
 
     pub fn or(
-        &self, other: &MultiTapeTransitionsGroup
+        &self,
+        other: &MultiTapeTransitionsGroup,
     ) -> Result<MultiTapeTransitionsGroup, CombineTransitionsError> {
         let require_annotation = self.require_annotation || other.require_annotation;
 
@@ -305,43 +318,52 @@ impl MultiTapeTransitionsGroup {
     }
 
     pub fn generate_equations(
-        &self, require_annotations: bool
-    ) -> Result<
-        IndexMap<MultiTapeState, MultiTapeExpression>,
-        AutomataError
-    > {
-        let mut state_eq_terms_map: IndexMap<
-            MultiTapeState, Vec<MultiTapeProduct>
-        > = IndexMap::new();
+        &self,
+        require_annotations: bool,
+    ) -> Result<IndexMap<MultiTapeState, MultiTapeExpression>, AutomataError> {
+        let mut state_eq_terms_map: IndexMap<MultiTapeState, Vec<MultiTapeProduct>> =
+            IndexMap::new();
+
+        // NOTE: errors are accumulated instead of returned from inside the
+        // loops, which Aeneas cannot translate yet
+        let mut failure: Option<AutomataError> = None;
 
         for transition in &self.transitions {
-            let input_terms = transition.input_terms.clone();
-            let output_state = transition.output_state.clone();
-            let annotation = transition.annotation.clone();
+            if failure.is_none() {
+                let input_terms = transition.input_terms.clone();
+                let output_state = transition.output_state.clone();
+                let annotation = transition.annotation.clone();
 
-            let product = MultiTapeProductFactory::new(input_terms)
-                .with_annotation(annotation)
-                .to_product();
+                let product = MultiTapeProductFactory::new(input_terms)
+                    .with_annotation(annotation)
+                    .to_product();
 
-            state_eq_terms_map
-                .entry(output_state.clone())
-                .or_insert_with(Vec::new)
-                .push(product);
+                state_eq_terms_map
+                    .entry(output_state.clone())
+                    .or_insert_with(Vec::new)
+                    .push(product);
 
-            if require_annotations {
-                // Assuming MultiTapeProduct has a method `get_annotation()`
-                let product = state_eq_terms_map.get(&output_state).unwrap().last().unwrap();
-                if product.get_annotation().is_empty() {
-                    return Err(AutomataError::EmptyAnnotation {
-                        product: product.clone()
-                    });
+                if require_annotations {
+                    // Assuming MultiTapeProduct has a method `get_annotation()`
+                    if let Some(product) = state_eq_terms_map
+                        .get(&output_state)
+                        .and_then(|products| products.last())
+                    {
+                        if product.get_annotation().is_empty() {
+                            failure = Some(AutomataError::EmptyAnnotation {
+                                product: product.clone(),
+                            });
+                        }
+                    }
                 }
             }
         }
 
-        let mut state_eq_map: IndexMap<
-            MultiTapeState, MultiTapeExpression
-        > = IndexMap::new();
+        if let Some(err) = failure {
+            return Err(err);
+        }
+
+        let mut state_eq_map: IndexMap<MultiTapeState, MultiTapeExpression> = IndexMap::new();
 
         for next_state in state_eq_terms_map.keys() {
             let expr = MultiTapeExpression::new(state_eq_terms_map[next_state].clone());
@@ -349,24 +371,31 @@ impl MultiTapeTransitionsGroup {
         }
 
         // Final validation of equations
+        let mut failure: Option<AutomataError> = None;
         for (next_state, expr) in &state_eq_map {
-            let flat_products = expr._get_products(); // Assuming this method exists
-            if flat_products.is_empty() {
-                return Err(AutomataError::NoProductsForState {
-                    state: next_state.clone()
-                });
-            }
-
-            if require_annotations {
-                for product in flat_products {
-                    // Assuming PyMultiTapeProduct has a method `get_annotation()`
-                    if product.get_annotation().is_empty() {
-                        return Err(AutomataError::EmptyAnnotation {
-                            product: product.clone()
-                        });
+            if failure.is_none() {
+                let flat_products = expr._get_products(); // Assuming this method exists
+                if flat_products.is_empty() {
+                    failure = Some(AutomataError::NoProductsForState {
+                        state: next_state.clone(),
+                    });
+                } else if require_annotations {
+                    let mut invalid_annotation: Option<AutomataError> = None;
+                    for product in flat_products.iter() {
+                        // Assuming PyMultiTapeProduct has a method `get_annotation()`
+                        if invalid_annotation.is_none() && product.get_annotation().is_empty() {
+                            invalid_annotation = Some(AutomataError::EmptyAnnotation {
+                                product: product.clone(),
+                            });
+                        }
                     }
+                    failure = invalid_annotation;
                 }
             }
+        }
+
+        if let Some(err) = failure {
+            return Err(err);
         }
 
         Ok(state_eq_map)
@@ -375,8 +404,8 @@ impl MultiTapeTransitionsGroup {
 
 impl PartialEq for MultiTapeTransitionsGroup {
     fn eq(&self, other: &Self) -> bool {
-        self.transitions == other.transitions &&
-        self.prod_to_transitions == other.prod_to_transitions &&
-        self.prod_priority_map == other.prod_priority_map
+        self.transitions == other.transitions
+            && self.prod_to_transitions == other.prod_to_transitions
+            && self.prod_priority_map == other.prod_priority_map
     }
 }
