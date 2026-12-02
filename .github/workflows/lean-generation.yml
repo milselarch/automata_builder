@@ -33,6 +33,16 @@ jobs:
       - name: Generate Lean definitions with Charon + Aeneas
         run: ./scripts/generate_lean.sh
 
+      # The multi-tape -> single-tape compiler (`compile_tapes`) must stay fully
+      # translatable: every `automata.*` declaration reachable from it has to be
+      # a real Lean `def` (no `axiom` in *External_Template.lean, no `sorry`
+      # body), and no Aeneas root-cause error may be attributed to a function in
+      # that call graph. See findings/aeneas_pipeline_translatability.md.
+      - name: Check the compile_tapes pipeline is fully translated
+        run: |
+          python3 scripts/lean_call_graph.py
+          python3 scripts/pipeline_audit.py target/aeneas/aeneas.log
+
       - name: Check for git diffs
         run: |
           if [ -n "$(git status --porcelain)" ]; then

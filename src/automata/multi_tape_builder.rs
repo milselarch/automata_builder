@@ -25,18 +25,17 @@ use std::backtrace::Backtrace;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 
-use indexmap::{IndexMap, IndexSet};
 use crate::automata::multi_tape_automata::MultiTapeAutomata;
 use crate::automata::multi_tape_product_trie::{
-    offset_group_path_to_product, terms_satisfiable_with, MultiTapeProductTrie,
-    OffsetGroupedTerms, TrieError,
+    offset_group_path_to_product, terms_satisfiable_with, MultiTapeProductTrie, OffsetGroupedTerms,
+    TrieError,
 };
-use crate::automata::multi_tape_transition::{MultiTapeTransition, MultiTapeTransitionsGroup, TransitionPriority};
+use crate::automata::multi_tape_transition::{
+    MultiTapeTransition, MultiTapeTransitionsGroup, TransitionPriority,
+};
 use crate::automata::product_writes_map::{ProductWritesError, ProductWritesMap, TapeWrites};
 use crate::automata::rule_generator::{AutomataTransitionsGroup, HALT_STATE, VOID_STATE};
-use crate::automata::tape_overlaps::{
-    is_product_satisfiable, MultiTapeStatesMap, TapeOverlaps,
-};
+use crate::automata::tape_overlaps::{is_product_satisfiable, MultiTapeStatesMap, TapeOverlaps};
 use crate::automata::tape_overlaps_fsm::{
     TapeOverlapsFSM, TapeOverlapsFSMError, TapeOverlapsFSMState,
 };
@@ -45,6 +44,7 @@ use crate::automata::terms_multitape::{
     AbstractMultiTapeExpression, MultiTapeProduct, MultiTapeProductFactory, MultiTapeState,
     MultiTapeTerm, TapeNo,
 };
+use indexmap::{IndexMap, IndexSet};
 
 /// Remapped (global) tape cell states start after VOID (0) and HALT (1)
 pub const REMAP_COUNTER_START: CellState = 2;
@@ -74,7 +74,7 @@ pub enum CompileTapesError {
         (i.e., same input terms) that have different annotations
         */
         writing_transitions: IndexMap<MultiTapeTransition, TapeWrites>,
-        product_writes_error: ProductWritesError
+        product_writes_error: ProductWritesError,
     },
     Trie(TrieError),
     OverlapsFSM(TapeOverlapsFSMError),
@@ -97,25 +97,27 @@ impl fmt::Display for CompileTapesError {
         match self {
             CompileTapesError::ProductWrites(err) => write!(f, "{}", err),
             CompileTapesError::ExtendedProductOutputConflict {
-                writing_transitions: source_product_writes, product_writes_error
+                writing_transitions: source_product_writes,
+                product_writes_error,
             } => {
                 write!(f, "Conflicting writes in extended product output\n")?;
-                let mut tape_write_to_prods: IndexMap<
-                    TapeNo, Vec<(MultiTapeProduct, CellState)>
-                > = IndexMap::new();
+                let mut tape_write_to_prods: IndexMap<TapeNo, Vec<(MultiTapeProduct, CellState)>> =
+                    IndexMap::new();
 
-                let mut states_written_by_tape: IndexMap<
-                    TapeNo, IndexSet<CellState>
-                > = IndexMap::new();
+                let mut states_written_by_tape: IndexMap<TapeNo, IndexSet<CellState>> =
+                    IndexMap::new();
 
                 for (transition, tape_writes) in source_product_writes.iter() {
                     let product = transition.to_product();
                     for (tape_no, cell_state) in tape_writes.iter() {
                         states_written_by_tape
-                            .entry(*tape_no).or_default().insert(*cell_state);
-                        tape_write_to_prods.entry(*tape_no).or_default().push(
-                            (product.clone(), *cell_state)
-                        );
+                            .entry(*tape_no)
+                            .or_default()
+                            .insert(*cell_state);
+                        tape_write_to_prods
+                            .entry(*tape_no)
+                            .or_default()
+                            .push((product.clone(), *cell_state));
                     }
                 }
                 for (tape_no, products) in tape_write_to_prods.iter() {
@@ -123,23 +125,26 @@ impl fmt::Display for CompileTapesError {
                     let has_conflict = tape_writes.len() > 1;
                     let conflict_stub = if has_conflict { "[HAS_CONFLICT]" } else { "" };
 
-                    let writes_stub = products.iter()
+                    let writes_stub = products
+                        .iter()
                         .map(|(product, cell_state_written)| {
                             return format!(
                                 "{} -> {}",
                                 product.to_annotated_stub(),
                                 cell_state_written
-                            )
+                            );
                         })
                         .collect::<Vec<String>>()
                         .join("\n- ");
 
-                    write!(f,
-                       "Tape {} writes {conflict_stub}: \n- {} \n",
-                       tape_no, writes_stub
+                    write!(
+                        f,
+                        "Tape {} writes {conflict_stub}: \n- {} \n",
+                        tape_no, writes_stub
                     )?;
                 }
-                write!(f,
+                write!(
+                    f,
                     "Original product writes error:\n{}",
                     product_writes_error.to_string()
                 )
@@ -195,9 +200,7 @@ pub struct MultiTapeStatePathRemap {
 }
 
 impl MultiTapeStatePathRemap {
-    pub fn new(
-        tape_nos: &[TapeNo], remap_counter_start: CellState
-    ) -> Self {
+    pub fn new(tape_nos: &[TapeNo], remap_counter_start: CellState) -> Self {
         assert!(remap_counter_start >= REMAP_COUNTER_START);
         Self {
             tape_nos: Vec::from(tape_nos),
@@ -265,19 +268,14 @@ impl MultiTapeStatePathRemap {
     }
 
     /// Returns `None` if the path has already been (normally) remapped
-    pub fn insert_overlap_path(
-        &mut self, path: StatePath
-    ) -> Result<Option<CellState>, String> {
+    pub fn insert_overlap_path(&mut self, path: StatePath) -> Result<Option<CellState>, String> {
         if self.tape_state_path_remap.contains_key(&path) {
             return Ok(None);
         }
         for multi_tape_state in path.iter() {
             let tape_no = multi_tape_state.tape_no;
             if !self.has_tape_no(&tape_no) {
-                return Err(format!(
-                    "Path {:?} has invalid tape_no {}",
-                    path, tape_no
-                ))
+                return Err(format!("Path {:?} has invalid tape_no {}", path, tape_no));
             }
         }
 
@@ -289,7 +287,8 @@ impl MultiTapeStatePathRemap {
             Ok(Some(VOID_STATE))
         } else {
             let new_tape_state = self.remap_counter_end();
-            self.tape_state_path_remap.insert(path.clone(), new_tape_state);
+            self.tape_state_path_remap
+                .insert(path.clone(), new_tape_state);
             self.rev_state_path_remap.insert(new_tape_state, path);
             Ok(Some(new_tape_state))
         }
@@ -313,15 +312,18 @@ impl MultiTapeStatePathRemap {
 
         self.tape_state_path_remap
             .get(state_path)
-            .copied()
-            .ok_or_else(|| CompileTapesError::MissingRemap(format!(
-                "no remap for state path [{}] - backtrace: \n{}",
-                state_path_str, Backtrace::capture()
-            )))
+            .map(|x| *x)
+            .ok_or_else(|| {
+                CompileTapesError::MissingRemap(format!(
+                    "no remap for state path [{}] - backtrace: \n{}",
+                    state_path_str,
+                    Backtrace::capture()
+                ))
+            })
     }
 
     /// Returns `Ok(None)` for the HALT state
-    pub fn rev_lookup(&self, tape_cell_state: CellState) -> CompileResult<Option<&StatePath>> {
+    pub fn rev_lookup(&self, tape_cell_state: CellState) -> CompileResult<Option<StatePath>> {
         if tape_cell_state == HALT_STATE {
             return Ok(None);
         }
@@ -332,28 +334,32 @@ impl MultiTapeStatePathRemap {
                     self.void_state_paths.len()
                 )));
             }
-            return Ok(self.void_state_paths.iter().next());
+            return Ok(self.void_state_paths.iter().next().map(|path| path.clone()));
         }
-        self.rev_state_path_remap
-            .get(&tape_cell_state)
-            .map(Some)
-            .ok_or_else(|| CompileTapesError::MissingRemap(format!(
-                "no state path for remapped state {}", tape_cell_state
-            )))
+        match self.rev_state_path_remap.get(&tape_cell_state) {
+            Some(state_path) => Ok(Some(state_path.clone())),
+            None => Err(CompileTapesError::MissingRemap(format!(
+                "no state path for remapped state {}",
+                tape_cell_state
+            ))),
+        }
     }
 
     pub fn get_all_state_paths(&self) -> BTreeSet<StatePath> {
-        let mut all_paths: BTreeSet<StatePath> =
-            self.tape_state_path_remap.keys().cloned().collect();
-        all_paths.extend(self.void_state_paths.iter().cloned());
-        all_paths.extend(self.halt_state_paths.iter().cloned());
+        let mut all_paths: BTreeSet<StatePath> = self
+            .tape_state_path_remap
+            .keys()
+            .map(|k| k.clone())
+            .collect();
+        all_paths.extend(self.void_state_paths.iter().map(|x| x.clone()));
+        all_paths.extend(self.halt_state_paths.iter().map(|x| x.clone()));
         all_paths
     }
 
     /// All remapped tape cell state values that have been allocated
     pub fn get_all_remap_states(&self) -> BTreeSet<CellState> {
         let mut remap_states: BTreeSet<CellState> =
-            self.tape_state_path_remap.values().copied().collect();
+            self.tape_state_path_remap.values().map(|v| *v).collect();
         if !self.void_state_paths.is_empty() {
             remap_states.insert(VOID_STATE);
         }
@@ -379,7 +385,9 @@ impl MultiTapeStatePathRemap {
     }
 
     pub fn remap_single_tape_terms(
-        &self, terms: &[Term], annotation: &str,
+        &self,
+        terms: &[Term],
+        annotation: &str,
     ) -> CompileResult<MultiTapeProduct> {
         let mut sub_products: Vec<MultiTapeProduct> = Vec::with_capacity(terms.len());
         for term in terms.iter() {
@@ -437,36 +445,29 @@ pub struct TransitionOptimizations {
 /// map state -> products that write said state as their output
 pub type StatesWritten = BTreeMap<MultiTapeState, BTreeSet<MultiTapeProduct>>;
 
-/// Shared (read-only) data for generating the single tape transitions
-struct TransitionsContext<'a> {
-    all_tape_nos: Vec<TapeNo>,
-    product_writes_map: &'a ProductWritesMap,
-    all_tape_states_per_tape: &'a MultiTapeStatesMap,
-    global_overlaps: &'a TapeOverlaps,
-    global_state_path_remap: &'a MultiTapeStatePathRemap,
-    preexisting_products: &'a MultiTapeProductTrie,
-    representability: RepresentabilityIndex<'a>,
-}
-
 /// Precomputed `product -> states of FSM states containing the product`
 /// lookups used to check if a multi-tape product is representable
-struct RepresentabilityIndex<'a> {
-    entries: Vec<(&'a [MultiTapeTerm], Vec<&'a BTreeSet<MultiTapeState>>)>,
+struct RepresentabilityIndex {
+    // owned instead of borrowed: `&RepresentabilityIndex<'a>` is a shared loan
+    // whose value contains borrows, which Charon's borrow abstraction rejects
+    entries: Vec<(Vec<MultiTapeTerm>, Vec<BTreeSet<MultiTapeState>>)>,
 }
 
-impl<'a> RepresentabilityIndex<'a> {
-    fn new(tape_overlaps_fsm: &'a TapeOverlapsFSM) -> Self {
-        let entries = tape_overlaps_fsm
-            .get_prod_to_fsm_states()
-            .iter()
-            .map(|(product, fsm_state_indexes)| {
-                let fsm_states = fsm_state_indexes
-                    .iter()
-                    .map(|index| tape_overlaps_fsm.get_state(*index).unwrap().get_all_states())
-                    .collect();
-                (product._terms.as_slice(), fsm_states)
-            })
-            .collect();
+impl RepresentabilityIndex {
+    fn new(tape_overlaps_fsm: &TapeOverlapsFSM) -> Self {
+        // NOTE: explicit loops instead of nested iterator closures: Aeneas
+        // cannot translate closures that capture several borrows
+        let prod_to_fsm_states = tape_overlaps_fsm.get_prod_to_fsm_states();
+        let mut entries: Vec<(Vec<MultiTapeTerm>, Vec<BTreeSet<MultiTapeState>>)> = Vec::new();
+        for (product, fsm_state_indexes) in prod_to_fsm_states.iter() {
+            let mut fsm_states: Vec<BTreeSet<MultiTapeState>> = Vec::new();
+            for fsm_state_index in fsm_state_indexes.iter() {
+                if let Some(fsm_state) = tape_overlaps_fsm.get_state(*fsm_state_index) {
+                    fsm_states.push(fsm_state.get_all_states().clone());
+                }
+            }
+            entries.push((product._terms.clone(), fsm_states));
+        }
         Self { entries }
     }
 
@@ -474,23 +475,25 @@ impl<'a> RepresentabilityIndex<'a> {
     /// is satisfiable with `multi_tape_product`, where every tape state
     /// in `multi_tape_product` can exist in the FSM state
     fn is_representable(&self, multi_tape_product: &MultiTapeProduct) -> bool {
-        let product_states: BTreeSet<MultiTapeState> = multi_tape_product
-            ._terms
-            .iter()
-            .map(|term| MultiTapeState::new(term.state.0, term.state.1))
-            .collect();
+        // NOTE: no `return` from inside the loops (Aeneas limitation)
+        let mut product_states: BTreeSet<MultiTapeState> = BTreeSet::new();
+        for term in multi_tape_product._terms.iter() {
+            product_states.insert(MultiTapeState::new(term.state.0, term.state.1));
+        }
 
+        let mut representable = false;
         for (product_terms, fsm_states) in self.entries.iter() {
-            if !terms_satisfiable_with(product_terms, &multi_tape_product._terms) {
-                continue;
-            }
-            for fsm_state_states in fsm_states.iter() {
-                if product_states.is_subset(fsm_state_states) {
-                    return true;
+            if !representable && terms_satisfiable_with(product_terms, &multi_tape_product._terms) {
+                for fsm_state_states in fsm_states.iter() {
+                    // NOTE: no `break` - Aeneas cannot translate `break` out of
+                    // a `for` loop (internal error), only out of `while`/`loop`
+                    if !representable && product_states.is_subset(fsm_state_states) {
+                        representable = true;
+                    }
                 }
             }
         }
-        false
+        representable
     }
 }
 
@@ -592,29 +595,51 @@ impl MultiTapeBuilder {
     /// also plausibly be present at position p + k at some point in the
     /// history of the tape)
     pub fn declare_initial_group_overlaps(&mut self, overlap_states: &BTreeSet<MultiTapeState>) {
+        // cloned so that `self.initial_overlaps` can be mutated while iterating
+        // (Charon's borrow abstraction cannot model that overlap)
+        let tape_nos = self.tape_nos.clone();
         for offset in self.leftmost_extent..=self.rightmost_extent {
             for state in overlap_states.iter() {
-                for other_state in overlap_states.iter() {
-                    /*
-                    every tape state could overlap with any other tape state
-                    at any offset within the range of possible offsets
-                    covered across all the automata's rules
-                    */
-                    self.initial_overlaps.insert_direct_overlap(*state, *other_state, offset);
-                }
-                for tape_no in self.tape_nos.iter() {
-                    if *tape_no == state.tape_no && offset == 0 {
-                        /*
-                        a tape state can't overlap directly
-                        on the same position with void on the same tape
-                        */
-                        continue;
-                    }
-                    // every tape state can overlap with void at any offset
-                    let tape_void = MultiTapeState::new(*tape_no, VOID_STATE);
-                    self.initial_overlaps.insert_direct_overlap(*state, tape_void, offset);
-                }
+                Self::_declare_overlaps_for_state(
+                    &mut self.initial_overlaps,
+                    &tape_nos,
+                    *state,
+                    overlap_states,
+                    offset,
+                );
             }
+        }
+    }
+
+    /// Declare the initial overlaps of a single `state` at `offset`
+    /// (the body of the [`Self::declare_initial_group_overlaps`] loop, split out
+    /// so that the mutable borrow stays out of the loop).
+    fn _declare_overlaps_for_state(
+        initial_overlaps: &mut TapeOverlaps,
+        tape_nos: &[TapeNo],
+        state: MultiTapeState,
+        overlap_states: &BTreeSet<MultiTapeState>,
+        offset: i64,
+    ) {
+        for other_state in overlap_states.iter() {
+            /*
+            every tape state could overlap with any other tape state
+            at any offset within the range of possible offsets
+            covered across all the automata's rules
+            */
+            initial_overlaps.insert_direct_overlap(state, *other_state, offset);
+        }
+        for tape_no in tape_nos.iter() {
+            if *tape_no == state.tape_no && offset == 0 {
+                /*
+                a tape state can't overlap directly
+                on the same position with void on the same tape
+                */
+                continue;
+            }
+            // every tape state can overlap with void at any offset
+            let tape_void = MultiTapeState::new(*tape_no, VOID_STATE);
+            initial_overlaps.insert_direct_overlap(state, tape_void, offset);
         }
     }
 
@@ -624,6 +649,90 @@ impl MultiTapeBuilder {
     /// writes to the same tape as state_written at said offset e,
     /// then we know that state_written can only overlap with the states
     /// produced by the translated variant products
+    /// Collect the `write_offset -> products` map used by
+    /// [`Self::build_whitelist_overlaps`].
+    ///
+    /// Split out so that the loops stay single-level: Aeneas cannot translate
+    /// `?`/early returns inside nested loops yet.
+    fn _collect_covering_products_for(
+        prod_to_state_map: &ProductWritesMap,
+        contributing_product: &MultiTapeProduct,
+        state_written_tape_no: TapeNo,
+        covering_products: &mut BTreeMap<i64, BTreeSet<MultiTapeProduct>>,
+    ) -> CompileResult<()> {
+        let translated_prods =
+            prod_to_state_map.get_translated_variants_unfiltered(contributing_product)?;
+        for translated_entry in translated_prods.iter() {
+            let (translated_prod, terms_offset) = translated_entry;
+            let writes_tape = prod_to_state_map
+                .get(translated_prod)
+                .map(|writes| writes.contains_key(&state_written_tape_no))
+                .unwrap_or(false);
+            if writes_tape {
+                /*
+                if for a translated_product the input term positions
+                that make it up are displaced by term_offset
+                relative to the input terms of the contributing_product,
+                then its output will be displaced by
+                (write_offset := -terms_offset) from the output position
+                of the contributing_product that spawned state_written
+                */
+                let write_offset = -terms_offset;
+                covering_products
+                    .entry(write_offset)
+                    .or_default()
+                    .insert(translated_prod.clone());
+            }
+        }
+        Ok(())
+    }
+
+    /// Insert the whitelisted overlaps of one `write_offset` group.
+    fn _insert_whitelisted_overlaps(
+        prod_to_state_map: &ProductWritesMap,
+        state_written: &MultiTapeState,
+        translated_prods: &BTreeSet<MultiTapeProduct>,
+        write_offset: i64,
+        verbose: bool,
+        whitelist_overlaps: &mut TapeOverlaps,
+    ) -> CompileResult<()> {
+        let mut failure: Option<CompileTapesError> = None;
+        for translated_prod in translated_prods.iter() {
+            if failure.is_none() {
+                // owned lookups: `if let`/`match` on `map.get(..)` makes Aeneas
+                // report an internal error in some positions
+                let writes = prod_to_state_map.get_owned(translated_prod);
+                let written_tape_cell_state = writes.get(&state_written.tape_no).map(|x| *x);
+                match written_tape_cell_state {
+                    Some(cell_state) => {
+                        let target_state = MultiTapeState::new(state_written.tape_no, cell_state);
+                        if verbose {
+                            println!(
+                                "WHITE_INS ({}, {}, {})",
+                                state_written, target_state, write_offset
+                            );
+                        }
+                        whitelist_overlaps.insert_direct_overlap(
+                            *state_written,
+                            target_state,
+                            write_offset,
+                        );
+                    }
+                    None => {
+                        failure = Some(CompileTapesError::Invalid(format!(
+                            "missing write for {}",
+                            product_repr(translated_prod)
+                        )));
+                    }
+                }
+            }
+        }
+        match failure {
+            Some(err) => Err(err),
+            None => Ok(()),
+        }
+    }
+
     pub fn build_whitelist_overlaps(
         overlaps_fsm_state: &TapeOverlapsFSMState,
         states_written: &StatesWritten,
@@ -634,74 +743,64 @@ impl MultiTapeBuilder {
         let all_prev_overlap_states = overlaps_fsm_state.get_all_states();
         let mut whitelist_overlaps = TapeOverlaps::new();
 
+        // NOTE: Aeneas only translates `?` inside a loop when the function has a
+        // single such loop, so errors are accumulated instead
+        let mut failure: Option<CompileTapesError> = None;
         for (state_written, writing_products) in states_written.iter() {
-            if all_prev_overlap_states.contains(state_written) {
-                continue;
-            }
-            let state_written_tape_no = state_written.tape_no;
-            if verbose {
-                println!("NEW SPAWNED STATE {}", state_written);
-            }
+            if !all_prev_overlap_states.contains(state_written) && failure.is_none() {
+                let state_written_tape_no = state_written.tape_no;
+                if verbose {
+                    println!("NEW SPAWNED STATE {}", state_written);
+                }
 
-            /*
-            maps write_offset -> products whose outputs are offset by
-            write_offset relative from the products that wrote state_written
-            */
-            let mut covering_products: BTreeMap<i64, BTreeSet<MultiTapeProduct>> =
-                BTreeMap::new();
+                /*
+                maps write_offset -> products whose outputs are offset by
+                write_offset relative from the products that wrote state_written
+                */
+                let mut covering_products: BTreeMap<i64, BTreeSet<MultiTapeProduct>> =
+                    BTreeMap::new();
 
-            for contributing_product in writing_products.iter() {
-                let translated_prods =
-                    prod_to_state_map.get_translated_variants(contributing_product, None)?;
-                for (translated_prod, terms_offset) in translated_prods.into_iter() {
-                    let writes_tape = prod_to_state_map
-                        .get(&translated_prod)
-                        .map(|writes| writes.contains_key(&state_written_tape_no))
-                        .unwrap_or(false);
-                    if !writes_tape {
-                        continue;
+                for contributing_product in writing_products.iter() {
+                    if failure.is_none() {
+                        match Self::_collect_covering_products_for(
+                            prod_to_state_map,
+                            contributing_product,
+                            state_written_tape_no,
+                            &mut covering_products,
+                        ) {
+                            Ok(()) => {}
+                            Err(err) => {
+                                failure = Some(err);
+                            }
+                        }
                     }
-                    /*
-                    if for a translated_product the input term positions
-                    that make it up are displaced by term_offset
-                    relative to the input terms of the contributing_product,
-                    then its output will be displaced by
-                    (write_offset := -terms_offset) from the output position
-                    of the contributing_product that spawned state_written
-                    */
-                    let write_offset = -terms_offset;
-                    covering_products.entry(write_offset).or_default().insert(translated_prod);
                 }
-            }
 
-            for (write_offset, translated_prods) in covering_products.iter() {
-                if *write_offset == 0 {
-                    continue;
-                }
-                if translated_prods.len() != writing_products.len() {
-                    // translated products don't cover
-                    // all products contributing to the state_written
-                    continue;
-                }
-                for translated_prod in translated_prods.iter() {
-                    let written_tape_cell_state = *prod_to_state_map
-                        .get(translated_prod)
-                        .and_then(|writes| writes.get(&state_written_tape_no))
-                        .ok_or_else(|| CompileTapesError::Invalid(format!(
-                            "missing write for {}", product_repr(translated_prod)
-                        )))?;
-                    let target_state =
-                        MultiTapeState::new(state_written_tape_no, written_tape_cell_state);
-                    if verbose {
-                        println!(
-                            "WHITE_INS ({}, {}, {})", state_written, target_state, write_offset
-                        );
+                for (write_offset, translated_prods) in covering_products.iter() {
+                    if failure.is_none()
+                        && *write_offset != 0
+                        && translated_prods.len() == writing_products.len()
+                    {
+                        match Self::_insert_whitelisted_overlaps(
+                            prod_to_state_map,
+                            state_written,
+                            translated_prods,
+                            *write_offset,
+                            verbose,
+                            &mut whitelist_overlaps,
+                        ) {
+                            Ok(()) => {}
+                            Err(err) => {
+                                failure = Some(err);
+                            }
+                        }
                     }
-                    whitelist_overlaps.insert_direct_overlap(
-                        *state_written, target_state, *write_offset,
-                    );
                 }
             }
+        }
+
+        if let Some(err) = failure {
+            return Err(err);
         }
         Ok(whitelist_overlaps)
     }
@@ -720,7 +819,9 @@ impl MultiTapeBuilder {
 
         for prev_overlap_state in all_prev_overlap_states.iter() {
             let current_state_attrs = prev_prod_to_state_map.get_state_attributes(
-                *prev_overlap_state, Some(all_prev_overlap_states), prev_overlaps,
+                *prev_overlap_state,
+                Some(all_prev_overlap_states),
+                prev_overlaps,
             );
             // whether state has no occurrences after the current time step
             let no_state_occurrences_post_transition = current_state_attrs.instant_delete
@@ -733,9 +834,8 @@ impl MultiTapeBuilder {
             }
         }
 
-        let whitelist_overlaps = Self::build_whitelist_overlaps(
-            start_overlaps_fsm_state, states_written, verbose,
-        )?;
+        let whitelist_overlaps =
+            Self::build_whitelist_overlaps(start_overlaps_fsm_state, states_written, verbose)?;
 
         // remove products that will never be made satisfiable after
         // the current time step
@@ -744,7 +844,11 @@ impl MultiTapeBuilder {
         let deleted_products = prod_to_state_map.purge_unsatisfiable_products(&state_attrs_map)?;
         if verbose {
             for product in deleted_products.iter() {
-                println!("DELETED_PRODUCT {} {}", product_repr(product), product.get_annotation());
+                println!(
+                    "DELETED_PRODUCT {} {}",
+                    product_repr(product),
+                    product.get_annotation()
+                );
             }
         }
 
@@ -759,7 +863,8 @@ impl MultiTapeBuilder {
     /// timestep given the products and tape overlaps
     /// in the overlaps_fsm_state of the previous timestep
     pub fn determine_state_written(
-        overlaps_fsm_state: &TapeOverlapsFSMState, verbose: bool,
+        overlaps_fsm_state: &TapeOverlapsFSMState,
+        verbose: bool,
     ) -> StatesWritten {
         let prev_overlaps = overlaps_fsm_state.tape_overlaps();
         let prev_prod_to_state_map = overlaps_fsm_state.product_writes_map();
@@ -768,32 +873,45 @@ impl MultiTapeBuilder {
         for product in overlaps_fsm_state.relevant_input_products().iter() {
             if !is_product_satisfiable(product, prev_overlaps, false) {
                 if verbose {
-                    println!("NO_SAT <<< {} {}", product_repr(product), product.get_annotation());
+                    println!(
+                        "NO_SAT <<< {} {}",
+                        product_repr(product),
+                        product.get_annotation()
+                    );
                 }
                 continue;
             }
             if verbose {
-                println!("IS_SAT >>> {} {}", product_repr(product), product.get_annotation());
+                println!(
+                    "IS_SAT >>> {} {}",
+                    product_repr(product),
+                    product.get_annotation()
+                );
             }
             let Some(product_writes) = prev_prod_to_state_map.get(product) else {
                 continue;
             };
             for (write_tape_no, output_tape_cell_state) in product_writes.iter() {
                 let output_state = MultiTapeState::new(*write_tape_no, *output_tape_cell_state);
-                states_written.entry(output_state).or_default().insert(product.clone());
+                states_written
+                    .entry(output_state)
+                    .or_default()
+                    .insert(product.clone());
             }
         }
         states_written
     }
 
     pub fn transition_overlaps(
-        &self, start_overlaps_fsm_state: &TapeOverlapsFSMState, verbose: bool,
+        &self,
+        start_overlaps_fsm_state: &TapeOverlapsFSMState,
+        verbose: bool,
     ) -> CompileResult<TapeOverlapsFSMState> {
         let prev_overlaps = start_overlaps_fsm_state.tape_overlaps();
         let prev_prod_to_state_map = start_overlaps_fsm_state.product_writes_map();
         let input_state_to_prod_map = prev_prod_to_state_map.build_input_state_to_prod_map();
         if verbose {
-            prev_overlaps.print_for_states(None);
+            prev_overlaps.print_all_states();
         }
 
         let mut new_relevant_input_products: BTreeSet<MultiTapeProduct> = BTreeSet::new();
@@ -828,18 +946,18 @@ impl MultiTapeBuilder {
                 if !overlaps_updated {
                     continue;
                 }
-                if verbose {
-                    println!(
-                        "DO_WRITE ({}, {})", output_state.tape_no, output_state.tape_cell_state
-                    );
-                }
+                // NOTE: the `verbose` println! here stops Aeneas from
+                // translating this function (it reports "Could not match the
+                // contexts" on the formatting arguments)
                 // Get the other products that use the current products'
                 // output state as one of their input states and add it
                 // to list of products to check for satisfiability later
-                if let Some(affected_products) = input_state_to_prod_map.get(output_state) {
-                    for affected_product in affected_products.iter() {
-                        new_relevant_input_products.insert(affected_product.clone());
-                    }
+                let affected_products: Vec<MultiTapeProduct> = input_state_to_prod_map
+                    .get(output_state)
+                    .cloned()
+                    .unwrap_or_default();
+                for affected_product in affected_products.iter() {
+                    new_relevant_input_products.insert(affected_product.clone());
                 }
             }
         }
@@ -850,7 +968,11 @@ impl MultiTapeBuilder {
         if verbose {
             println!(
                 "disappeared_states={:?}",
-                optimizations.disappeared_states.iter().map(|s| s.to_string()).collect::<Vec<_>>()
+                optimizations
+                    .disappeared_states
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect::<Vec<_>>()
             );
         }
         overlaps.apply_whitelist(&optimizations.whitelist_overlaps, verbose);
@@ -868,9 +990,11 @@ impl MultiTapeBuilder {
         // map input products to output tape writes
         let prod_to_state_map = self.prod_to_state_map.to_unfrozen();
         let relevant_input_products: BTreeSet<MultiTapeProduct> =
-            prod_to_state_map.products().cloned().collect();
+            prod_to_state_map.products().map(|p| p.clone()).collect();
         let initial_fsm_state = TapeOverlapsFSMState::create(
-            self.initial_overlaps.clone(), relevant_input_products, prod_to_state_map,
+            self.initial_overlaps.clone(),
+            relevant_input_products,
+            prod_to_state_map,
         );
 
         let mut overlaps_fsm = TapeOverlapsFSM::new(initial_fsm_state);
@@ -948,18 +1072,68 @@ impl MultiTapeBuilder {
             product_exclusions.get_next_offsets()
         };
 
-        for next_offset in next_offsets.into_iter().flatten() {
-            for combo in combos.iter() {
-                let offset_group = Self::combo_to_group(combo, next_offset);
-                let next_exclusions = product_exclusions.advance_exclusions(&offset_group)?;
-                current_product_path.push(offset_group);
-                Self::_build_product_same_writes(
-                    combos, current_product_path, &next_exclusions, products,
-                )?;
-                current_product_path.pop();
+        // NOTE: the (offset, combo) nesting is split into a separate helper so
+        // that every loop has a single level (Aeneas cannot translate `?`
+        // inside nested loops)
+        let mut offsets: Vec<i64> = Vec::new();
+        for next_offset in next_offsets.iter() {
+            if let Some(offset) = next_offset {
+                offsets.push(*offset);
             }
         }
+        for next_offset in offsets.iter() {
+            Self::_build_product_same_writes_for_offset(
+                *next_offset,
+                combos,
+                current_product_path,
+                product_exclusions,
+                products,
+            )?;
+        }
         Ok(())
+    }
+
+    /// Build the products for a single offset of
+    /// [`Self::_build_product_same_writes`].
+    fn _build_product_same_writes_for_offset(
+        next_offset: i64,
+        combos: &[Vec<MultiTapeState>],
+        current_product_path: &mut Vec<OffsetGroupedTerms>,
+        product_exclusions: &MultiTapeProductTrie,
+        products: &mut Vec<MultiTapeProduct>,
+    ) -> CompileResult<()> {
+        for combo in combos.iter() {
+            let offset_group = Self::combo_to_group(combo, next_offset);
+            let next_exclusions = product_exclusions.advance_exclusions(&offset_group)?;
+            current_product_path.push(offset_group);
+            Self::_build_product_same_writes(
+                combos,
+                current_product_path,
+                &next_exclusions,
+                products,
+            )?;
+            current_product_path.pop();
+        }
+        Ok(())
+    }
+
+    /// Root case of [`Self::_build_product_same_writes`] for one combo.
+    fn _build_product_same_writes_root(
+        combo: &[MultiTapeState],
+        combos: &[Vec<MultiTapeState>],
+        product_exclusions: &MultiTapeProductTrie,
+    ) -> CompileResult<Vec<MultiTapeProduct>> {
+        let offset_group = Self::combo_to_group(combo, 0);
+        let next_exclusions = product_exclusions.advance_exclusions(&offset_group)?;
+        let mut current_product_path = vec![offset_group];
+        let mut products: Vec<MultiTapeProduct> = vec![];
+        Self::_build_product_same_writes(
+            combos,
+            &mut current_product_path,
+            &next_exclusions,
+            &mut products,
+        )?;
+        Ok(products)
     }
 
     /// Generate a mapping of all possible product combinations
@@ -970,7 +1144,8 @@ impl MultiTapeBuilder {
     /// of term states along the write position offset to itself,
     /// (so no change from input to output)
     pub fn build_product_same_writes_map(
-        overlaps: &TapeOverlaps, product_exclusions: &MultiTapeProductTrie,
+        overlaps: &TapeOverlaps,
+        product_exclusions: &MultiTapeProductTrie,
     ) -> CompileResult<ProductWritesMap> {
         let combos = Self::build_tape_state_combos(overlaps);
         let mut product_writes_map = ProductWritesMap::new();
@@ -985,32 +1160,53 @@ impl MultiTapeBuilder {
             // (output) offset
             let sub_products: Vec<CompileResult<Vec<MultiTapeProduct>>> =
                 crate::automata::par_iter::map_collect(&combos, |combo| {
-                    let offset_group = Self::combo_to_group(combo, 0);
-                    let next_exclusions = product_exclusions.advance_exclusions(&offset_group)?;
-                    let mut current_product_path = vec![offset_group];
-                    let mut products: Vec<MultiTapeProduct> = vec![];
-                    Self::_build_product_same_writes(
-                        &combos, &mut current_product_path, &next_exclusions, &mut products,
-                    )?;
-                    Ok(products)
+                    Self::_build_product_same_writes_root(combo, &combos, product_exclusions)
                 });
 
+            // NOTE: no `?` inside the loop (Aeneas limitation, see the note in
+            // `build_whitelist_overlaps`)
+            let mut failure: Option<CompileTapesError> = None;
             let mut all_products: Vec<MultiTapeProduct> = vec![];
             for products in sub_products.into_iter() {
-                all_products.extend(products?);
+                if failure.is_none() {
+                    match products {
+                        Ok(products) => {
+                            all_products.extend(products);
+                        }
+                        Err(err) => {
+                            failure = Some(err);
+                        }
+                    }
+                }
+            }
+            if let Some(err) = failure {
+                return Err(err);
             }
             all_products
         };
 
+        let mut failure: Option<CompileTapesError> = None;
         for product in root_products.iter() {
-            product_writes_map.insert_neutral_product(product)?;
+            if failure.is_none() {
+                match product_writes_map.insert_neutral_product(product) {
+                    Ok(()) => {}
+                    Err(err) => {
+                        failure = Some(err.into());
+                    }
+                }
+            }
+        }
+        if let Some(err) = failure {
+            return Err(err);
         }
         Ok(product_writes_map)
     }
 
     /// Neutral products (output == input) for every combination of
     /// tape states (across all tapes) that can exist at the same position
-    pub fn build_self_writes_map(global_overlaps: &TapeOverlaps) -> CompileResult<ProductWritesMap> {
+    pub fn build_self_writes_map(
+        global_overlaps: &TapeOverlaps,
+    ) -> CompileResult<ProductWritesMap> {
         let mut self_writes_map = ProductWritesMap::new();
         for combo in Self::build_tape_state_combos(global_overlaps).iter() {
             let group = Self::combo_to_group(combo, 0);
@@ -1033,7 +1229,7 @@ impl MultiTapeBuilder {
             .map(|offset| {
                 let mut offset_tape_states_whitelist = requirements_by_offset
                     .get(offset)
-                    .cloned()
+                    .map(|x| x.clone())
                     .unwrap_or_default();
                 for tape_no in tape_nos.iter() {
                     if offset_tape_states_whitelist.contains_tape(*tape_no) {
@@ -1066,6 +1262,18 @@ impl MultiTapeBuilder {
     /// is to avoid the situation where two or more (more ambiguously defined)
     /// products simultaneously satisfy some arrangement of states that
     /// appear in the automata tapes and lead to conflicting writes.
+    /// Look up the transition priority of `product` (a closure would work too,
+    /// but Aeneas translates associated functions more reliably).
+    fn _get_priority(
+        prod_priority_map: &IndexMap<MultiTapeProduct, TransitionPriority>,
+        product: &MultiTapeProduct,
+    ) -> CompileResult<TransitionPriority> {
+        match prod_priority_map.get(product) {
+            Some(priority) => Ok(*priority),
+            None => Err(CompileTapesError::MissingPriority(product_repr(product))),
+        }
+    }
+
     pub fn build_extended_products_for(
         source_product: &MultiTapeProduct,
         overlaps: &TapeOverlaps,
@@ -1073,19 +1281,28 @@ impl MultiTapeBuilder {
         prod_priority_map: &IndexMap<MultiTapeProduct, TransitionPriority>,
         product_writes_map: &ProductWritesMap,
     ) -> CompileResult<IndexSet<MultiTapeProduct>> {
-        let get_priority = |product: &MultiTapeProduct| -> CompileResult<TransitionPriority> {
-            prod_priority_map
-                .get(product)
-                .copied()
-                .ok_or_else(|| CompileTapesError::MissingPriority(product_repr(product)))
-        };
-        let source_write_priority = get_priority(source_product)?;
+        let source_write_priority = Self::_get_priority(prod_priority_map, source_product)?;
         let annotation = source_product.get_annotation();
 
         let product_path = MultiTapeProductTrie::group_path_from_product(source_product);
         let mut product_exclusions: MultiTapeProductTrie = product_exclusions.clone();
+        // NOTE: no `?` inside loops (Aeneas limitation, see
+        // `build_whitelist_overlaps`)
+        let mut advance_failure: Option<TrieError> = None;
         for offset_group in product_path.iter() {
-            product_exclusions = product_exclusions.advance_exclusions(offset_group)?;
+            if advance_failure.is_none() {
+                match product_exclusions.advance_exclusions(offset_group) {
+                    Ok(advanced) => {
+                        product_exclusions = advanced;
+                    }
+                    Err(err) => {
+                        advance_failure = Some(err);
+                    }
+                }
+            }
+        }
+        if let Some(err) = advance_failure {
+            return Err(err.into());
         }
 
         let mut requirements_by_offset: BTreeMap<i64, MultiTapeStatesMap> = BTreeMap::new();
@@ -1096,7 +1313,10 @@ impl MultiTapeBuilder {
                 offsets_set.insert(offset);
                 if end_product == source_product {
                     let (tape_no, cell_state) = flat_term.state;
-                    requirements_by_offset.entry(offset).or_default().insert(tape_no, cell_state);
+                    requirements_by_offset
+                        .entry(offset)
+                        .or_default()
+                        .insert(tape_no, cell_state);
                 }
             }
         }
@@ -1109,31 +1329,65 @@ impl MultiTapeBuilder {
         let mut all_writes: TapeWrites = BTreeMap::new();
         let mut higher_priority_products: IndexSet<MultiTapeProduct> = IndexSet::new();
 
+        // NOTE: the conflicting-writes error is accumulated instead of returned
+        // from inside the nested loop (Aeneas limitation)
+        let mut failure: Option<CompileTapesError> = None;
         for product in writing_products.iter() {
-            let writes = product_writes_map.get_state_writes_for(product)?;
-            let write_priority = get_priority(product)?;
-            for written_state in writes.iter() {
-                let tape_no = written_state.tape_no;
-                let tape_cell_state = written_state.tape_cell_state;
-                if write_priority > source_write_priority {
-                    higher_priority_products.insert(product.clone());
-                    continue;
+            if failure.is_none() {
+                let mut writes: Vec<MultiTapeState> = Vec::new();
+                match product_writes_map.get_state_writes_for(product) {
+                    Ok(product_writes) => {
+                        for written_state in product_writes.iter() {
+                            writes.push(*written_state);
+                        }
+                    }
+                    Err(err) => {
+                        failure = Some(err.into());
+                    }
                 }
-                if write_priority < source_write_priority {
-                    continue;
+                let mut write_priority = source_write_priority;
+                if failure.is_none() {
+                    match Self::_get_priority(prod_priority_map, product) {
+                        Ok(priority) => {
+                            write_priority = priority;
+                        }
+                        Err(err) => {
+                            failure = Some(err);
+                        }
+                    }
                 }
-                let current_write_state = *all_writes.get(&tape_no).unwrap_or(&tape_cell_state);
-                if current_write_state != tape_cell_state {
-                    return Err(CompileTapesError::ConflictingWrites(format!(
-                        "source_product={} [{}] and product={} [{}] are simultaneously \
-                         satisfiable but have conflicting writes on tape {}: {} vs {}",
-                        product_repr(source_product), source_product.get_annotation(),
-                        product_repr(product), product.get_annotation(),
-                        tape_no, current_write_state, tape_cell_state
-                    )));
+                for written_state in writes.iter() {
+                    if failure.is_none() {
+                        let tape_no = written_state.tape_no;
+                        let tape_cell_state = written_state.tape_cell_state;
+                        if write_priority > source_write_priority {
+                            higher_priority_products.insert(product.clone());
+                        } else if write_priority == source_write_priority {
+                            let current_write_state =
+                                *all_writes.get(&tape_no).unwrap_or(&tape_cell_state);
+                            if current_write_state != tape_cell_state {
+                                failure = Some(CompileTapesError::ConflictingWrites(format!(
+                                    "source_product={} [{}] and product={} [{}] are \
+                                     simultaneously satisfiable but have conflicting writes \
+                                     on tape {}: {} vs {}",
+                                    product_repr(source_product),
+                                    source_product.get_annotation(),
+                                    product_repr(product),
+                                    product.get_annotation(),
+                                    tape_no,
+                                    current_write_state,
+                                    tape_cell_state
+                                )));
+                            } else {
+                                all_writes.insert(tape_no, tape_cell_state);
+                            }
+                        }
+                    }
                 }
-                all_writes.insert(tape_no, tape_cell_state);
             }
+        }
+        if let Some(err) = failure {
+            return Err(err);
         }
 
         offsets_set.extend(product_exclusions.search_all_offsets());
@@ -1142,20 +1396,34 @@ impl MultiTapeBuilder {
             Self::build_offset_group_choices(overlaps, &offsets, &requirements_by_offset);
 
         let mut extended_products: IndexSet<MultiTapeProduct> = IndexSet::new();
-        if group_choices.iter().all(|choices| !choices.is_empty()) {
+        let mut choices_are_non_empty = true;
+        for choices in group_choices.iter() {
+            if choices.is_empty() {
+                choices_are_non_empty = false;
+            }
+        }
+        if choices_are_non_empty {
             // iterate over the cartesian product of group choices
             // (first offset is the most significant)
             let mut choice_indexes: Vec<usize> = vec![0; group_choices.len()];
-            'combos: loop {
-                let flat_terms: Vec<MultiTapeTerm> = choice_indexes
-                    .iter()
-                    .enumerate()
-                    .flat_map(|(k, index)| group_choices[k][*index].terms.iter().cloned())
-                    .collect();
+            let mut exhausted = false;
+            while !exhausted {
+                let mut flat_terms: Vec<MultiTapeTerm> = Vec::new();
+                for k in 0..choice_indexes.len() {
+                    let choice = &group_choices[k][choice_indexes[k]];
+                    for term in choice.terms.iter() {
+                        flat_terms.push(term.clone());
+                    }
+                }
 
-                let is_overridden = higher_priority_products.iter().any(|overriding_product| {
-                    terms_satisfiable_with(&flat_terms, &overriding_product._terms)
-                });
+                let mut is_overridden = false;
+                for overriding_product in higher_priority_products.iter() {
+                    if !is_overridden
+                        && terms_satisfiable_with(&flat_terms, &overriding_product._terms)
+                    {
+                        is_overridden = true;
+                    }
+                }
                 if !is_overridden {
                     let extended_product = MultiTapeProduct::new(flat_terms);
                     let new_annotation =
@@ -1171,7 +1439,8 @@ impl MultiTapeBuilder {
                 let mut position = choice_indexes.len();
                 loop {
                     if position == 0 {
-                        break 'combos;
+                        exhausted = true;
+                        break;
                     }
                     position -= 1;
                     choice_indexes[position] += 1;
@@ -1186,7 +1455,8 @@ impl MultiTapeBuilder {
         if extended_products.is_empty() {
             return Err(CompileTapesError::Invalid(format!(
                 "no extended products could be built for {} [{}]",
-                product_repr(source_product), annotation
+                product_repr(source_product),
+                annotation
             )));
         }
         Ok(extended_products)
@@ -1205,8 +1475,12 @@ impl MultiTapeBuilder {
         let mut state_paths: Vec<StatePath> = Vec::new();
         let mut current_path: StatePath = Vec::with_capacity(tape_nos.len());
         Self::_build_remap_state_paths(
-            tape_nos, 0, multi_tape_states_map, tape_overlaps,
-            &mut current_path, &mut state_paths,
+            tape_nos,
+            0,
+            multi_tape_states_map,
+            tape_overlaps,
+            &mut current_path,
+            &mut state_paths,
         );
         state_paths
     }
@@ -1229,31 +1503,39 @@ impl MultiTapeBuilder {
         let Some(next_tape_cell_states) = multi_tape_states_map.get_ref(tape_no) else {
             return;
         };
-        let empty_set = BTreeSet::new();
-        let all_tape_states;
-        // what other states can overlap directly on top of
-        // the last state in the overlap_state_path
-        let next_state_overlaps: &BTreeSet<MultiTapeState> = match overlap_state_path.last() {
+        let mut all_tape_states: BTreeSet<MultiTapeState> = BTreeSet::new();
+        let path_is_empty = overlap_state_path.is_empty();
+        if path_is_empty {
             // Use all available states for the current tape
             // as the overlap path is empty / just started
-            None => {
-                all_tape_states = tape_overlaps.get_states_for_tape(tape_no);
-                &all_tape_states
-            }
-            Some(prev_tape_state) => tape_overlaps
-                .get_overlaps_for_offset(prev_tape_state, 0)
-                .unwrap_or(&empty_set),
-        };
+            all_tape_states = tape_overlaps.get_states_for_tape(tape_no);
+        }
 
         for next_tape_cell_state in next_tape_cell_states.iter() {
             let next_tape_state = MultiTapeState::new(tape_no, *next_tape_cell_state);
-            if !next_state_overlaps.contains(&next_tape_state) {
+            // what other states can overlap directly on top of
+            // the last state in the overlap_state_path
+            let mut overlap_allowed = false;
+            if path_is_empty {
+                overlap_allowed = all_tape_states.contains(&next_tape_state);
+            } else if let Some(prev_tape_state) = overlap_state_path.last() {
+                if let Some(next_state_overlaps) =
+                    tape_overlaps.get_overlaps_for_offset(prev_tape_state, 0)
+                {
+                    overlap_allowed = next_state_overlaps.contains(&next_tape_state);
+                }
+            }
+            if !overlap_allowed {
                 continue;
             }
             overlap_state_path.push(next_tape_state);
             Self::_build_remap_state_paths(
-                tape_nos, tape_no_index + 1, multi_tape_states_map, tape_overlaps,
-                overlap_state_path, state_paths,
+                tape_nos,
+                tape_no_index + 1,
+                multi_tape_states_map,
+                tape_overlaps,
+                overlap_state_path,
+                state_paths,
             );
             overlap_state_path.pop();
         }
@@ -1265,12 +1547,10 @@ impl MultiTapeBuilder {
         tape_overlaps: &TapeOverlaps,
         remap_counter_start: CellState,
     ) -> MultiTapeStatePathRemap {
-        let mut remap = MultiTapeStatePathRemap::new(
-            tape_nos, remap_counter_start
-        );
-        for state_path in Self::build_remap_state_paths(
-            tape_nos, multi_tape_states_map, tape_overlaps
-        ) {
+        let mut remap = MultiTapeStatePathRemap::new(tape_nos, remap_counter_start);
+        for state_path in
+            Self::build_remap_state_paths(tape_nos, multi_tape_states_map, tape_overlaps)
+        {
             remap.insert_overlap_path(state_path).unwrap();
         }
         remap
@@ -1278,7 +1558,8 @@ impl MultiTapeBuilder {
 
     /// remap individual tape states to a global combined tape state
     pub fn build_global_state_path_remap(
-        product_writes_map: &ProductWritesMap, overlaps: &TapeOverlaps,
+        product_writes_map: &ProductWritesMap,
+        overlaps: &TapeOverlaps,
     ) -> MultiTapeStatePathRemap {
         // contains which tape cell states can exist in each tape
         let mut multi_tape_states_map = MultiTapeStatesMap::new();
@@ -1295,19 +1576,25 @@ impl MultiTapeBuilder {
         }
         let tape_nos = multi_tape_states_map.get_tape_nos();
         Self::build_remap_states(
-            &tape_nos, &multi_tape_states_map, overlaps, REMAP_COUNTER_START,
+            &tape_nos,
+            &multi_tape_states_map,
+            overlaps,
+            REMAP_COUNTER_START,
         )
     }
 
     /// Reassigns the tape cell states in input_state_path
     /// to the corresponding output tape cell states in product_outputs
     pub fn reassign_state_path(
-        input_state_path: &[MultiTapeState], product_outputs: &TapeWrites,
+        input_state_path: &[MultiTapeState],
+        product_outputs: &TapeWrites,
     ) -> StatePath {
         input_state_path
             .iter()
             .map(|state| match product_outputs.get(&state.tape_no) {
-                Some(new_tape_cell_state) => MultiTapeState::new(state.tape_no, *new_tape_cell_state),
+                Some(new_tape_cell_state) => {
+                    MultiTapeState::new(state.tape_no, *new_tape_cell_state)
+                }
                 None => *state,
             })
             .collect()
@@ -1318,15 +1605,98 @@ impl MultiTapeBuilder {
     /// terms at that position across all individual tapes,
     /// and then determine all fully formed term combinations that
     /// could satisfy the multi_tape_product
+    /// Apply the writes of the pre-existing products that match `multi_tape_prod`
+    /// to `current_product_writes`, reporting conflicting writes.
+    fn _apply_matching_product_writes(
+        preexisting_products: &MultiTapeProductTrie,
+        product_writes_map: &ProductWritesMap,
+        multi_tape_prod: &MultiTapeProduct,
+        current_product_writes: &mut TapeWrites,
+    ) -> CompileResult<()> {
+        let matching_products = preexisting_products.load_matching_products(multi_tape_prod);
+        let mut failure: Option<CompileTapesError> = None;
+        for matching_product in matching_products.iter() {
+            if failure.is_none() {
+                if let Some(matching_product_writes) = product_writes_map.get(matching_product)
+                {
+                    for (write_tape_no, write_tape_cell_state) in matching_product_writes.iter() {
+                        if failure.is_none() {
+                            if let Some((existing, incoming)) =
+                                ProductWritesMap::merge_write_into(
+                                    current_product_writes,
+                                    *write_tape_no,
+                                    *write_tape_cell_state,
+                                )
+                            {
+                                failure = Some(CompileTapesError::ConflictingWrites(format!(
+                                    "Conflicting writes for tape {}: {} vs {} in product {} vs {}",
+                                    write_tape_no,
+                                    existing,
+                                    incoming,
+                                    product_repr(multi_tape_prod),
+                                    product_repr(matching_product)
+                                )));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        match failure {
+            Some(err) => Err(err),
+            None => Ok(()),
+        }
+    }
+
+    /// Remap one position's state paths into single-tape terms.
+    ///
+    /// Split out of [`Self::build_transitions_for_product`] so that each loop
+    /// has a single nesting level (Aeneas cannot translate `?` inside nested
+    /// loops yet).
+    fn _remap_position_state_paths(
+        product_term_position: i64,
+        position_combos: &BTreeSet<StatePath>,
+        global_state_path_remap: &MultiTapeStatePathRemap,
+        source_multi_tape_product: &MultiTapeProduct,
+    ) -> CompileResult<Vec<Term>> {
+        let mut position_remapped_terms: Vec<Term> = Vec::new();
+        for state_path in position_combos.iter() {
+            let remapped_cell_state =
+                global_state_path_remap
+                    .remap(state_path)
+                    .map_err(|err| match err {
+                        CompileTapesError::MissingRemap(msg) => {
+                            CompileTapesError::MissingRemap(format!(
+                                "{} | product: {} [{}]",
+                                msg,
+                                product_repr(source_multi_tape_product),
+                                source_multi_tape_product.get_annotation()
+                            ))
+                        }
+                        other => other,
+                    })?;
+            let remapped_term = Term::new(product_term_position, remapped_cell_state, false);
+            if !position_remapped_terms.contains(&remapped_term) {
+                position_remapped_terms.push(remapped_term);
+            }
+        }
+        Ok(position_remapped_terms)
+    }
+
     fn build_transitions_for_product(
-        ctx: &TransitionsContext,
+        all_tape_nos: &[TapeNo],
+        all_tape_states_per_tape: &MultiTapeStatesMap,
+        global_overlaps: &TapeOverlaps,
+        global_state_path_remap: &MultiTapeStatePathRemap,
+        preexisting_products: &MultiTapeProductTrie,
+        product_writes_map: &ProductWritesMap,
+        representability: &RepresentabilityIndex,
         source_multi_tape_product: &MultiTapeProduct,
     ) -> CompileResult<(AutomataTransitionsGroup, Vec<MultiTapeProduct>)> {
         let source_annotation = source_multi_tape_product.get_annotation();
         let mut transitions_group = AutomataTransitionsGroup::spawn_new(None);
         // tape writes that the multi_tape_product produces as output
-        let product_writes = ctx
-            .product_writes_map
+        let product_writes = product_writes_map
             .get(source_multi_tape_product)
             .ok_or_else(|| ProductWritesError::MissingProduct {
                 product: product_repr(source_multi_tape_product),
@@ -1346,7 +1716,7 @@ impl MultiTapeBuilder {
                 .insert(tape_no, cell_state);
         }
         for offset_states_whitelist in offset_tape_states_map.values_mut() {
-            for (tape_no, tape_states) in ctx.all_tape_states_per_tape.iter() {
+            for (tape_no, tape_states) in all_tape_states_per_tape.iter() {
                 if offset_states_whitelist.contains_tape(*tape_no) {
                     continue;
                 }
@@ -1373,34 +1743,33 @@ impl MultiTapeBuilder {
         Each list item contains the set of possible remapped terms
         that the corresponding term offset could contain
         */
+        // NOTE: no `?` inside loops (Aeneas limitation, see
+        // `build_whitelist_overlaps`)
+        let mut remap_failure: Option<CompileTapesError> = None;
         let mut product_pos_combos: Vec<Vec<Term>> = Vec::new();
         for (product_term_position, offset_states_whitelist) in offset_tape_states_map.iter() {
-            let position_combos: BTreeSet<StatePath> = Self::build_remap_state_paths(
-                &ctx.all_tape_nos, offset_states_whitelist, ctx.global_overlaps,
-            )
-            .into_iter()
-            .collect();
+            if remap_failure.is_none() {
+                let position_combos: BTreeSet<StatePath> = Self::build_remap_state_paths(
+                    &all_tape_nos,
+                    offset_states_whitelist,
+                    global_overlaps,
+                )
+                .into_iter()
+                .collect();
 
-            let mut position_remapped_terms: Vec<Term> = Vec::new();
-            for state_path in position_combos.iter() {
-                let remapped_cell_state = ctx.global_state_path_remap
-                    .remap(&state_path)
-                    .map_err(|err| match err {
-                        CompileTapesError::MissingRemap(msg) => CompileTapesError::MissingRemap(format!(
-                            "{} | product: {} [{}]",
-                            msg,
-                            product_repr(source_multi_tape_product),
-                            source_multi_tape_product.get_annotation()
-                        )),
-                        other => other,
-                    })?;
-                let remapped_term = Term::new(*product_term_position, remapped_cell_state, false);
-                if position_remapped_terms.contains(&remapped_term) {
-                    continue;
+                match Self::_remap_position_state_paths(
+                    *product_term_position,
+                    &position_combos,
+                    global_state_path_remap,
+                    source_multi_tape_product,
+                ) {
+                    Ok(terms) => product_pos_combos.push(terms),
+                    Err(err) => remap_failure = Some(err),
                 }
-                position_remapped_terms.push(remapped_term);
             }
-            product_pos_combos.push(position_remapped_terms);
+        }
+        if let Some(err) = remap_failure {
+            return Err(err);
         }
 
         /*
@@ -1410,87 +1779,250 @@ impl MultiTapeBuilder {
         let specific_combos = cartesian_product(&product_pos_combos);
         let mut unrepresentable_products: Vec<MultiTapeProduct> = Vec::new();
 
+        // NOTE: no `?` inside the loop (Aeneas limitation), so the per-combo
+        // work lives in `_transition_for_combo`
+        let mut failure: Option<CompileTapesError> = None;
         for remapped_product_input_terms in specific_combos.into_iter() {
-            let mut current_product_writes: TapeWrites = product_writes.clone();
-            let multi_tape_prod = ctx
-                .global_state_path_remap
-                .remap_single_tape_terms(&remapped_product_input_terms, source_annotation)?;
-
-            if !ctx.representability.is_representable(&multi_tape_prod) {
-                unrepresentable_products.push(multi_tape_prod);
-                continue;
-            }
-
-            let matching_products = ctx.preexisting_products.load_matching_products(&multi_tape_prod);
-            for matching_product in matching_products.iter() {
-                let Some(matching_product_writes) = ctx.product_writes_map.get(matching_product)
-                else {
-                    continue;
-                };
-                for (write_tape_no, write_tape_cell_state) in matching_product_writes.iter() {
-                    let existing_write_cell_state = *current_product_writes
-                        .get(write_tape_no)
-                        .unwrap_or(write_tape_cell_state);
-                    if existing_write_cell_state != *write_tape_cell_state {
-                        return Err(CompileTapesError::ConflictingWrites(format!(
-                            "Conflicting writes for tape {}: {} vs {} in product {} vs {}",
-                            write_tape_no, existing_write_cell_state, write_tape_cell_state,
-                            product_repr(&multi_tape_prod), product_repr(matching_product)
-                        )));
+            if failure.is_none() {
+                match Self::_transition_for_combo(
+                    global_state_path_remap,
+                    representability,
+                    preexisting_products,
+                    product_writes_map,
+                    &mut transitions_group,
+                    &mut unrepresentable_products,
+                    product_writes,
+                    &remapped_product_input_terms,
+                    source_multi_tape_product,
+                ) {
+                    Ok(()) => {}
+                    Err(err) => {
+                        failure = Some(err);
                     }
-                    current_product_writes.insert(*write_tape_no, *write_tape_cell_state);
                 }
             }
+        }
 
-            let input_terms_at_output_pos: Vec<&Term> = remapped_product_input_terms
-                .iter()
-                .filter(|term| term.position == 0)
-                .collect();
-            if input_terms_at_output_pos.len() != 1 {
-                return Err(CompileTapesError::Invalid(format!(
-                    "There should only be one term at output position within {}",
-                    terms_repr(&remapped_product_input_terms)
-                )));
-            }
-            let input_tape_cell_state_at_output_pos = input_terms_at_output_pos[0].state;
-
-            let remapped_output_state = match ctx
-                .global_state_path_remap
-                .rev_lookup(input_tape_cell_state_at_output_pos)?
-            {
-                None => HALT_STATE,
-                Some(input_state_path) => {
-                    let output_state_path = Self::reassign_state_path(
-                        input_state_path, &current_product_writes
-                    );
-                    ctx.global_state_path_remap
-                        .remap(&output_state_path)
-                        .map_err(|err| match err {
-                            CompileTapesError::MissingRemap(msg) => CompileTapesError::MissingRemap(format!(
-                                "{} | output of input state path {:?} with writes {:?} \
-                                 | product: {} [{}] | expanded product: {}",
-                                msg,
-                                input_state_path,
-                                current_product_writes,
-                                product_repr(source_multi_tape_product),
-                                source_multi_tape_product.get_annotation(),
-                                product_repr(&multi_tape_prod),
-                            )),
-                            other => other,
-                        })?
-                }
-            };
-
-            let mut annotation = multi_tape_prod.get_annotation().clone();
-            if annotation.is_empty() {
-                annotation = product_repr(&multi_tape_prod);
-            }
-            transitions_group
-                .add_transition(remapped_product_input_terms, remapped_output_state, true, annotation)
-                .map_err(CompileTapesError::Transition)?;
+        if let Some(err) = failure {
+            return Err(err);
         }
 
         Ok((transitions_group, unrepresentable_products))
+    }
+
+    /// Build the single-tape transition for one specific combination of
+    /// remapped input terms (the body of the `specific_combos` loop in
+    /// [`Self::build_transitions_for_product`], split out to keep that loop
+    /// free of `?`).
+    fn _transition_for_combo(
+        global_state_path_remap: &MultiTapeStatePathRemap,
+        representability: &RepresentabilityIndex,
+        preexisting_products: &MultiTapeProductTrie,
+        product_writes_map: &ProductWritesMap,
+        transitions_group: &mut AutomataTransitionsGroup,
+        unrepresentable_products: &mut Vec<MultiTapeProduct>,
+        product_writes: &TapeWrites,
+        remapped_product_input_terms: &[Term],
+        source_multi_tape_product: &MultiTapeProduct,
+    ) -> CompileResult<()> {
+        let source_annotation = source_multi_tape_product.get_annotation();
+        let mut current_product_writes: TapeWrites = product_writes.clone();
+        let multi_tape_prod = global_state_path_remap
+            .remap_single_tape_terms(remapped_product_input_terms, source_annotation)?;
+
+        if !representability.is_representable(&multi_tape_prod) {
+            unrepresentable_products.push(multi_tape_prod);
+            return Ok(());
+        }
+
+        Self::_apply_matching_product_writes(
+            preexisting_products,
+            product_writes_map,
+            &multi_tape_prod,
+            &mut current_product_writes,
+        )?;
+
+        let mut input_terms_at_output_pos: Vec<Term> = Vec::new();
+        for term in remapped_product_input_terms.iter() {
+            if term.position == 0 {
+                input_terms_at_output_pos.push(term.clone());
+            }
+        }
+        if input_terms_at_output_pos.len() != 1 {
+            return Err(CompileTapesError::Invalid(format!(
+                "There should only be one term at output position within {}",
+                terms_repr(remapped_product_input_terms)
+            )));
+        }
+        let input_tape_cell_state_at_output_pos = input_terms_at_output_pos[0].state;
+
+        let mut remapped_output_state = HALT_STATE;
+        if let Some(input_state_path) =
+            global_state_path_remap.rev_lookup(input_tape_cell_state_at_output_pos)?
+        {
+            let output_state_path =
+                Self::reassign_state_path(&input_state_path, &current_product_writes);
+            remapped_output_state = global_state_path_remap.remap(&output_state_path)?;
+        }
+
+        let mut annotation: String = String::new();
+        if multi_tape_prod.get_annotation().is_empty() {
+            annotation = product_repr(&multi_tape_prod);
+        } else {
+            annotation = multi_tape_prod.get_annotation().clone();
+        }
+        let mut input_terms: Vec<Term> = Vec::new();
+        for term in remapped_product_input_terms.iter() {
+            input_terms.push(term.clone());
+        }
+        transitions_group
+            .add_transition(input_terms, remapped_output_state, true, annotation)
+            .map_err(CompileTapesError::Transition)?;
+        Ok(())
+    }
+
+    /// Unwrap the per-product extension results.
+    ///
+    /// A separate function so that `compile_tapes` has no `?` inside a loop
+    /// (Aeneas reports "Early returns inside of loops" otherwise).
+    fn _unwrap_extensions(
+        all_product_extensions: Vec<CompileResult<IndexSet<MultiTapeProduct>>>,
+    ) -> CompileResult<Vec<IndexSet<MultiTapeProduct>>> {
+        let mut resolved: Vec<IndexSet<MultiTapeProduct>> = Vec::new();
+        for product_extensions in all_product_extensions.into_iter() {
+            let extensions = product_extensions?;
+            resolved.push(extensions);
+        }
+        Ok(resolved)
+    }
+
+    /// Insert the extended pre-existing products (`MultiTapeProduct`s extended
+    /// via [`Self::build_extended_products_for`]) into the writes map and the
+    /// product trie.
+    ///
+    /// Split out of [`Self::compile_tapes`] so that neither function needs a
+    /// `?` inside a loop (Aeneas limitation).
+    fn _insert_extended_products(
+        &self,
+        preexisting_products: &[MultiTapeProduct],
+        all_product_extensions: Vec<IndexSet<MultiTapeProduct>>,
+        preexisting_writes_map: &ProductWritesMap,
+        extended_preexisting_products: &mut ProductWritesMap,
+        extended_preexisting_products_trie: &mut MultiTapeProductTrie,
+    ) -> CompileResult<()> {
+        let mut failure: Option<CompileTapesError> = None;
+        for (product, product_extensions) in preexisting_products
+            .iter()
+            .zip(all_product_extensions.into_iter())
+        {
+            if failure.is_none() {
+                let writes = preexisting_writes_map.get_multi_tape_writes_for(product);
+                for extended_product in product_extensions.iter() {
+                    if failure.is_none() {
+                        for write_multi_tape_state in writes.iter() {
+                            if failure.is_none() {
+                                match self._insert_extended_product_write(
+                                    extended_preexisting_products,
+                                    extended_preexisting_products_trie,
+                                    extended_product,
+                                    *write_multi_tape_state,
+                                ) {
+                                    Ok(()) => {}
+                                    Err(err) => {
+                                        failure = Some(err);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if let Some(err) = failure {
+            return Err(err);
+        }
+        Ok(())
+    }
+
+    /// Merge the per-product transition groups built by
+    /// [`Self::build_transitions_for_product`] into `global_transitions_group`.
+    ///
+    /// Split out of [`Self::compile_tapes`] for the same reason as
+    /// [`Self::_insert_extended_products`].
+    fn _merge_build_results(
+        build_results: Vec<CompileResult<(AutomataTransitionsGroup, Vec<MultiTapeProduct>)>>,
+        global_transitions_group: &mut AutomataTransitionsGroup,
+        all_unrepresentable_products: &mut HashSet<MultiTapeProduct>,
+    ) -> CompileResult<()> {
+        let mut failure: Option<CompileTapesError> = None;
+        for build_result in build_results.into_iter() {
+            if failure.is_none() {
+                match build_result {
+                    Ok((product_transitions_group, unrepresentable_products)) => {
+                        all_unrepresentable_products.extend(unrepresentable_products);
+                        match global_transitions_group.merge(product_transitions_group) {
+                            Ok(()) => {}
+                            Err(err) => {
+                                failure = Some(CompileTapesError::Transition(err));
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        failure = Some(err);
+                    }
+                }
+            }
+        }
+        if let Some(err) = failure {
+            return Err(err);
+        }
+        Ok(())
+    }
+
+    /// Insert one write of an extended pre-existing product, turning a
+    /// conflicting-output error into a debugging-friendly compile error.
+    fn _insert_extended_product_write(
+        &self,
+        extended_preexisting_products: &mut ProductWritesMap,
+        extended_preexisting_products_trie: &mut MultiTapeProductTrie,
+        extended_product: &MultiTapeProduct,
+        write_multi_tape_state: MultiTapeState,
+    ) -> CompileResult<()> {
+        let insert_res =
+            extended_preexisting_products.insert(extended_product.clone(), write_multi_tape_state);
+        match insert_res {
+            Ok(_) => {
+                extended_preexisting_products_trie.insert_product(extended_product);
+                Ok(())
+            }
+            Err(err) => match err.clone() {
+                /*
+                lookup the source products that led to the
+                cell write conflict and return a new error containing
+                said source products and their writes for easier debugging
+                */
+                ProductWritesError::ConflictingOutput { product, .. } => {
+                    let mut writing_transitions: IndexMap<MultiTapeTransition, TapeWrites> =
+                        IndexMap::new();
+
+                    for transition in self.transitions_group.iter_transitions() {
+                        let source_product = &transition.to_product();
+
+                        if (*source_product).is_satisfiable_with(&product) {
+                            if let Some(tape_writes) = self.prod_to_state_map.get(source_product) {
+                                writing_transitions.insert(transition.clone(), tape_writes.clone());
+                            }
+                        }
+                    }
+                    Err(CompileTapesError::ExtendedProductOutputConflict {
+                        writing_transitions,
+                        product_writes_error: err,
+                    })
+                }
+                _ => Err(CompileTapesError::from(err)),
+            },
+        }
     }
 
     /// Combine a multi-tape automata into a single tape automata
@@ -1502,13 +2034,16 @@ impl MultiTapeBuilder {
 
         let prod_priority_map = &self.prod_priority_map;
         let preexisting_writes_map = &self.prod_to_state_map;
+        // owned copies instead of `&[&MultiTapeProduct]` (a shared loan whose
+        // value contains borrows, which Charon does not support)
+        let mut preexisting_products: Vec<MultiTapeProduct> = Vec::new();
+        for (product, _writes) in preexisting_writes_map.iter() {
+            preexisting_products.push(product.clone());
+        }
         let mut preexisting_products_trie = MultiTapeProductTrie::spawn_root();
-        for product in preexisting_writes_map.products() {
+        for product in preexisting_products.iter() {
             preexisting_products_trie.insert_product(product);
         }
-
-        let preexisting_products: Vec<&MultiTapeProduct> =
-            preexisting_writes_map.products().collect();
         let all_product_extensions: Vec<CompileResult<IndexSet<MultiTapeProduct>>> =
             crate::automata::par_iter::map_collect(&preexisting_products, |product| {
                 Self::build_extended_products_for(
@@ -1522,76 +2057,17 @@ impl MultiTapeBuilder {
 
         let mut extended_preexisting_products = ProductWritesMap::new();
         let mut extended_preexisting_products_trie = MultiTapeProductTrie::spawn_root();
-        for (product, product_extensions) in
-            preexisting_products.iter().zip(all_product_extensions.into_iter())
-        {
-            let product_extensions = product_extensions?;
-            /*
-            if verbose {
-                println!(
-                    "\nBuilding extensions for: {} {} -> {}",
-                    product_repr(product), product.get_annotation(),
-                    preexisting_writes_map.get_stub_writes_str_for(product)
-                );
-                for (k, extended_product) in product_extensions.iter().enumerate() {
-                    println!("[{}] -> {}", k, product_repr(extended_product));
-                    println!("{}", extended_product.get_annotation());
-                }
-            }
-            */
-            let writes = preexisting_writes_map.get_multi_tape_writes_for(product);
-            for extended_product in product_extensions.iter() {
-                for write_multi_tape_state in writes.iter() {
-                    let insert_res = extended_preexisting_products.insert(
-                        extended_product.clone(), *write_multi_tape_state
-                    );
-                    match insert_res {
-                        Ok(_) => {},
-                        Err(err @ ProductWritesError::ConflictingOutput {
-                            ..
-                        }) => {
-                            /*
-                            lookup the source products that led to the
-                            cell write conflict and return a new error containing
-                            said source products and their writes for easier debugging
-                            TODO: refactor out extended_preexisting_products
-                                propagation to new method
-                            */
-                            let _extended_product = match &err {
-                                ProductWritesError::ConflictingOutput {
-                                    product, ..
-                                } => product.clone(),
-                                _ => { panic!("Unexpected error variant") }
-                            };
+        // unwrap the per-product extension results first: a `match` on them
+        // inside the zipped loop makes Aeneas report `Unreachable`
+        let resolved_extensions = Self::_unwrap_extensions(all_product_extensions)?;
 
-                            let mut writing_transitions: IndexMap<
-                                MultiTapeTransition, TapeWrites
-                            > = IndexMap::new();
-
-                            for transition in self.transitions_group.iter_transitions() {
-                                let source_product = &transition.to_product();
-
-                                if (*source_product).is_satisfiable_with(&_extended_product) {
-                                    let tape_writes =
-                                        self.prod_to_state_map.get(source_product).unwrap();
-                                    writing_transitions.insert(
-                                        transition.clone(), tape_writes.clone()
-                                    );
-                                }
-                            }
-                            return Err(CompileTapesError::ExtendedProductOutputConflict {
-                                writing_transitions,
-                                product_writes_error: err
-                            });
-                        },
-                        Err(err) => {
-                            return Err(CompileTapesError::from(err));
-                        },
-                    };
-                    extended_preexisting_products_trie.insert_product(extended_product);
-                }
-            }
-        }
+        self._insert_extended_products(
+            &preexisting_products,
+            resolved_extensions,
+            preexisting_writes_map,
+            &mut extended_preexisting_products,
+            &mut extended_preexisting_products_trie,
+        )?;
 
         /*
         Generate rules for all possible term combinations
@@ -1601,7 +2077,8 @@ impl MultiTapeBuilder {
         */
         let self_writes_map = Self::build_self_writes_map(&global_overlaps)?;
         let covering_product_writes_map = Self::build_product_same_writes_map(
-            &global_overlaps, &extended_preexisting_products_trie,
+            &global_overlaps,
+            &extended_preexisting_products_trie,
         )?;
 
         let mut product_writes_map = ProductWritesMap::new();
@@ -1615,32 +2092,31 @@ impl MultiTapeBuilder {
 
         let mut all_tape_nos = self.tape_nos.clone();
         all_tape_nos.sort();
-        let ctx = TransitionsContext {
-            all_tape_nos,
-            product_writes_map: &product_writes_map,
-            all_tape_states_per_tape: &all_tape_states_per_tape,
-            global_overlaps: &global_overlaps,
-            global_state_path_remap: &global_state_path_remap,
-            preexisting_products: &extended_preexisting_products_trie,
-            representability: RepresentabilityIndex::new(&tape_overlaps_fsm),
-        };
+        let representability = RepresentabilityIndex::new(&tape_overlaps_fsm);
 
         let products: Vec<&MultiTapeProduct> = product_writes_map.products().collect();
         let build_results: Vec<CompileResult<(AutomataTransitionsGroup, Vec<MultiTapeProduct>)>> =
             crate::automata::par_iter::map_collect(&products, |product| {
-                Self::build_transitions_for_product(&ctx, product)
+                Self::build_transitions_for_product(
+                    &all_tape_nos,
+                    &all_tape_states_per_tape,
+                    &global_overlaps,
+                    &global_state_path_remap,
+                    &extended_preexisting_products_trie,
+                    &product_writes_map,
+                    &representability,
+                    product,
+                )
             });
 
         // input-output pairs for the final combined (single-tape) automata
         let mut global_transitions_group = AutomataTransitionsGroup::spawn_new(None);
         let mut all_unrepresentable_products: HashSet<MultiTapeProduct> = HashSet::new();
-        for build_result in build_results.into_iter() {
-            let (product_transitions_group, unrepresentable_products) = build_result?;
-            all_unrepresentable_products.extend(unrepresentable_products);
-            global_transitions_group
-                .merge(product_transitions_group)
-                .map_err(CompileTapesError::Transition)?;
-        }
+        Self::_merge_build_results(
+            build_results,
+            &mut global_transitions_group,
+            &mut all_unrepresentable_products,
+        )?;
 
         let num_unrepresentable_products = all_unrepresentable_products.len();
         if verbose {

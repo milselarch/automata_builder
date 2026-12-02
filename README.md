@@ -175,6 +175,45 @@ Generated files in `lean/AutomataBuilder/`:
   (Lean would reject the duplicate declaration) and lists template axioms
   that the file does not declare
 
+### Aeneas-compatible rust style
+
+Aeneas only translates a function body if every construct in it is supported, so
+a few idioms have to be avoided in code that should end up in `Funs.lean`
+(measured, see `findings/aeneas_pipeline_translatability.md` next to the
+checkout):
+
+- `.iter().copied()` / `.cloned()` -> `.map(|x| *x)` / `.map(|x| x.clone())`
+  (the adapters make Aeneas report an internal error);
+- no `break` in `for` loops (Aeneas bug) - use a flag and guards, or a
+  `while`/`loop`; `continue` is fine;
+- no `?`/`return` inside *nested* loops - hoist the inner loop into a helper
+  function, or accumulate the error in an `Option` and return after the loop;
+- no function values (`sort_by(f)`) - use a closure (`sort_by(|a, b| f(a, b))`);
+- no closures that capture several borrows, and no `match`/`if let` that returns
+  a reference (`unwrap_or(&empty)` etc.).
+
+`scripts/pipeline_errors.py target/aeneas/aeneas.log` lists the functions whose
+bodies were dropped, with the reason and file:line, which makes it easy to see
+what still has to be rewritten.
+
+Two scripts keep the multi-tape -> single-tape compiler honest (both are run by
+CI after the generation step, and can be run locally at any time):
+
+```shell
+python3 scripts/lean_call_graph.py       # every declaration reachable from
+                                         # compile_tapes must be a real `def`
+                                         # (no axiom, no `sorry` body)
+python3 scripts/pipeline_audit.py target/aeneas/aeneas.log
+                                         # no Aeneas root-cause error may be
+                                         # attributed to a function in that
+                                         # call graph
+```
+
+`lean_call_graph.py` takes an optional entry point and Lean output directory, so
+it can be pointed at any other pipeline too (e.g.
+`python3 scripts/lean_call_graph.py automata.multi_tape_automata.MultiTapeAutomata.process_step`
+currently reports the simulation step as `axiom`, which is the next target).
+
 To type-check the generated definitions (needs
 [elan](https://github.com/leanprover/elan); `lean/lake-manifest.json` pins
 the Aeneas Lean library and its Mathlib dependency):

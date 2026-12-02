@@ -15,12 +15,37 @@ pub type MultiTapeCellState = (TapeNo, CellState);
 pub const MULTI_TAPE_TERM_SHORT_NAME: &str = "D";
 
 #[derive(
-    Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd,
-    Hash, Serialize, Deserialize
+    Debug, Copy, Ord, PartialOrd,
+    Serialize, Deserialize
 )]
 pub struct MultiTapeState {
     pub tape_no: TapeNo,
     pub tape_cell_state: CellState,
+}
+
+// NOTE: `#[derive(Clone)]` on a struct like this is emitted as a `sorry` body
+// by Aeneas, so the (trivial) impl is spelled out
+impl Clone for MultiTapeState {
+    fn clone(&self) -> Self {
+        MultiTapeState::new(self.tape_no, self.tape_cell_state)
+    }
+}
+
+// NOTE: same for the derived `PartialEq`/`Eq`, which Aeneas also emits as
+// `sorry` bodies
+impl PartialEq for MultiTapeState {
+    fn eq(&self, other: &Self) -> bool {
+        self.tape_no == other.tape_no && self.tape_cell_state == other.tape_cell_state
+    }
+}
+
+impl Eq for MultiTapeState {}
+
+impl std::hash::Hash for MultiTapeState {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.tape_no.hash(state);
+        self.tape_cell_state.hash(state);
+    }
 }
 
 impl MultiTapeState {

@@ -30,14 +30,13 @@ impl std::error::Error for TrieError {}
 /// same `(position, tape_no)`, then its cell state must match.
 /// When `self_terms` contains multiple terms for the same `(position, tape_no)`,
 /// the last one wins (mirroring the `HashMap` based implementation).
-pub fn terms_satisfiable_with(
-    self_terms: &[MultiTapeTerm], other_terms: &[MultiTapeTerm],
-) -> bool {
+pub fn terms_satisfiable_with(self_terms: &[MultiTapeTerm], other_terms: &[MultiTapeTerm]) -> bool {
     for other_term in other_terms.iter() {
         let (other_tape_no, other_cell_state) = other_term.state;
-        let existing = self_terms.iter().rev().find(|term| {
-            term.position == other_term.position && term.state.0 == other_tape_no
-        });
+        let existing = self_terms
+            .iter()
+            .rev()
+            .find(|term| term.position == other_term.position && term.state.0 == other_tape_no);
         if let Some(existing_term) = existing {
             if existing_term.state.1 != other_cell_state {
                 return false;
@@ -68,11 +67,17 @@ impl OffsetGroupedTerms {
     pub fn new(terms: Vec<MultiTapeTerm>, offset: i64) -> Self {
         debug_assert!(terms.windows(2).all(|pair| pair[0] <= pair[1]));
         debug_assert!(terms.iter().all(|term| term.position == offset));
-        Self { terms, offset: Some(offset) }
+        Self {
+            terms,
+            offset: Some(offset),
+        }
     }
 
     pub fn blank() -> Self {
-        Self { terms: vec![], offset: None }
+        Self {
+            terms: vec![],
+            offset: None,
+        }
     }
 
     pub fn is_blank(&self) -> bool {
@@ -92,10 +97,12 @@ impl OffsetGroupedTerms {
 }
 
 pub fn offset_group_path_to_product(group_path: &[OffsetGroupedTerms]) -> MultiTapeProduct {
-    let flat_terms: Vec<MultiTapeTerm> = group_path
-        .iter()
-        .flat_map(|group| group.terms.iter().cloned())
-        .collect();
+    let mut flat_terms: Vec<MultiTapeTerm> = Vec::new();
+    for group in group_path.iter() {
+        for term in group.terms.iter() {
+            flat_terms.push(term.clone());
+        }
+    }
     MultiTapeProduct::new(flat_terms)
 }
 
@@ -115,7 +122,11 @@ pub struct MultiTapeProductTrie {
 
 impl MultiTapeProductTrie {
     pub fn new(offset: Option<i64>) -> Self {
-        Self { offset, end_products: IndexSet::new(), next_groups: IndexMap::new() }
+        Self {
+            offset,
+            end_products: IndexSet::new(),
+            next_groups: IndexMap::new(),
+        }
     }
 
     pub fn spawn_root() -> Self {
@@ -164,7 +175,11 @@ impl MultiTapeProductTrie {
             next_groups.insert(group.clone(), merged);
         }
 
-        Ok(Self { offset, end_products, next_groups })
+        Ok(Self {
+            offset,
+            end_products,
+            next_groups,
+        })
     }
 
     /// Python `merge`: (t0 | t1) | t2 | ...
@@ -179,18 +194,32 @@ impl MultiTapeProductTrie {
 
     /// Insert an offset group -> trie exclusion into own trie exclusions.
     pub fn insert(
-        &mut self, offset_group: &OffsetGroupedTerms, trie_exclusion: &Arc<MultiTapeProductTrie>,
+        &mut self,
+        offset_group: &OffsetGroupedTerms,
+        trie_exclusion: &Arc<MultiTapeProductTrie>,
     ) -> Result<(), TrieError> {
         let offset = offset_group.offset;
         if offset.is_none() {
             return Ok(());
         }
 
+        // NOTE: the error is accumulated instead of using `?` inside the loop,
+        // which Aeneas cannot translate yet
+        let mut failure: Option<TrieError> = None;
         for (next_offset_group, next_trie) in self.next_groups.iter_mut() {
-            if next_offset_group.offset == offset {
-                continue;
+            if failure.is_none() && next_offset_group.offset != offset {
+                match next_trie.union(trie_exclusion) {
+                    Ok(union) => {
+                        *next_trie = Arc::new(union);
+                    }
+                    Err(err) => {
+                        failure = Some(err);
+                    }
+                }
             }
-            *next_trie = Arc::new(next_trie.union(trie_exclusion)?);
+        }
+        if let Some(err) = failure {
+            return Err(err);
         }
 
         let merged = match self.next_groups.get(offset_group) {
@@ -248,11 +277,13 @@ impl MultiTapeProductTrie {
         if offsets.is_empty() {
             return self.clone();
         }
-        self._without_nested_offsets(offsets).unwrap_or_else(|| self.clone())
+        self._without_nested_offsets(offsets)
+            .unwrap_or_else(|| self.clone())
     }
 
     pub fn match_offset_groups_for(
-        &self, target_group: &OffsetGroupedTerms,
+        &self,
+        target_group: &OffsetGroupedTerms,
     ) -> Vec<&OffsetGroupedTerms> {
         self.next_groups
             .keys()
@@ -261,7 +292,8 @@ impl MultiTapeProductTrie {
     }
 
     pub fn advance_exclusions(
-        &self, source_offset_group: &OffsetGroupedTerms,
+        &self,
+        source_offset_group: &OffsetGroupedTerms,
     ) -> Result<MultiTapeProductTrie, TrieError> {
         let source_offset = source_offset_group
             .offset
@@ -305,9 +337,11 @@ impl MultiTapeProductTrie {
 
     /// terms sorted by position in zigzag order, without duplicates
     pub fn build_term_path(terms: &[MultiTapeTerm]) -> Vec<MultiTapeTerm> {
-        let unique_terms: IndexSet<MultiTapeTerm> = terms.iter().cloned().collect();
+        let unique_terms: IndexSet<MultiTapeTerm> = terms.iter().map(|x| x.clone()).collect();
         let mut term_path: Vec<MultiTapeTerm> = unique_terms.into_iter().collect();
-        term_path.sort_by(zigzag_term_cmp);
+        // NOTE: `sort_by(zigzag_term_cmp)` passes the function as a value, and
+        // Aeneas does not support arrow types; a closure is translated
+        term_path.sort_by(|a, b| zigzag_term_cmp(a, b));
         term_path
     }
 
@@ -321,7 +355,8 @@ impl MultiTapeProductTrie {
         for term in sorted_terms.into_iter() {
             if !grouped_terms.is_empty() && term.position != prev_offset {
                 offset_groups.push(OffsetGroupedTerms::new(
-                    std::mem::take(&mut grouped_terms), prev_offset,
+                    std::mem::take(&mut grouped_terms),
+                    prev_offset,
                 ));
             }
             prev_offset = term.position;
@@ -370,7 +405,9 @@ impl MultiTapeProductTrie {
     }
 
     fn _load_matching_products(
-        &self, group_path: &[OffsetGroupedTerms], all_products: &mut IndexSet<MultiTapeProduct>,
+        &self,
+        group_path: &[OffsetGroupedTerms],
+        all_products: &mut IndexSet<MultiTapeProduct>,
     ) {
         for product in self.end_products.iter() {
             all_products.insert(product.clone());
@@ -386,7 +423,8 @@ impl MultiTapeProductTrie {
     }
 
     pub fn load_matching_products_for_terms(
-        &self, terms: &[MultiTapeTerm],
+        &self,
+        terms: &[MultiTapeTerm],
     ) -> IndexSet<MultiTapeProduct> {
         let group_path = Self::create_group_path(terms);
         let mut all_products = IndexSet::new();
@@ -466,9 +504,11 @@ mod tests {
         trie.insert_product(&product_c);
 
         assert!(trie.has_product(&product_a));
-        let matches = trie.load_matching_products(
-            &MultiTapeProduct::new(vec![d(0, 0, 1), d(0, 1, 5), d(1, 0, 2)])
-        );
+        let matches = trie.load_matching_products(&MultiTapeProduct::new(vec![
+            d(0, 0, 1),
+            d(0, 1, 5),
+            d(1, 0, 2),
+        ]));
         assert!(matches.contains(&product_a));
         assert!(matches.contains(&product_b));
         assert!(!matches.contains(&product_c));
