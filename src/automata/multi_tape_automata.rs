@@ -218,38 +218,50 @@ impl MultiTapeAutomata {
         require_annotations: bool,
     ) -> Result<ProductWritesMap, AutomataError> {
         let mut prod_to_state_map = ProductWritesMap::new();
+        // NOTE: Aeneas cannot translate `?` or `return` inside nested loops
+        // ("Continue to outer loops are not supported yet"), so the error is
+        // accumulated in `failure` and returned once, after the loops
+        let mut failure: Option<AutomataError> = None;
 
         for (multi_tape_output, expr) in state_eq_map.iter() {
             for product in expr._get_products() {
-                /*
-                Whether a product transitions a contiguous region of void
-                states into a non-void state. This can't be allowed because
-                it would make the simulation range infinite.
-                */
-                let product_is_void = product
-                    .to_flat_terms()
-                    .iter()
-                    .all(|term| term.state.1 == VOID_STATE);
+                if failure.is_none() {
+                    /*
+                    Whether a product transitions a contiguous region of void
+                    states into a non-void state. This can't be allowed because
+                    it would make the simulation range infinite.
+                    */
+                    let product_is_void = product
+                        .to_flat_terms()
+                        .iter()
+                        .all(|term| term.state.1 == VOID_STATE);
 
-                if product_is_void {
-                    return Err(AutomataError::VoidProduct {
-                        product: product.clone(),
-                        output: *multi_tape_output,
-                    });
+                    let annotation = product.get_annotation();
+                    if product_is_void {
+                        failure = Some(AutomataError::VoidProduct {
+                            product: product.clone(),
+                            output: *multi_tape_output,
+                        });
+                    } else if require_annotations && annotation.is_empty() {
+                        failure = Some(AutomataError::EmptyAnnotation {
+                            product: product.clone(),
+                        });
+                    } else {
+                        match prod_to_state_map.insert(product.copy(), *multi_tape_output) {
+                            Ok(_) => {}
+                            Err(err) => {
+                                failure = Some(AutomataError::from(err));
+                            }
+                        }
+                    }
                 }
-
-                let annotation = product.get_annotation();
-                if require_annotations && annotation.is_empty() {
-                    return Err(AutomataError::EmptyAnnotation {
-                        product: product.clone(),
-                    });
-                }
-
-                prod_to_state_map.insert(product.copy(), *multi_tape_output)?;
             }
         }
 
-        Ok(prod_to_state_map)
+        match failure {
+            Some(err) => Err(err),
+            None => Ok(prod_to_state_map),
+        }
     }
 
     /// Check if the given product is satisfied at the given position
@@ -279,7 +291,9 @@ impl MultiTapeAutomata {
         &self,
         log_active_writes: bool,
     ) -> Result<ProcessStepResult, AutomataError> {
-        // i.e., no void states filled in by default
+        // NOTE: Aeneas cannot translate `?` or `return` inside nested loops
+        // ("Breaks to outer loops are not supported yet"), so every error is
+        // accumulated in `failure` and returned once, after the loops
         let existing_tape_nos = self.multi_tape.get_tape_nos();
         let (min_pos, max_pos) = self.multi_tape.get_range();
         let mut new_multi_tape = self.multi_tape.clone();
@@ -290,12 +304,16 @@ impl MultiTapeAutomata {
         let mut writes_map: HashMap<(TapeNo, i64), CellState> = HashMap::new();
         let mut annotations_map: HashMap<(TapeNo, i64), BTreeSet<String>> = HashMap::new();
         let mut active_writes: Vec<WriteRecord> = Vec::new();
+        let mut failure: Option<AutomataError> = None;
 
         for position in scan_start..scan_end {
             let mut written_tape_nos: BTreeSet<TapeNo> = BTreeSet::new();
 
             // apply all matching rules at this position to get new tape states
             for (matching_product, product_writes) in self.prod_to_state_map.iter() {
+                if failure.is_some() {
+                    continue;
+                }
                 if !self.product_satisfies(matching_product, position) {
                     continue;
                 }
@@ -303,84 +321,93 @@ impl MultiTapeAutomata {
                 let annotation = matching_product.get_annotation().to_string();
 
                 for (tape_no, tape_cell_state) in product_writes.iter() {
-                    let tape_no = *tape_no;
-                    let tape_cell_state = *tape_cell_state;
-                    let write_target: (TapeNo, i64) = (tape_no, position);
-                    // previously recorded write to this tape cell, if any
-                    let prev_write = writes_map
-                        .get(&write_target)
-                        .map(|x| *x)
-                        .unwrap_or(tape_cell_state);
+                    if failure.is_none() {
+                        let tape_no = *tape_no;
+                        let tape_cell_state = *tape_cell_state;
+                        let write_target: (TapeNo, i64) = (tape_no, position);
+                        // previously recorded write to this tape cell, if any
+                        let prev_write: CellState = _lookup_prev_write(
+                            &writes_map,
+                            write_target,
+                            tape_cell_state,
+                        );
 
-                    if prev_write != tape_cell_state {
-                        let prev_annotations = annotations_map
-                            .get(&write_target)
-                            .map(|annotations| {
-                                annotations
-                                    .iter()
-                                    .map(|x| x.clone())
-                                    .collect::<Vec<String>>()
-                            })
-                            .unwrap_or_default();
+                        if prev_write != tape_cell_state {
+                            let prev_annotations: Vec<String> =
+                                _lookup_annotations(&annotations_map, write_target);
 
-                        return Err(AutomataError::ConflictingWrite {
-                            tape_no,
-                            position,
-                            product: matching_product.clone(),
-                            annotation,
-                            previous: prev_write,
-                            incoming: tape_cell_state,
-                            previous_annotations: prev_annotations,
-                        });
+                            failure = Some(AutomataError::ConflictingWrite {
+                                tape_no,
+                                position,
+                                product: matching_product.clone(),
+                                annotation: annotation.clone(),
+                                previous: prev_write,
+                                incoming: tape_cell_state,
+                                previous_annotations: prev_annotations,
+                            });
+                        } else {
+                            let write_record = WriteRecord {
+                                origin_product: matching_product.copy(),
+                                write_target,
+                                tape_cell_state,
+                                annotation: annotation.clone(),
+                            };
+                            if log_active_writes {
+                                write_record.log();
+                            }
+                            active_writes.push(write_record);
+
+                            writes_map.insert(write_target, tape_cell_state);
+                            _insert_annotation(
+                                &mut annotations_map,
+                                write_target,
+                                annotation.clone(),
+                            );
+
+                            match new_multi_tape.get_or_make_tape(tape_no) {
+                                Ok(output_tape) => {
+                                    output_tape.write(position, tape_cell_state);
+                                    written_tape_nos.insert(tape_no);
+                                }
+                                Err(err) => {
+                                    failure = Some(AutomataError::from(err));
+                                }
+                            }
+                        }
                     }
-
-                    let write_record = WriteRecord {
-                        origin_product: matching_product.copy(),
-                        write_target,
-                        tape_cell_state,
-                        annotation: annotation.clone(),
-                    };
-                    if log_active_writes {
-                        write_record.log();
-                    }
-                    active_writes.push(write_record);
-
-                    writes_map.insert(write_target, tape_cell_state);
-                    annotations_map
-                        .entry(write_target)
-                        .or_default()
-                        .insert(annotation.clone());
-
-                    let output_tape = new_multi_tape.get_or_make_tape(tape_no)?;
-                    output_tape.write(position, tape_cell_state);
-                    debug_assert_eq!(output_tape.read(position), tape_cell_state);
-                    written_tape_nos.insert(tape_no);
                 }
             }
 
             // copy over unchanged tape cells for tapes that
             // were not written to at this position
-            for tape_no in existing_tape_nos.iter().map(|x| *x) {
-                if written_tape_nos.contains(&tape_no) {
-                    continue;
+            for tape_no in existing_tape_nos.iter() {
+                let tape_no = *tape_no;
+                if failure.is_none() && !written_tape_nos.contains(&tape_no) {
+                    let previous_tape_val: CellState = match self.multi_tape.get_tape(tape_no) {
+                        Some(tape) => tape.read(position),
+                        None => VOID_STATE,
+                    };
+
+                    match new_multi_tape.get_or_make_tape(tape_no) {
+                        Ok(new_tape) => {
+                            new_tape.write(position, previous_tape_val);
+                        }
+                        Err(err) => {
+                            failure = Some(AutomataError::from(err));
+                        }
+                    }
                 }
-
-                let previous_tape_val: CellState = self
-                    .multi_tape
-                    .get_tape(tape_no)
-                    .map(|tape| tape.read(position))
-                    .unwrap_or(VOID_STATE);
-
-                let new_tape = new_multi_tape.get_or_make_tape(tape_no)?;
-                new_tape.write(position, previous_tape_val);
             }
         }
 
-        Ok(ProcessStepResult {
-            prev_multi_tape: self.multi_tape.clone(),
-            new_multi_tape,
-            active_writes,
-        })
+        match failure {
+            Some(err) => Err(err),
+            None => Ok(ProcessStepResult {
+                prev_multi_tape: self.multi_tape.clone(),
+                new_multi_tape,
+                active_writes,
+            }),
+        }
     }
 
     /// Set the new state of the multi-tape after going forward a single step.
@@ -390,4 +417,47 @@ impl MultiTapeAutomata {
         self.multi_tape = process_result.new_multi_tape.clone();
         Ok(process_result)
     }
+}
+
+/// The state previously written to `target` by an earlier product (the incoming
+/// state if there was no earlier write). Kept as a separate function because
+/// Aeneas reports an internal error when the lookup is inlined in the nested
+/// loops of `process_step`.
+pub fn _lookup_prev_write(
+    writes_map: &HashMap<(TapeNo, i64), CellState>,
+    target: (TapeNo, i64),
+    default: CellState,
+) -> CellState {
+    let found = writes_map.get(&target);
+    match found {
+        Some(x) => *x,
+        None => default,
+    }
+}
+
+/// The annotations of the products that wrote to `target` so far, in the order
+/// of the `BTreeSet` iteration.
+pub fn _lookup_annotations(
+    annotations_map: &HashMap<(TapeNo, i64), BTreeSet<String>>,
+    target: (TapeNo, i64),
+) -> Vec<String> {
+    let mut previous_annotations: Vec<String> = Vec::new();
+    match annotations_map.get(&target) {
+        Some(annotations) => {
+            for previous in annotations.iter() {
+                previous_annotations.push(previous.clone());
+            }
+        }
+        None => {}
+    }
+    previous_annotations
+}
+
+/// Record `value` as an annotation of the write to `target`.
+pub fn _insert_annotation(
+    annotations_map: &mut HashMap<(TapeNo, i64), BTreeSet<String>>,
+    target: (TapeNo, i64),
+    value: String,
+) {
+    annotations_map.entry(target).or_default().insert(value);
 }

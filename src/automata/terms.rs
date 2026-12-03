@@ -344,10 +344,20 @@ impl Product {
         }
     }
     pub(crate) fn _assign_base_indexes(&mut self, product_idx: u64) {
-        for (index, term) in self._terms.iter_mut().enumerate() {
-            let expr_position = ExprPosition { product_idx, term_idx: index as u64 };
-            term.insert_expr_position(expr_position, false);
+        // NOTE: build a fresh terms vector instead of mutating through
+        // `iter_mut().enumerate()`: Aeneas models `Iterator` for `slice::IterMut`
+        // without its write-back function, so writes made through such an
+        // iterator are lost in the Lean translation
+        let mut new_terms: Vec<Term> = Vec::new();
+        let mut index: u64 = 0;
+        for term in self._terms.iter() {
+            let mut new_term = term.clone();
+            let expr_position = ExprPosition { product_idx, term_idx: index };
+            new_term.insert_expr_position(expr_position, false);
+            new_terms.push(new_term);
+            index += 1;
         }
+        self._terms = new_terms;
     }
     pub fn reduce(&self) -> Product {
         // reduce the product into the minimal number of terms by removing duplicates
@@ -603,9 +613,16 @@ impl Expression {
         self.products.get(index)
     }
     pub fn _assign_base_indexes(&mut self) {
-        for (index, product) in self.products.iter_mut().enumerate() {
-            product._assign_base_indexes(index as u64);
+        // NOTE: see `Product::_assign_base_indexes`
+        let mut new_products: Vec<Product> = Vec::new();
+        let mut index: u64 = 0;
+        for product in self.products.iter() {
+            let mut new_product = product.clone();
+            new_product._assign_base_indexes(index);
+            new_products.push(new_product);
+            index += 1;
         }
+        self.products = new_products;
     }
     pub fn _to_flat_terms(&self) -> Vec<Term> {
         let mut flat_terms: Vec<Term> = Vec::new();
@@ -619,29 +636,50 @@ impl Expression {
     pub fn _assign_parent_debug_info(
         &mut self, parent_debug_info: &ExprDebugInfo
     ) {
-        for product in self.products.iter_mut() {
-            product._terms.iter_mut().for_each(|term| {
-                term._debug_info.parent_position_info =
-                    parent_debug_info.position_info.clone()
-            });
+        // NOTE: explicit loops over `iter()` that build fresh vectors: Aeneas
+        // cannot translate `for_each` closures over `&mut` elements (their
+        // `FnOnce`/`FnMut` models expect a `Unit` result, the closures return
+        // the updated element)
+        let mut new_products: Vec<Product> = Vec::new();
+        for product in self.products.iter() {
+            let mut new_product = product.clone();
+            let mut new_terms: Vec<Term> = Vec::new();
+            for term in product._terms.iter() {
+                let mut new_term = term.clone();
+                new_term._debug_info.parent_position_info =
+                    parent_debug_info.position_info.clone();
+                new_terms.push(new_term);
+            }
+            new_product._terms = new_terms;
+            new_products.push(new_product);
         }
+        self.products = new_products;
     }
     fn _assign_base_expansion_indexes(&mut self) {
         // TODO: we really need to do a unittest for this
         //  wasted days cause we incremented before assignment lmao
+        //
+        // NOTE: explicit loops over `iter()` that build fresh vectors: Aeneas
+        // cannot translate closures capturing a `&mut` (`expansion_index`)
         let mut expansion_index: usize = 0;
-
-        for product in self.products.iter_mut() {
-            product._terms.iter_mut().for_each(|term| {
-                term._debug_info.expansion_index = expansion_index as u16;
+        let mut new_products: Vec<Product> = Vec::new();
+        for product in self.products.iter() {
+            let mut new_product = product.clone();
+            let mut new_terms: Vec<Term> = Vec::new();
+            for term in product._terms.iter() {
+                let mut new_term = term.clone();
+                new_term._debug_info.expansion_index = expansion_index as u16;
                 expansion_index += 1;
-            });
+                new_terms.push(new_term);
+            }
+            new_product._terms = new_terms;
+            new_products.push(new_product);
         }
+        self.products = new_products;
     }
     pub fn _assign_expr_positions(&mut self) {
-        for (product_index, product) in self.products.iter_mut().enumerate() {
-            product._assign_base_indexes(product_index as u64);
-        }
+        // NOTE: same operation as `_assign_base_indexes` (see the note there)
+        self._assign_base_indexes();
     }
     pub fn pad_products(&self, new_num_products: usize) -> Option<Expression> {
         let mut new_products = self.products.clone();

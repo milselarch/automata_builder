@@ -28,7 +28,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .aeneas
-          key: aeneas-${{ runner.os }}-${{ env.LEAN_SEQUENTIAL }}-${{ hashFiles('scripts/generate_lean.sh') }}
+          key: aeneas-${{ runner.os }}-${{ env.LEAN_SEQUENTIAL }}-${{ hashFiles('scripts/generate_lean.sh', 'scripts/patch_generated_lean.py') }}
 
       - name: Generate Lean definitions with Charon + Aeneas
         run: ./scripts/generate_lean.sh
@@ -79,15 +79,23 @@ jobs:
       - name: Build Lean types and external models
         run: lake build AutomataBuilder.Types AutomataBuilder.FunsExternal
 
-      # the counter automaton formalization (hand-written, no Mathlib) and the
-      # per-base reflection checks of the `(n + 1) / 2` conversion theorem.
+      # the counter automaton formalization (hand-written, no Mathlib), the
+      # single-tape compilation specification, and the per-base reflection checks
+      # of the `(n + 1) / 2` conversion theorem.
       # Building all of them takes a while (~20min on 2 cores); `lake build`
       # parallelises across modules.
       - name: Build counter automaton formalization and proofs
         run: |
           lake build AutomataBuilder.CellularAutomata \
             AutomataBuilder.CellularAutomataReflect \
-            AutomataBuilder.CounterProofSupport
+            AutomataBuilder.CounterProofSupport \
+            AutomataBuilder.Containers \
+            AutomataBuilder.SingleTapeCompilation \
+            AutomataBuilder.SingleTapeCompilationTable \
+            AutomataBuilder.SingleTapeCompilationCoverage \
+            AutomataBuilder.SingleTapeCompilationRemap \
+            AutomataBuilder.SingleTapeCompilationEmit \
+            AutomataBuilder.SingleTapeCompilationModelCode
           modules=""
           for proof in AutomataBuilder/CounterCTReducedBase*Proof.lean; do
             name="$(basename "$proof" .lean)"
@@ -96,8 +104,22 @@ jobs:
           echo "building:$modules"
           lake build $modules
 
-      # Funs.lean still hits limitations of the Aeneas Lean backend /
-      # standard library, so building it is reported but not enforced
-      - name: Build Lean function definitions (best effort)
-        continue-on-error: true
+      # `compile_tapes` correctness: every theorem of
+      # `AutomataBuilder.SingleTapeCompilation` (and of the table / coverage
+      # modules) must be `sorryAx`-free, and the module must contain no `sorry`
+      # at all - the refinement to the rust loops is *stated* as the predicate
+      # `EmitsTableOf`, not assumed. Lean-core only, so this is cheap.
+      - name: Check the single-tape compilation specification
+        run: ../scripts/check_single_tape_compilation.sh
+
+      # `AutomataBuilder.Funs` type-checks (63 errors of the Aeneas Lean backend
+      # and the hand-maintained external models were fixed, see
+      # findings/funs_lean_typecheck.md). `scripts/patch_generated_lean.py` turns
+      # the three mutually recursive `Debug`/`Clone` impls of the tries into
+      # axioms, since Lean cannot define them through the `HashMap`/`Arc` models.
+      - name: Build all Lean definitions
         run: lake build
+      # the container layer for the loop proofs (Vec push-loops proved, map ops
+      # still axioms - see findings/container_swap_plan.md)
+      - name: Build the Aeneas container layer
+        run: lake build AutomataBuilder.ContainersAeneas

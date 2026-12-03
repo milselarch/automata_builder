@@ -123,6 +123,15 @@ fi
 num_errors="$(sed 's/\x1b\[[0-9;]*m//g' "$aeneas_log" | grep -c '^\[Error\]' || true)"
 echo "Aeneas reported $num_errors errors (see $aeneas_log)"
 
+# Fix up the declarations Lean cannot accept as definitions (mutually recursive
+# `Debug`/`Clone` impls of the tries, which recurse through the `HashMap`/`Arc`
+# models - see the script for the details)
+if command -v python3 > /dev/null 2>&1; then
+    python3 "$REPO_ROOT/scripts/patch_generated_lean.py" "$LEAN_OUT_DIR"
+else
+    echo "note: python3 not found, skipping scripts/patch_generated_lean.py" >&2
+fi
+
 # Hand-written models of external definitions are kept in *External.lean.
 # Seed them from the generated templates the first time only
 for kind in Types Funs; do

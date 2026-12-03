@@ -175,6 +175,95 @@ Generated files in `lean/AutomataBuilder/`:
   (Lean would reject the duplicate declaration) and lists template axioms
   that the file does not declare
 
+### Correctness of the multi-tape -> single-tape compiler
+
+`lean/AutomataBuilder/SingleTapeCompilation.lean` states what `compile_tapes` is
+supposed to do: `encode` maps a multi-tape configuration to the single-tape one
+that stores the per-tape *state path* at every position (the `state_remap`
+layout), and the compiled automaton must perform the same rewrite:
+
+```
+stStep (encode C) = encode (mtStep C)      -- one step, and likewise n steps
+```
+
+Both step functions mirror the rust ones (`process_step` on each side; the
+single-tape trie lookup is an abstract `pick` with `PickMem`/`PickMatch`/
+`PickComplete`). Given the correspondence hypothesis `Encodes` the square is
+proved (`step_commutes`, `run_commutes`, `example_step_commutes`), `sorry`-free.
+`Encodes` itself — that every rule matching the encoded configuration writes the
+encoded post-step path, which is what the whitelist/priority/same-writes
+machinery of `compile_tapes` must guarantee — is not assumed anywhere: the table
+is *built* in `SingleTapeCompilationTable.lean` and the end-to-end theorem is
+proved about that construction (`run_commutes_of_table`). What remains is a
+hypothesis about the rust loops, stated as the predicate `EmitsTableOf` (§5 of
+`SingleTapeCompilation.lean`), so the development has **no `sorry`**. See
+`findings/single_tape_compilation_proof.md` next to the checkout.
+
+```shell
+./scripts/check_single_tape_compilation.sh   # build + audit (no sorryAx)
+```
+
+### What is proved about `compile_tapes` (and what is not)
+
+`lean/AutomataBuilder/SingleTapeCompilation.lean` states the correctness
+property (`stStep (encode C) = encode (mtStep C)`, and the same for `n` steps),
+proves the simulation engine that carries it (`step_commutes`, `run_commutes`,
+`sorry`-free), and *states* (it does not assume) the remaining refinement: that
+the emitted rule table is the table of the products (`EmitsTableOf`).
+
+The implementation-level connection is spread over three more modules:
+`SingleTapeCompilationRemap.lean` models the state-path remap
+(`revLookup (remap p) = p`, injectivity) and defines the translation
+`MultiTapeTransition -> SRule` (`toSRule`, with
+`toSRule_transitionOf_eq_compiledRule`); `SingleTapeCompilationEmit.lean` writes the
+compiler loops as folds and *proves* that they insert exactly the table
+(`emitsTableOf_emitProducts`, `emittedRules_of_loops`); and
+`SingleTapeCompilationModelCode.lean` proves `compiled_transitions_correct`, the
+run of the single-tape automaton driven by the compiled transitions' lookup equals
+the encoding of the multi-tape run. What remains are three `Prop`s naming the
+function-level facts about the generated code (`LoopsFillTable`,
+`CompiledRulesMatch`, `LookupRefines`) - no `sorry` hides them.
+
+**`run_commutes_of_table`** (in `SingleTapeCompilationTable.lean`) is the complete
+statement for the *abstract* table: the table that `compile_tapes` is specified to
+emit — product rules plus the neutral rules, with the priority ordering — drives
+the single-tape automaton to exactly the multi-tape rewrites, for any number of
+steps, `sorry`-free. The only algorithmic input left is `Covers` (the overlap
+whitelist contains the state paths that occur) and the refinement that the rust
+loops fill exactly that table. See `findings/emitted_table_proof.md`.
+
+What *is* also proved about the emitted table (`sorry`-free): a compiled rule is a
+function of the state paths it reads (`compiledRule_congr`) — which is why a finite
+rule table can represent the automaton at all —, and for a table built from a
+finite set of path assignments the shape and totality halves of `CompiledTable`
+(`shape_of_tableOfAssignments`, `total_of_tableOfAssignments`,
+`productTableOk_of_assignments`). What remains of the obligation is the coverage
+hypothesis (`Covers`: the overlap whitelists contain every path combination that
+occurs) and the neutral-rule/priority clause.
+
+The mathematics of that obligation is done: the neutral rules, the priority
+ordering, the rule construction, the shape/totality of the table and the `n`-step
+simulation are all proved (`run_commutes_of_table`). What remains is the
+*implementation-level* connection: (i) the compiled rules live in
+`MultiTapeTransition`s whose state fields are state-path ids, so mapping them to
+`SRule` needs the remap's `rev_lookup` (still an uninterpreted model);
+(ii) the loops of `build_transitions_for_product` must be shown to fill exactly
+`emittedTable` (needs the container specifications of
+`lean/AutomataBuilder/Containers.lean` plus Aeneas loop proofs);
+(iii) `Covers` — *proved*, including the fixpoint argument: `coarseWhitelist_closed`
+and the end-to-end `run_commutes_of_coarseWhitelist` (no closure hypothesis); only
+the *offset-aware pruned* whitelist of the rust loop still needs its loop invariant
+(`SingleTapeCompilationCoverage.lean`: the invariant `Whitelist.holds_run`, the
+cartesian-product enumeration and the end-to-end `run_commutes_of_whitelist`).
+`lean/AutomataBuilder/CompileTapesBridge.lean` already contains the type-checked
+first half of (i)/(ii): `toMTerm`/`toMProduct`/`toMProducts` and lemmas showing the
+translation commutes with the list operations. Details:
+`findings/emitted_table_proof.md` and `findings/implementation_connection.md`.
+
+`AutomataTransitionsGroup::_insert_transition` (the function that inserts the
+compiled rules) used to be an axiom and now has a real body, so the emitted table
+is no longer opaque: see `findings/compile_tapes_proof_blockers.md`.
+
 ### Aeneas-compatible rust style
 
 Aeneas only translates a function body if every construct in it is supported, so
@@ -186,11 +275,36 @@ checkout):
   (the adapters make Aeneas report an internal error);
 - no `break` in `for` loops (Aeneas bug) - use a flag and guards, or a
   `while`/`loop`; `continue` is fine;
-- no `?`/`return` inside *nested* loops - hoist the inner loop into a helper
-  function, or accumulate the error in an `Option` and return after the loop;
+- no `?`/`return` inside loops, and no `?` directly after a call that hands out a
+  `&mut` guard (e.g. `get_or_make_tape(..)?`) - accumulate the error in an
+  `Option`/`match` and return after the loop, or `match` on the result
+  (`MultiTapeAutomata::process_step` is the reference: one
+  `let mut failure: Option<AutomataError>`, an `if failure.is_none()` guard at
+  every nesting level, a single `match failure` after the loops);
+- a tuple-keyed map lookup (`writes_map.get(&(tape, position))`) inlined in
+  *nested* loops makes Aeneas report an internal error; the same lookup in a
+  loop-free helper function translates fine, so hoist it
+  (`_lookup_prev_write`, `_lookup_annotations`, `_insert_annotation`);
+- iterating a `BTreeSet<String>` (or comparing `String`s) pulls in `String`'s
+  `Ord`/`Eq` impls, which Aeneas emits as mutually recursive `impl_def`s Lean
+  rejects. `FunsExternal.lean` therefore has to carry the three
+  `alloc.string.String.Insts.CoreCmp*` axioms of the Aeneas template - they are
+  only needed once some translated function orders strings;
+- no mutation through `.iter_mut()`: `for … in vec.iter_mut()` and
+  `vec.iter_mut().enumerate()` lose their write-back in the Lean model
+  (`Iterator` is modelled without the mut-region back function), so the writes
+  silently disappear. Build a fresh vector from `.iter()` instead (that is also
+  what keeps the model faithful) - see `Product::_assign_base_indexes`;
+- no `for_each`/`map` closures over `&mut` elements (`_terms.iter_mut()
+  .for_each(|term| …)`): the `FnOnce`/`FnMut` models expect a `Unit` result while
+  Aeneas emits the updated element. Use `for … in ….iter()` and rebuild;
 - no function values (`sort_by(f)`) - use a closure (`sort_by(|a, b| f(a, b))`);
 - no closures that capture several borrows, and no `match`/`if let` that returns
-  a reference (`unwrap_or(&empty)` etc.).
+  a reference (`unwrap_or(&empty)` etc.);
+- do not name a parameter `automata`: Aeneas names the Lean binder after the
+  rust parameter, and the binder then shadows the `automata.*` namespace, so
+  every generated `automata.multi_tape_automata.…` name fails to resolve (this
+  was 8 of the `Funs.lean` errors).
 
 `scripts/pipeline_errors.py target/aeneas/aeneas.log` lists the functions whose
 bodies were dropped, with the reason and file:line, which makes it easy to see
@@ -212,7 +326,8 @@ python3 scripts/pipeline_audit.py target/aeneas/aeneas.log
 `lean_call_graph.py` takes an optional entry point and Lean output directory, so
 it can be pointed at any other pipeline too (e.g.
 `python3 scripts/lean_call_graph.py automata.multi_tape_automata.MultiTapeAutomata.process_step`
-currently reports the simulation step as `axiom`, which is the next target).
+reports the simulation step: it is a real `def` as well now, so both halves of the
+`stStep (encode C) = encode (mtStep C)` model are backed by generated code).
 
 To type-check the generated definitions (needs
 [elan](https://github.com/leanprover/elan); `lean/lake-manifest.json` pins
@@ -223,18 +338,21 @@ lake exe cache get  # download prebuilt Mathlib
 lake build AutomataBuilder.Types AutomataBuilder.FunsExternal  # types
 lake build  # everything, including Funs.lean
 ```
-CI requires the types and external models to build. `Funs.lean` does not
-fully type-check yet, so CI builds it on a best-effort basis
-(`continue-on-error`).
+CI builds all of it (`lake build`), including `Funs.lean`: the 63 type errors
+it used to have are fixed (see `findings/funs_lean_typecheck.md` next to the
+checkout).
 
-Aeneas only supports a subset of rust, so some functions are translated as
-axioms (Aeneas reports them as errors in `target/aeneas/aeneas.log`). Notably
-`break`/`continue` to outer loops and `return`s inside nested loops are not
-supported yet. The remaining `Funs.lean` type errors come from the Aeneas
-Lean backend / standard library, e.g. `?` inside loops (`ControlFlow`
-projections), the missing `Iterator` instance for `slice::IterMut`,
-`Option::Some` used as a function (`.map(Some)`), and local variables named
-`automata` shadowing the generated `automata.*` namespace.
+Aeneas only translates a subset of rust, so some function bodies are dropped
+(Aeneas reports them as errors in `target/aeneas/aeneas.log`; they become
+axioms in `*_Template.lean`, or `sorry` stubs in `Funs.lean`). None of them are
+reachable from `compile_tapes` (`scripts/lean_call_graph.py` enforces that).
+
+Three declarations cannot be *defined* at all: the `Debug`/`Clone` impls of
+`MultiTapeProductTrie`/`ProductWritesTrie` recurse through the `HashMap`/`Arc`
+models, which are structures in the Lean model, so there is no structurally
+decreasing argument. `scripts/patch_generated_lean.py` (run by
+`generate_lean.sh`) turns exactly those into `axiom`s and prints which ones it
+patched.
 
 To upgrade Aeneas, update `AENEAS_RELEASE` in `scripts/generate_lean.sh`
 (a tag from https://github.com/AeneasVerif/aeneas/releases), the `rev` in

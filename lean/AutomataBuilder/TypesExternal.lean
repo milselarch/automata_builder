@@ -130,23 +130,30 @@ axiom std.hash.random.RandomState : Type
     Name pattern: [std::collections::hash::map::Iter]
     Visibility: public -/
 @[rust_type "std::collections::hash::map::Iter"]
-axiom std.collections.hash.map.Iter (K : Type _) (V : Type _) : Type
+structure std.collections.hash.map.Iter (K : Type _) (V : Type _) where
+  entries : List (K × V)
 
 /-- [std::collections::hash::map::VacantEntry]
     Source: '/rustc/library/std/src/collections/hash/map.rs', lines 1999:0-2004:1
     Name pattern: [std::collections::hash::map::VacantEntry]
     Visibility: public -/
 @[rust_type "std::collections::hash::map::VacantEntry" (mutRegions := #[0])]
-axiom std.collections.hash.map.VacantEntry (K : Type _) (V : Type _) (A :
-  Type _) : Type
+structure std.collections.hash.map.VacantEntry (K : Type _) (V : Type _)
+    (A : Type _) where
+  key : K
+  entries : List (K × V)
 
 /-- [std::collections::hash::map::OccupiedEntry]
     Source: '/rustc/library/std/src/collections/hash/map.rs', lines 1977:0-1982:1
     Name pattern: [std::collections::hash::map::OccupiedEntry]
     Visibility: public -/
 @[rust_type "std::collections::hash::map::OccupiedEntry" (mutRegions := #[0])]
-axiom std.collections.hash.map.OccupiedEntry (K : Type _) (V : Type _) (A :
-  Type _) : Type
+structure std.collections.hash.map.OccupiedEntry (K : Type _) (V : Type _)
+    (A : Type _) where
+  key : K
+  value : V
+  entries : List (K × V)
+  idx : Nat
 
 /-- [std::collections::hash::set::HashSet]
     Source: '/rustc/library/std/src/collections/hash/set.rs', lines 126:0-130:1
@@ -169,8 +176,13 @@ axiom std.hash.random.DefaultHasher : Type
     Visibility: public -/
 @[rust_type "alloc::collections::btree::map::entry::OccupiedEntry"
   (mutRegions := #[0])]
-axiom alloc.collections.btree.map.entry.OccupiedEntry (K : Type _) (V : Type _)
-  (A : Type _) : Type
+structure alloc.collections.btree.map.entry.OccupiedEntry (K : Type _)
+    (V : Type _) (A : Type _) where
+  key : K
+  value : V
+  entries : List (K × V)
+  /-- Position of the key's binding in `entries` (so the write-back is pure). -/
+  idx : Nat
 
 /-- [alloc::collections::btree::map::entry::VacantEntry]
     Source: '/rustc/library/alloc/src/collections/btree/map/entry.rs', lines 47:0-52:1
@@ -178,73 +190,89 @@ axiom alloc.collections.btree.map.entry.OccupiedEntry (K : Type _) (V : Type _)
     Visibility: public -/
 @[rust_type "alloc::collections::btree::map::entry::VacantEntry"
   (mutRegions := #[0])]
-axiom alloc.collections.btree.map.entry.VacantEntry (K : Type _) (V : Type _)
-  (A : Type _) : Type
+structure alloc.collections.btree.map.entry.VacantEntry (K : Type _)
+    (V : Type _) (A : Type _) where
+  key : K
+  entries : List (K × V)
 
 /-- [alloc::collections::btree::map::BTreeMap]
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 189:0-193:1
     Name pattern: [alloc::collections::btree::map::BTreeMap]
     Visibility: public -/
 @[rust_type "alloc::collections::btree::map::BTreeMap"]
-axiom alloc.collections.btree.map.BTreeMap (K : Type _) (V : Type _) (A :
-  Type _) : Type
+structure alloc.collections.btree.map.BTreeMap (K : Type _) (V : Type _)
+    (A : Type _) where
+  /-- The bindings, in insertion order (the model does not need the tree shape:
+  only the lookup/insert/iteration *behaviour* matters for the proofs). -/
+  entries : List (K × V)
 
 /-- [alloc::collections::btree::map::Iter]
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 374:0-374:33
     Name pattern: [alloc::collections::btree::map::Iter]
     Visibility: public -/
 @[rust_type "alloc::collections::btree::map::Iter"]
-axiom alloc.collections.btree.map.Iter (K : Type _) (V : Type _) : Type
+structure alloc.collections.btree.map.Iter (K : Type _) (V : Type _) where
+  /-- The remaining elements (the model only needs iteration *behaviour*). -/
+  entries : List (K × V)
 
 /-- [alloc::collections::btree::map::Keys]
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 497:0-497:25
     Name pattern: [alloc::collections::btree::map::Keys]
     Visibility: public -/
 @[rust_type "alloc::collections::btree::map::Keys"]
-axiom alloc.collections.btree.map.Keys (K : Type _) (V : Type _) : Type
+structure alloc.collections.btree.map.Keys (K : Type _) (V : Type _) where
+  /-- The remaining elements (the model only needs iteration *behaviour*). -/
+  keys : List K
 
 /-- [alloc::collections::btree::map::Values]
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 516:0-516:27
     Name pattern: [alloc::collections::btree::map::Values]
     Visibility: public -/
 @[rust_type "alloc::collections::btree::map::Values"]
-axiom alloc.collections.btree.map.Values (K : Type _) (V : Type _) : Type
+structure alloc.collections.btree.map.Values (K : Type _) (V : Type _) where
+  /-- The remaining elements (the model only needs iteration *behaviour*). -/
+  values : List V
 
 /-- [alloc::collections::btree::map::ValuesMut]
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 535:0-535:30
     Name pattern: [alloc::collections::btree::map::ValuesMut]
     Visibility: public -/
 @[rust_type "alloc::collections::btree::map::ValuesMut" (mutRegions := #[0])]
-axiom alloc.collections.btree.map.ValuesMut (K : Type _) (V : Type _) : Type
+structure alloc.collections.btree.map.ValuesMut (K : Type _) (V : Type _) where
+  values : List V
 
 /-- [alloc::collections::btree::map::IntoValues]
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 577:0-581:1
     Name pattern: [alloc::collections::btree::map::IntoValues]
     Visibility: public -/
 @[rust_type "alloc::collections::btree::map::IntoValues"]
-axiom alloc.collections.btree.map.IntoValues (K : Type _) (V : Type _) (A :
-  Type _) : Type
+structure alloc.collections.btree.map.IntoValues (K : Type _) (V : Type _)
+    (A : Type _) where
+  entries : List (K × V)
 
 /-- [alloc::collections::btree::set::BTreeSet]
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 78:0-81:1
     Name pattern: [alloc::collections::btree::set::BTreeSet]
     Visibility: public -/
 @[rust_type "alloc::collections::btree::set::BTreeSet"]
-axiom alloc.collections.btree.set.BTreeSet (T : Type _) (A : Type _) : Type
+structure alloc.collections.btree.set.BTreeSet (T : Type _) (A : Type _) where
+  elems : List T
 
 /-- [alloc::collections::btree::set::Iter]
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 135:0-135:26
     Name pattern: [alloc::collections::btree::set::Iter]
     Visibility: public -/
 @[rust_type "alloc::collections::btree::set::Iter"]
-axiom alloc.collections.btree.set.Iter (T : Type _) : Type
+structure alloc.collections.btree.set.Iter (T : Type _) where
+  elems : List T
 
 /-- [alloc::collections::btree::set::IntoIter]
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 154:0-157:1
     Name pattern: [alloc::collections::btree::set::IntoIter]
     Visibility: public -/
 @[rust_type "alloc::collections::btree::set::IntoIter"]
-axiom alloc.collections.btree.set.IntoIter (T : Type _) (A : Type _) : Type
+structure alloc.collections.btree.set.IntoIter (T : Type _) (A : Type _) where
+  elems : List T
 
 /-- [alloc::sync::Arc]
     Source: '/rustc/library/alloc/src/sync.rs', lines 274:0-277:1
@@ -259,14 +287,20 @@ structure alloc.sync.Arc (T : Type _) where
     Name pattern: [indexmap::map::core::entry::VacantEntry]
     Visibility: public -/
 @[rust_type "indexmap::map::core::entry::VacantEntry" (mutRegions := #[0])]
-axiom indexmap.map.core.entry.VacantEntry (K : Type _) (V : Type _) : Type
+structure indexmap.map.core.entry.VacantEntry (K : Type _) (V : Type _) where
+  key : K
+  entries : List (K × V)
 
 /-- [indexmap::map::core::entry::OccupiedEntry]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/core/entry.rs', lines 147:0-147:34
     Name pattern: [indexmap::map::core::entry::OccupiedEntry]
     Visibility: public -/
 @[rust_type "indexmap::map::core::entry::OccupiedEntry" (mutRegions := #[0])]
-axiom indexmap.map.core.entry.OccupiedEntry (K : Type _) (V : Type _) : Type
+structure indexmap.map.core.entry.OccupiedEntry (K : Type _) (V : Type _) where
+  key : K
+  value : V
+  entries : List (K × V)
+  idx : Nat
 
 /-- [indexmap::map::IndexMap]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 88:0-88:42
@@ -281,47 +315,58 @@ structure indexmap.map.IndexMap (K : Type _) (V : Type _) (S : Type _) where
     Name pattern: [indexmap::map::iter::Iter]
     Visibility: public -/
 @[rust_type "indexmap::map::iter::Iter"]
-axiom indexmap.map.iter.Iter (K : Type _) (V : Type _) : Type
+structure indexmap.map.iter.Iter (K : Type _) (V : Type _) where
+  entries : List (K × V)
 
 /-- [indexmap::map::iter::IterMut]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/iter.rs', lines 101:0-101:28
     Name pattern: [indexmap::map::iter::IterMut]
     Visibility: public -/
 @[rust_type "indexmap::map::iter::IterMut" (mutRegions := #[0])]
-axiom indexmap.map.iter.IterMut (K : Type _) (V : Type _) : Type
+structure indexmap.map.iter.IterMut (K : Type _) (V : Type _) where
+  entries : List (K × V)
 
 /-- [indexmap::map::iter::Keys]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/iter.rs', lines 327:0-327:25
     Name pattern: [indexmap::map::iter::Keys]
     Visibility: public -/
 @[rust_type "indexmap::map::iter::Keys"]
-axiom indexmap.map.iter.Keys (K : Type _) (V : Type _) : Type
+structure indexmap.map.iter.Keys (K : Type _) (V : Type _) where
+  keys : List K
 
 /-- [indexmap::map::iter::Values]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/iter.rs', lines 498:0-498:27
     Name pattern: [indexmap::map::iter::Values]
     Visibility: public -/
 @[rust_type "indexmap::map::iter::Values"]
-axiom indexmap.map.iter.Values (K : Type _) (V : Type _) : Type
+structure indexmap.map.iter.Values (K : Type _) (V : Type _) where
+  values : List V
 
 /-- [indexmap::set::IndexSet]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set.rs', lines 84:0-84:39
     Name pattern: [indexmap::set::IndexSet]
     Visibility: public -/
 @[rust_type "indexmap::set::IndexSet"]
-axiom indexmap.set.IndexSet (T : Type _) (S : Type _) : Type
+structure indexmap.set.IndexSet (T : Type _) (S : Type _) where
+  elems : List T
 
 /-- [indexmap::set::iter::IntoIter]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set/iter.rs', lines 94:0-94:22
     Name pattern: [indexmap::set::iter::IntoIter]
     Visibility: public -/
 @[rust_type "indexmap::set::iter::IntoIter"]
-axiom indexmap.set.iter.IntoIter (T : Type _) : Type
+structure indexmap.set.iter.IntoIter (T : Type _) where
+  elems : List T
 
 /-- [indexmap::set::iter::Iter]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set/iter.rs', lines 34:0-34:22
     Name pattern: [indexmap::set::iter::Iter]
     Visibility: public -/
 @[rust_type "indexmap::set::iter::Iter"]
-axiom indexmap.set.iter.Iter (T : Type _) : Type
+structure indexmap.set.iter.Iter (T : Type _) where
+  elems : List T
 
+/-- [std::backtrace::{std::backtrace::Backtrace}]:
+    Source: '/rustc/library/std/src/backtrace.rs', lines 74:0-74:30
+    Visibility: public -/
+axiom std.backtrace.Backtrace : Type

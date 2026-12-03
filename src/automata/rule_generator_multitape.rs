@@ -72,13 +72,27 @@ impl BiDirectionalMultiTape {
     }
 
     pub fn init_tapes(&mut self, tape_nos: &[TapeNo], freeze: bool) -> Result<(), TapeError> {
+        // NOTE: the error is accumulated instead of using `?` inside the loop,
+        // which Aeneas cannot translate yet (it would need a `ControlFlow`-typed
+        // loop function); see `MultiTapeProductTrie::union` for the same pattern
+        let mut failure: Option<TapeError> = None;
         for tape_no in tape_nos {
-            self.get_or_make_tape(*tape_no)?;
+            match self.get_or_make_tape(*tape_no) {
+                Ok(_) => {}
+                Err(err) => {
+                    failure = Some(err);
+                }
+            }
         }
-        if freeze {
-            self.freeze_tapes = true;
+        match failure {
+            Some(err) => Err(err),
+            None => {
+                if freeze {
+                    self.freeze_tapes = true;
+                }
+                Ok(())
+            }
         }
-        Ok(())
     }
 
     pub fn get_tape_nos(&self) -> Vec<TapeNo> {
@@ -105,9 +119,16 @@ impl BiDirectionalMultiTape {
     }
 
     pub fn write(&mut self, position: i64, value: MultiTapeState) -> Result<(), TapeError> {
-        let tape = self.get_or_make_tape(value.tape_no)?;
-        tape.write(position, value.tape_cell_state);
-        Ok(())
+        // NOTE: `match` instead of `?`: for `?` after a call that returns a
+        // `&mut` guard, Aeneas emits a `Try::branch` variant that also returns a
+        // back function, which the pinned Aeneas Lean library does not provide
+        match self.get_or_make_tape(value.tape_no) {
+            Ok(tape) => {
+                tape.write(position, value.tape_cell_state);
+                Ok(())
+            }
+            Err(err) => Err(err),
+        }
     }
 
     pub fn get_all_states(&self) -> IndexSet<CellState> {

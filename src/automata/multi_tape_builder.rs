@@ -529,14 +529,18 @@ pub struct MultiTapeBuilder {
 }
 
 impl MultiTapeBuilder {
-    pub fn new(automata: &MultiTapeAutomata) -> Self {
+    pub fn new(multi_tape_automata: &MultiTapeAutomata) -> Self {
+        // NOTE: the parameter is not named `automata`: Aeneas names the Lean
+        // binder after the rust parameter, and a binder named `automata` shadows
+        // the `automata.*` namespace, so every `automata.multi_tape_automata.…`
+        // name in the generated body fails to resolve
         Self::from_parts(
-            automata.get_prod_to_state_map(),
-            automata.get_prod_priority_map().clone(),
-            automata.get_transitions_group().clone(),
-            automata.get_tape_nos(),
-            automata.leftmost_extent(),
-            automata.rightmost_extent(),
+            multi_tape_automata.get_prod_to_state_map(),
+            multi_tape_automata.get_prod_priority_map().clone(),
+            multi_tape_automata.get_transitions_group().clone(),
+            multi_tape_automata.get_tape_nos(),
+            multi_tape_automata.leftmost_extent(),
+            multi_tape_automata.rightmost_extent(),
         )
     }
 

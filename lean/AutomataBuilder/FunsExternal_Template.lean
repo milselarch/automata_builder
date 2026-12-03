@@ -342,18 +342,6 @@ axiom core.iter.traits.iterator.Iterator.filter.default
   Clause0_Item Bool) :
   Self → P → Result (core.iter.adapters.filter.Filter Self P)
 
-/-- [core::iter::traits::iterator::Iterator::for_each]:
-    Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 891:4-894:29
-    Name pattern: [core::iter::traits::iterator::Iterator::for_each]
-    Visibility: public -/
-@[trait_default, rust_fun "core::iter::traits::iterator::Iterator::for_each"]
-axiom core.iter.traits.iterator.Iterator.for_each.default
-  {Self : Type _} {F : Type _} {Clause0_Item : Type _} (IteratorInst :
-  core.iter.traits.iterator.Iterator Self Clause0_Item)
-  (opsfunctionFnMutFTupleClause0_ItemTupleInst : core.ops.function.FnMut F
-  Clause0_Item Unit) :
-  Self → F → Result Unit
-
 /-- [core::iter::traits::iterator::Iterator::map]:
     Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 845:4-848:34
     Name pattern: [core::iter::traits::iterator::Iterator::map]
@@ -893,18 +881,6 @@ axiom core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.fold
   core.ops.function.FnMut F (B × T) B) :
   core.slice.iter.Iter T → B → F → Result B
 
-/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a T> for core::slice::iter::Iter<'a, T>}::for_each]:
-    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 290:12-293:37; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
-    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::for_each]
-    Visibility: public -/
-@[rust_fun
-  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::for_each"]
-axiom
-  core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.for_each
-  {T : Type _} {F : Type _} (opsfunctionFnMutFTupleSharedATTupleInst :
-  core.ops.function.FnMut F T Unit) :
-  core.slice.iter.Iter T → F → Result Unit
-
 /-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a T> for core::slice::iter::Iter<'a, T>}::count]:
     Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 219:12-219:35; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
     Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::count]
@@ -924,79 +900,6 @@ axiom core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.all
   {T : Type _} {F : Type _} (opsfunctionFnMutFTupleSharedATBoolInst :
   core.ops.function.FnMut F T Bool) :
   core.slice.iter.Iter T → F → Result (Bool × (core.slice.iter.Iter T))
-
-/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a mut T> for core::slice::iter::IterMut<'a, T>}::position]:
-    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 372:12-374:45; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 369:0-369:81
-    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::position]
-    Visibility: public -/
-@[rust_fun
-  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::position"]
-axiom
-  core.slice.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorMutAT.position
-  {T : Type _} {P : Type _} (opsfunctionFnMutPTupleMutATBoolInst :
-  core.ops.function.FnMut P T Bool) :
-  core.slice.iter.IterMut T → P → Result ((Option Std.Usize) ×
-    (core.slice.iter.IterMut T) × (core.slice.iter.IterMut T →
-    core.slice.iter.IterMut T))
-
-/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a mut T> for core::slice::iter::IterMut<'a, T>}::any]:
-    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 321:12-324:45; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 369:0-369:81
-    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::any]
-    Visibility: public -/
-@[rust_fun
-  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::any"]
-axiom core.slice.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorMutAT.any
-  {T : Type _} {F : Type _} (opsfunctionFnMutFTupleMutATBoolInst :
-  core.ops.function.FnMut F T Bool) :
-  core.slice.iter.IterMut T → F → Result (Bool × (core.slice.iter.IterMut
-    T) × (core.slice.iter.IterMut T → core.slice.iter.IterMut T))
-
-/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a mut T> for core::slice::iter::IterMut<'a, T>}::all]:
-    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 304:12-307:45; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 369:0-369:81
-    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::all]
-    Visibility: public -/
-@[rust_fun
-  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::all"]
-axiom core.slice.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorMutAT.all
-  {T : Type _} {F : Type _} (opsfunctionFnMutFTupleMutATBoolInst :
-  core.ops.function.FnMut F T Bool) :
-  core.slice.iter.IterMut T → F → Result (Bool × (core.slice.iter.IterMut
-    T) × (core.slice.iter.IterMut T → core.slice.iter.IterMut T))
-
-/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a mut T> for core::slice::iter::IterMut<'a, T>}::fold]:
-    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 254:12-256:49; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 369:0-369:81
-    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::fold]
-    Visibility: public -/
-@[rust_fun
-  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::fold"]
-axiom core.slice.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorMutAT.fold
-  {T : Type _} {B : Type _} {F : Type _} (opsfunctionFnMutFPairBMutATBInst :
-  core.ops.function.FnMut F (B × T) B) :
-  core.slice.iter.IterMut T → B → F → Result (B ×
-    (core.slice.iter.IterMut T))
-
-/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a mut T> for core::slice::iter::IterMut<'a, T>}::count]:
-    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 219:12-219:35; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 369:0-369:81
-    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::count]
-    Visibility: public -/
-@[rust_fun
-  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::count"]
-axiom core.slice.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorMutAT.count
-  {T : Type _} :
-  core.slice.iter.IterMut T → Result (Std.Usize × (core.slice.iter.IterMut
-    T))
-
-/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a mut T> for core::slice::iter::IterMut<'a, T>}::for_each]:
-    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 290:12-293:37; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 369:0-369:81
-    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::for_each]
-    Visibility: public -/
-@[rust_fun
-  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::for_each"]
-axiom
-  core.slice.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorMutAT.for_each
-  {T : Type _} {F : Type _} (opsfunctionFnMutFTupleMutATTupleInst :
-  core.ops.function.FnMut F T Unit) :
-  core.slice.iter.IterMut T → F → Result (core.slice.iter.IterMut T)
 
 /-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a [T]> for core::slice::iter::Windows<'a, T>}::count]:
     Source: '/rustc/library/core/src/slice/iter.rs', lines 1375:4-1375:27
@@ -2097,6 +2000,32 @@ axiom alloc.str.Str.repeat : Str → Std.Usize → Result String
 axiom alloc.string.String.Insts.CoreCmpPartialEqString.eq
   : String → String → Result Bool
 
+/-- [alloc::string::{impl core::cmp::PartialOrd<alloc::string::String> for alloc::string::String}::partial_cmp]:
+    Source: '/rustc/library/alloc/src/string.rs', lines 350:20-350:30
+    Name pattern: [alloc::string::{core::cmp::PartialOrd<alloc::string::String, alloc::string::String>}::partial_cmp]
+    Visibility: public -/
+@[rust_fun
+  "alloc::string::{core::cmp::PartialOrd<alloc::string::String, alloc::string::String>}::partial_cmp"]
+axiom alloc.string.String.Insts.CoreCmpPartialOrdString.partial_cmp
+  : String → String → Result (Option Ordering)
+
+/-- [alloc::string::{impl core::cmp::Eq for alloc::string::String}::assert_fields_are_eq]:
+    Source: '/rustc/library/alloc/src/string.rs', lines 350:32-350:34
+    Name pattern: [alloc::string::{core::cmp::Eq<alloc::string::String>}::assert_fields_are_eq]
+    Visibility: public -/
+@[rust_fun
+  "alloc::string::{core::cmp::Eq<alloc::string::String>}::assert_fields_are_eq"]
+axiom alloc.string.String.Insts.CoreCmpEq.assert_fields_are_eq
+  : String → Result Unit
+
+/-- [alloc::string::{impl core::cmp::Ord for alloc::string::String}::cmp]:
+    Source: '/rustc/library/alloc/src/string.rs', lines 350:36-350:39
+    Name pattern: [alloc::string::{core::cmp::Ord<alloc::string::String>}::cmp]
+    Visibility: public -/
+@[rust_fun "alloc::string::{core::cmp::Ord<alloc::string::String>}::cmp"]
+axiom alloc.string.String.Insts.CoreCmpOrd.cmp
+  : String → String → Result Ordering
+
 /-- [alloc::string::{alloc::string::String}::new]:
     Source: '/rustc/library/alloc/src/string.rs', lines 446:4-446:32
     Name pattern: [alloc::string::{alloc::string::String}::new]
@@ -2855,17 +2784,6 @@ axiom indexmap.set.IndexSet.Insts.CoreFmtDebug.fmt
 axiom indexmap.set.IndexSetTRandomState.new
   (T : Type _) : Result (indexmap.set.IndexSet T std.hash.random.RandomState)
 
-/-- [indexmap::set::{indexmap::set::IndexSet<T, std::hash::random::RandomState>}::{impl core::ops::function::FnOnce<(), indexmap::set::IndexSet<T, std::hash::random::RandomState>> for indexmap::set::{indexmap::set::IndexSet<T, std::hash::random::RandomState>}::new<T>}::call_once]:
-    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set.rs', lines 128:4-128:24
-    Name pattern: [indexmap::set::{indexmap::set::IndexSet<@T, std::hash::random::RandomState>}::{core::ops::function::FnOnce<@, (), indexmap::set::IndexSet<@T, std::hash::random::RandomState>>}::call_once]
-    Visibility: public -/
-@[rust_fun
-  "indexmap::set::{indexmap::set::IndexSet<@T, std::hash::random::RandomState>}::{core::ops::function::FnOnce<@, (), indexmap::set::IndexSet<@T, std::hash::random::RandomState>>}::call_once"]
-axiom P.Insts.CoreOpsFunctionFnOnceTupleIndexSetTRandomState.call_once
-  {T : Type _} :
-  Result (indexmap.set.IndexSet T std.hash.random.RandomState) → Unit →
-    Result (indexmap.set.IndexSet T std.hash.random.RandomState)
-
 /-- [indexmap::set::{indexmap::set::IndexSet<T, S>}::len]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set.rs', lines 201:4-201:30
     Name pattern: [indexmap::set::{indexmap::set::IndexSet<@T, @S>}::len]
@@ -3045,29 +2963,6 @@ axiom num_traits.sign.abs
   num_traits.sign.Signed T Clause0_Clause0_FromStrRadixErr) :
   T → Result T
 
-/-- [automata_builder::automata::multi_tape_transition::{automata_builder::automata::multi_tape_transition::MultiTapeTransitionsGroup}::generate_equations]:
-    Source: 'src/automata/multi_tape_transition.rs', lines 320:4-402:5
-    Visibility: public -/
-axiom
-  automata.multi_tape_transition.MultiTapeTransitionsGroup.generate_equations
-  :
-  automata.multi_tape_transition.MultiTapeTransitionsGroup → Bool → Result
-    (core.result.Result (indexmap.map.IndexMap
-    automata.terms_multitape.MultiTapeState
-    automata.terms_multitape.MultiTapeExpression std.hash.random.RandomState)
-    automata.rule_generator_multitape.AutomataError)
-
-/-- [automata_builder::automata::multi_tape_automata::{automata_builder::automata::multi_tape_automata::MultiTapeAutomata}::reverse_state_eq_map]:
-    Source: 'src/automata/multi_tape_automata.rs', lines 216:4-253:5
-    Visibility: public -/
-axiom automata.multi_tape_automata.MultiTapeAutomata.reverse_state_eq_map
-  :
-  indexmap.map.IndexMap automata.terms_multitape.MultiTapeState
-    automata.terms_multitape.MultiTapeExpression std.hash.random.RandomState
-    → Bool → Result (core.result.Result
-    automata.product_writes_map.ProductWritesMap
-    automata.rule_generator_multitape.AutomataError)
-
 /-- [automata_builder::automata::renderer::{automata_builder::automata::renderer::RenderFrame}::extend_down]:
     Source: 'src/automata/renderer.rs', lines 52:4-65:5
     Visibility: public -/
@@ -3078,35 +2973,4 @@ axiom automata.renderer.RenderFrame.extend_down
     automata.renderer.RenderError) × (core.result.Result
     automata.renderer.RenderFrame automata.renderer.RenderError →
     automata.renderer.RenderFrame))
-
-/-- [automata_builder::automata::multi_tape_automata::{automata_builder::automata::multi_tape_automata::MultiTapeAutomata}::process_step]:
-    Source: 'src/automata/multi_tape_automata.rs', lines 278:4-384:5
-    Visibility: public -/
-axiom automata.multi_tape_automata.MultiTapeAutomata.process_step
-  :
-  automata.multi_tape_automata.MultiTapeAutomata → Bool → Result
-    (core.result.Result automata.multi_tape_automata.ProcessStepResult
-    automata.rule_generator_multitape.AutomataError)
-
-/-- [automata_builder::automata::multi_tape_transition::{automata_builder::automata::multi_tape_transition::MultiTapeTransitionsGroup}::_insert_transition]:
-    Source: 'src/automata/multi_tape_transition.rs', lines 248:4-277:5
-    Visibility: public -/
-axiom
-  automata.multi_tape_transition.MultiTapeTransitionsGroup._insert_transition
-  :
-  automata.multi_tape_transition.MultiTapeTransitionsGroup →
-    automata.multi_tape_transition.MultiTapeTransition → Result
-    ((core.result.Result Unit
-    automata.multi_tape_transition.AddTransitionError) ×
-    automata.multi_tape_transition.MultiTapeTransitionsGroup)
-
-/-- [automata_builder::automata::single_tape_automata::{automata_builder::automata::single_tape_automata::SingleTapeAutomata}::reverse_state_eq_map]:
-    Source: 'src/automata/single_tape_automata.rs', lines 478:4-511:5
-    Visibility: public -/
-axiom automata.single_tape_automata.SingleTapeAutomata.reverse_state_eq_map
-  :
-  indexmap.map.IndexMap Std.U32 automata.terms.Expression
-    std.hash.random.RandomState → Result (core.result.Result
-    automata.single_tape_automata.ProductWriteMap
-    automata.single_tape_automata.SingleTapeAutomataError)
 

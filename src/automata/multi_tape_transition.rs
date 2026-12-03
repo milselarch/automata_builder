@@ -230,12 +230,19 @@ impl MultiTapeTransitionsGroup {
             }
         }
         if validate_halt {
+            // NOTE: the `return` is hoisted out of the loop: Aeneas cannot
+            // translate a `return` inside a `for` loop ("Breaks to outer loops
+            // are not supported yet"), which made the whole `add_transition`
+            // body a `sorry` stub
+            let mut has_halt = false;
             for term in &input_terms {
                 let (_, cell_state) = term.state;
-                let has_halt = cell_state == HALT_STATE;
-                if has_halt {
-                    return Err(AddTransitionError::HasHaltState);
+                if cell_state == HALT_STATE {
+                    has_halt = true;
                 }
+            }
+            if has_halt {
+                return Err(AddTransitionError::HasHaltState);
             }
         }
         let output_state = MultiTapeState::new(output_tape_no, output_cell_state);
@@ -270,7 +277,12 @@ impl MultiTapeTransitionsGroup {
         self.transitions.push(transition.clone());
         self.prod_to_transitions
             .entry(product.clone())
-            .or_insert_with(IndexSet::new)
+            // NOTE: a closure instead of the function item `IndexSet::new`:
+            // Aeneas cannot translate function-valued arguments ("Arrow types are
+            // not supported yet"), which made the whole `_insert_transition` body
+            // an axiom - i.e. the insertion of compiled single-tape rules was
+            // opaque
+            .or_insert_with(|| IndexSet::new())
             .insert(transition);
         self.prod_priority_map.insert(product, transition_product);
         Ok(())
@@ -340,7 +352,7 @@ impl MultiTapeTransitionsGroup {
 
                 state_eq_terms_map
                     .entry(output_state.clone())
-                    .or_insert_with(Vec::new)
+                    .or_insert_with(|| Vec::new())
                     .push(product);
 
                 if require_annotations {

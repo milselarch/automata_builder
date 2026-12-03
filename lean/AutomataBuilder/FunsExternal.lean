@@ -27,7 +27,7 @@ open automata_builder
     Name pattern: [core::borrow::{core::borrow::Borrow<@T, @T>}::borrow]
     Visibility: public -/
 @[rust_fun "core::borrow::{core::borrow::Borrow<@T, @T>}::borrow"]
-axiom core.borrow.Borrow.Blanket.borrow {T : Type _} : T → Result T
+def core.borrow.Borrow.Blanket.borrow {T : Type _} : T → Result T := fun x => Result.ok x
 
 /-- [core::borrow::{impl core::borrow::Borrow<T> for &'_0 T}::borrow]:
     Source: '/rustc/library/core/src/borrow.rs', lines 230:4-230:26
@@ -1134,10 +1134,73 @@ axiom Pair.Insts.CoreCmpOrd.cmp
     Visibility: public -/
 @[rust_fun
   "std::collections::hash::map::{std::collections::hash::map::HashMap<@K, @V, std::hash::random::RandomState, alloc::alloc::Global>}::new"]
-axiom std.collections.hash.map.HashMapKVRandomStateGlobal.new
+/- Hash-map helpers: key equality comes from the `Eq` instance (a `Result Bool`). -/
+def std.collections.hash.map.HashMap._getGo {K : Type _} {V : Type _} {Q : Type _}
+  (coreborrowBorrowInst : core.borrow.Borrow K Q) (corecmpEqInst1 : core.cmp.Eq Q)
+  (q : Q) : List (K × V) → Result (Option V)
+  | [] => Result.ok none
+  | (k', v') :: rest =>
+    Aeneas.Std.bind (coreborrowBorrowInst.borrow k') fun q' =>
+    Aeneas.Std.bind (corecmpEqInst1.partialEqInst.eq q' q) fun b =>
+      if b then Result.ok (some v')
+      else std.collections.hash.map.HashMap._getGo coreborrowBorrowInst corecmpEqInst1 q rest
+
+def std.collections.hash.map.HashMap._insertGo {K : Type _} {V : Type _}
+  (corecmpEqInst : core.cmp.Eq K) (k : K) (v : V) :
+  List (K × V) → Result (Option V × List (K × V))
+  | [] => Result.ok (none, [(k, v)])
+  | (k', v') :: rest =>
+    Aeneas.Std.bind (corecmpEqInst.partialEqInst.eq k k') fun b =>
+      if b then Result.ok (some v', (k', v) :: rest)
+      else Aeneas.Std.bind (std.collections.hash.map.HashMap._insertGo corecmpEqInst k v rest)
+        fun pr => Result.ok (pr.1, (k', v') :: pr.2)
+
+def std.collections.hash.map.HashMap._entryOfGo {K : Type _} {V : Type _} {A : Type _}
+  (corecmpEqInst : core.cmp.Eq K) (k : K) (all : List (K × V)) :
+  List (K × V) → Nat → Result (std.collections.hash.map.Entry K V A)
+  | [], _ => Result.ok (.Vacant (std.collections.hash.map.VacantEntry.mk k all))
+  | (k', v') :: rest, i =>
+    Aeneas.Std.bind (corecmpEqInst.partialEqInst.eq k k') fun b =>
+      if b then
+        Result.ok (.Occupied (std.collections.hash.map.OccupiedEntry.mk k v' all i))
+      else std.collections.hash.map.HashMap._entryOfGo corecmpEqInst k all rest (i + 1)
+
+def std.collections.hash.map.HashMap._entryOf {K : Type _} {V : Type _} {A : Type _}
+  (corecmpEqInst : core.cmp.Eq K) (k : K) (es : List (K × V)) :
+  Result (std.collections.hash.map.Entry K V A) :=
+  std.collections.hash.map.HashMap._entryOfGo corecmpEqInst k es es 0
+
+def std.collections.hash.map.HashMap._entryBack {K : Type _} {V : Type _} {S : Type _}
+  {A : Type _} (e : std.collections.hash.map.Entry K V A) :
+  std.collections.hash.map.HashMap K V S A :=
+  { entries := match e with
+      | .Vacant ve => ve.entries
+      | .Occupied oe => oe.entries }
+
+/- Clone the bindings / elements (used by the `clone` definitions). -/
+def std.collections.hash.map.HashMap._cloneEntries {K : Type _} {V : Type _}
+  (ck : core.clone.Clone K) (cv : core.clone.Clone V) :
+  List (K × V) → Result (List (K × V))
+  | [] => Result.ok []
+  | (k, v) :: rest =>
+    Aeneas.Std.bind (ck.clone k) fun k' =>
+    Aeneas.Std.bind (cv.clone v) fun v' =>
+    Aeneas.Std.bind (std.collections.hash.map.HashMap._cloneEntries ck cv rest) fun rest' =>
+      Result.ok ((k', v') :: rest')
+
+def indexmap.set.IndexSet._cloneElems {T : Type _} (c : core.clone.Clone T) :
+  List T → Result (List T)
+  | [] => Result.ok []
+  | t :: rest =>
+    Aeneas.Std.bind (c.clone t) fun t' =>
+    Aeneas.Std.bind (indexmap.set.IndexSet._cloneElems c rest) fun rest' =>
+      Result.ok (t' :: rest')
+
+def std.collections.hash.map.HashMapKVRandomStateGlobal.new
   (K : Type _) (V : Type _) :
   Result (std.collections.hash.map.HashMap K V std.hash.random.RandomState
-    alloc.alloc.Global)
+    alloc.alloc.Global) := Result.ok ({ entries := ([] : List (K × V)) } :
+    std.collections.hash.map.HashMap K V std.hash.random.RandomState alloc.alloc.Global)
 
 /-- [std::collections::hash::map::{std::collections::hash::map::HashMap<K, V, S, A>}::iter]:
     Source: '/rustc/library/std/src/collections/hash/map.rs', lines 675:4-675:40
@@ -1145,10 +1208,10 @@ axiom std.collections.hash.map.HashMapKVRandomStateGlobal.new
     Visibility: public -/
 @[rust_fun
   "std::collections::hash::map::{std::collections::hash::map::HashMap<@K, @V, @S, @A>}::iter"]
-axiom std.collections.hash.map.HashMap.iter
+def std.collections.hash.map.HashMap.iter
   {K : Type _} {V : Type _} {S : Type _} {A : Type _} :
   std.collections.hash.map.HashMap K V S A → Result
-    (std.collections.hash.map.Iter K V)
+    (std.collections.hash.map.Iter K V) := fun m => Result.ok { entries := m.entries }
 
 /-- [std::collections::hash::map::{std::collections::hash::map::HashMap<K, V, S, A>}::len]:
     Source: '/rustc/library/std/src/collections/hash/map.rs', lines 727:4-727:30
@@ -1156,9 +1219,10 @@ axiom std.collections.hash.map.HashMap.iter
     Visibility: public -/
 @[rust_fun
   "std::collections::hash::map::{std::collections::hash::map::HashMap<@K, @V, @S, @A>}::len"]
-axiom std.collections.hash.map.HashMap.len
+def std.collections.hash.map.HashMap.len
   {K : Type _} {V : Type _} {S : Type _} {A : Type _} :
-  std.collections.hash.map.HashMap K V S A → Result Std.Usize
+  std.collections.hash.map.HashMap K V S A → Result Std.Usize := fun m => Result.ok (UScalar.ofNatCore (m.entries.length % 2 ^ UScalarTy.Usize.numBits)
+    (Nat.mod_lt _ (pow_pos (by decide) _)))
 
 /-- [std::collections::hash::map::{std::collections::hash::map::HashMap<K, V, S, A>}::is_empty]:
     Source: '/rustc/library/std/src/collections/hash/map.rs', lines 745:4-745:34
@@ -1166,9 +1230,9 @@ axiom std.collections.hash.map.HashMap.len
     Visibility: public -/
 @[rust_fun
   "std::collections::hash::map::{std::collections::hash::map::HashMap<@K, @V, @S, @A>}::is_empty"]
-axiom std.collections.hash.map.HashMap.is_empty
+def std.collections.hash.map.HashMap.is_empty
   {K : Type _} {V : Type _} {S : Type _} {A : Type _} :
-  std.collections.hash.map.HashMap K V S A → Result Bool
+  std.collections.hash.map.HashMap K V S A → Result Bool := fun m => Result.ok m.entries.isEmpty
 
 /-- [std::collections::hash::map::{std::collections::hash::map::HashMap<K, V, S, A>}::entry]:
     Source: '/rustc/library/std/src/collections/hash/map.rs', lines 1012:4-1012:57
@@ -1176,13 +1240,15 @@ axiom std.collections.hash.map.HashMap.is_empty
     Visibility: public -/
 @[rust_fun
   "std::collections::hash::map::{std::collections::hash::map::HashMap<@K, @V, @S, @A>}::entry"]
-axiom std.collections.hash.map.HashMap.entry
+def std.collections.hash.map.HashMap.entry
   {K : Type _} {V : Type _} {S : Type _} {A : Type _} {Clause2_Hasher : Type _}
   (corecmpEqInst : core.cmp.Eq K) (corehashHashInst : core.hash.Hash K)
   (corehashBuildHasherInst : core.hash.BuildHasher S Clause2_Hasher) :
   std.collections.hash.map.HashMap K V S A → K → Result
     ((std.collections.hash.map.Entry K V A) × (std.collections.hash.map.Entry
-    K V A → std.collections.hash.map.HashMap K V S A))
+    K V A → std.collections.hash.map.HashMap K V S A)) := fun m k => Aeneas.Std.bind
+    (std.collections.hash.map.HashMap._entryOf corecmpEqInst k m.entries) fun e =>
+    Result.ok (e, std.collections.hash.map.HashMap._entryBack)
 
 /-- [std::collections::hash::map::{std::collections::hash::map::HashMap<K, V, S, A>}::get]:
     Source: '/rustc/library/std/src/collections/hash/map.rs', lines 1034:4-1037:21
@@ -1190,13 +1256,14 @@ axiom std.collections.hash.map.HashMap.entry
     Visibility: public -/
 @[rust_fun
   "std::collections::hash::map::{std::collections::hash::map::HashMap<@K, @V, @S, @A>}::get"]
-axiom std.collections.hash.map.HashMap.get
+def std.collections.hash.map.HashMap.get
   {K : Type _} {V : Type _} {S : Type _} {A : Type _} {Q : Type _}
   {Clause2_Hasher : Type _} (corecmpEqInst : core.cmp.Eq K) (corehashHashInst :
   core.hash.Hash K) (corehashBuildHasherInst : core.hash.BuildHasher S
   Clause2_Hasher) (coreborrowBorrowInst : core.borrow.Borrow K Q)
   (corehashHashInst1 : core.hash.Hash Q) (corecmpEqInst1 : core.cmp.Eq Q) :
-  std.collections.hash.map.HashMap K V S A → Q → Result (Option V)
+  std.collections.hash.map.HashMap K V S A → Q → Result (Option V) := fun m q => std.collections.hash.map.HashMap._getGo coreborrowBorrowInst corecmpEqInst1 q
+    m.entries
 
 /-- [std::collections::hash::map::{std::collections::hash::map::HashMap<K, V, S, A>}::insert]:
     Source: '/rustc/library/std/src/collections/hash/map.rs', lines 1332:4-1332:53
@@ -1204,12 +1271,14 @@ axiom std.collections.hash.map.HashMap.get
     Visibility: public -/
 @[rust_fun
   "std::collections::hash::map::{std::collections::hash::map::HashMap<@K, @V, @S, @A>}::insert"]
-axiom std.collections.hash.map.HashMap.insert
+def std.collections.hash.map.HashMap.insert
   {K : Type _} {V : Type _} {S : Type _} {A : Type _} {Clause2_Hasher : Type _}
   (corecmpEqInst : core.cmp.Eq K) (corehashHashInst : core.hash.Hash K)
   (corehashBuildHasherInst : core.hash.BuildHasher S Clause2_Hasher) :
   std.collections.hash.map.HashMap K V S A → K → V → Result ((Option V)
-    × (std.collections.hash.map.HashMap K V S A))
+    × (std.collections.hash.map.HashMap K V S A)) := fun m k v => Aeneas.Std.bind
+    (std.collections.hash.map.HashMap._insertGo corecmpEqInst k v m.entries) fun pr =>
+    Result.ok (pr.1, { entries := pr.2 })
 
 /-- [std::collections::hash::map::{impl core::clone::Clone for std::collections::hash::map::HashMap<K, V, S, A>}::clone]:
     Source: '/rustc/library/std/src/collections/hash/map.rs', lines 1437:4-1437:27
@@ -1217,13 +1286,15 @@ axiom std.collections.hash.map.HashMap.insert
     Visibility: public -/
 @[rust_fun
   "std::collections::hash::map::{core::clone::Clone<std::collections::hash::map::HashMap<@K, @V, @S, @A>>}::clone"]
-axiom std.collections.hash.map.HashMap.Insts.CoreCloneClone.clone
+def std.collections.hash.map.HashMap.Insts.CoreCloneClone.clone
   {K : Type _} {V : Type _} {S : Type _} {A : Type _} (corecloneCloneInst :
   core.clone.Clone K) (corecloneCloneInst1 : core.clone.Clone V)
   (corecloneCloneInst2 : core.clone.Clone S) (corecloneCloneInst3 :
   core.clone.Clone A) :
   std.collections.hash.map.HashMap K V S A → Result
-    (std.collections.hash.map.HashMap K V S A)
+    (std.collections.hash.map.HashMap K V S A) := fun m => Aeneas.Std.bind (std.collections.hash.map.HashMap._cloneEntries
+    corecloneCloneInst corecloneCloneInst1 m.entries) fun es' =>
+    Result.ok { entries := es' }
 
 /-- [std::collections::hash::map::{impl core::fmt::Debug for std::collections::hash::map::HashMap<K, V, S, A>}::fmt]:
     Source: '/rustc/library/std/src/collections/hash/map.rs', lines 1481:4-1481:60
@@ -1281,10 +1352,21 @@ axiom
     Visibility: public -/
 @[rust_fun
   "std::collections::hash::map::{std::collections::hash::map::Entry<'a, @K, @V, @A>}::or_insert"]
-axiom std.collections.hash.map.Entry.or_insert
+def std.collections.hash.map.Entry.or_insert
   {K : Type _} {V : Type _} {A : Type _} :
   std.collections.hash.map.Entry K V A → V → Result (V × (V →
-    std.collections.hash.map.Entry K V A))
+    std.collections.hash.map.Entry K V A)) := fun e v =>
+    match e with
+    | .Vacant ve =>
+        Result.ok (v, fun v' =>
+          std.collections.hash.map.Entry.Vacant
+            (std.collections.hash.map.VacantEntry.mk ve.key
+              (ve.entries ++ [(ve.key, v')])))
+    | .Occupied oe =>
+        Result.ok (oe.value, fun v' =>
+          std.collections.hash.map.Entry.Occupied
+            (std.collections.hash.map.OccupiedEntry.mk oe.key v'
+              (oe.entries.set oe.idx (oe.key, v')) oe.idx))
 
 /-- [std::collections::hash::map::{std::collections::hash::map::Entry<'a, K, V, alloc::alloc::Global>}::or_default]:
     Source: '/rustc/library/std/src/collections/hash/map.rs', lines 2739:4-2739:40
@@ -1292,10 +1374,22 @@ axiom std.collections.hash.map.Entry.or_insert
     Visibility: public -/
 @[rust_fun
   "std::collections::hash::map::{std::collections::hash::map::Entry<'a, @K, @V, alloc::alloc::Global>}::or_default"]
-axiom std.collections.hash.map.EntryAKVGlobal.or_default
+def std.collections.hash.map.EntryAKVGlobal.or_default
   {K : Type _} {V : Type _} (coredefaultDefaultInst : core.default.Default V) :
   std.collections.hash.map.Entry K V alloc.alloc.Global → Result (V × (V →
-    std.collections.hash.map.Entry K V alloc.alloc.Global))
+    std.collections.hash.map.Entry K V alloc.alloc.Global)) := fun e =>
+    match e with
+    | .Vacant ve =>
+        Aeneas.Std.bind coredefaultDefaultInst.default fun v =>
+          Result.ok (v, fun v' =>
+            std.collections.hash.map.Entry.Vacant
+              (std.collections.hash.map.VacantEntry.mk ve.key
+                (ve.entries ++ [(ve.key, v')])))
+    | .Occupied oe =>
+        Result.ok (oe.value, fun v' =>
+          std.collections.hash.map.Entry.Occupied
+            (std.collections.hash.map.OccupiedEntry.mk oe.key v'
+              (oe.entries.set oe.idx (oe.key, v')) oe.idx))
 
 /-- [std::collections::hash::set::{std::collections::hash::set::HashSet<T, std::hash::random::RandomState, alloc::alloc::Global>}::new]:
     Source: '/rustc/library/std/src/collections/hash/set.rs', lines 149:4-149:43
@@ -1430,12 +1524,61 @@ axiom std.hash.random.RandomState.Insts.CoreDefaultDefault.default
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::entry::{alloc::collections::btree::map::entry::Entry<'a, @K, @V, @A>}::or_default"]
-axiom alloc.collections.btree.map.entry.Entry.or_default
+/- The `Entry` API, modelled with a *pure* write-back: an `OccupiedEntry` carries
+the key's position in the binding list, so updating the entry is a `List.set`. -/
+def alloc.collections.btree.map.BTreeMap._entryOfGo {K : Type _} {V : Type _} {A : Type _}
+  (corecmpOrdInst : core.cmp.Ord K) (k : K) (all : List (K × V)) :
+  List (K × V) → Nat → Result (alloc.collections.btree.map.entry.Entry K V A)
+  | [], _ => Result.ok (.Vacant (alloc.collections.btree.map.entry.VacantEntry.mk k all))
+  | (k', v') :: rest, i =>
+    Aeneas.Std.bind (corecmpOrdInst.cmp k k') fun o =>
+      if o = Ordering.eq then
+        Result.ok (.Occupied (alloc.collections.btree.map.entry.OccupiedEntry.mk k v' all i))
+      else alloc.collections.btree.map.BTreeMap._entryOfGo corecmpOrdInst k all rest (i + 1)
+
+def alloc.collections.btree.map.BTreeMap._entryOf {K : Type _} {V : Type _} {A : Type _}
+  (corecmpOrdInst : core.cmp.Ord K) (k : K) (es : List (K × V)) :
+  Result (alloc.collections.btree.map.entry.Entry K V A) :=
+  alloc.collections.btree.map.BTreeMap._entryOfGo corecmpOrdInst k es es 0
+
+/- The back function of `BTreeMap.entry`: the entry carries the bindings. -/
+def alloc.collections.btree.map.BTreeMap._entryBack {K : Type _} {V : Type _} {A : Type _}
+  (e : alloc.collections.btree.map.entry.Entry K V A) :
+  alloc.collections.btree.map.BTreeMap K V A :=
+  { entries := match e with
+      | .Vacant ve => ve.entries
+      | .Occupied oe => oe.entries }
+
+/- Clone the bindings. -/
+def alloc.collections.btree.map.BTreeMap._cloneEntries {K : Type _} {V : Type _}
+  (ck : core.clone.Clone K) (cv : core.clone.Clone V) :
+  List (K × V) → Result (List (K × V))
+  | [] => Result.ok []
+  | (k, v) :: rest =>
+    Aeneas.Std.bind (ck.clone k) fun k' =>
+    Aeneas.Std.bind (cv.clone v) fun v' =>
+    Aeneas.Std.bind (alloc.collections.btree.map.BTreeMap._cloneEntries ck cv rest)
+      fun rest' => Result.ok ((k', v') :: rest')
+
+def alloc.collections.btree.map.entry.Entry.or_default
   {K : Type _} {V : Type _} {A : Type _} (corecmpOrdInst : core.cmp.Ord K)
   (coredefaultDefaultInst : core.default.Default V)
   (coreallocAllocatorCloneInst : core.alloc.AllocatorClone A) :
   alloc.collections.btree.map.entry.Entry K V A → Result (V × (V →
-    alloc.collections.btree.map.entry.Entry K V A))
+    alloc.collections.btree.map.entry.Entry K V A)) :=
+  fun e =>
+    match e with
+    | .Vacant ve =>
+        Aeneas.Std.bind coredefaultDefaultInst.default fun v =>
+          Result.ok (v, fun v' =>
+            alloc.collections.btree.map.entry.Entry.Vacant
+              (alloc.collections.btree.map.entry.VacantEntry.mk ve.key
+                (ve.entries ++ [(ve.key, v')])))
+    | .Occupied oe =>
+        Result.ok (oe.value, fun v' =>
+          alloc.collections.btree.map.entry.Entry.Occupied
+            (alloc.collections.btree.map.entry.OccupiedEntry.mk oe.key v'
+              (oe.entries.set oe.idx (oe.key, v')) oe.idx))
 
 /-- [alloc::collections::btree::map::{impl core::clone::Clone for alloc::collections::btree::map::BTreeMap<K, V, A>}::clone]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 228:4-228:40
@@ -1443,12 +1586,14 @@ axiom alloc.collections.btree.map.entry.Entry.or_default
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{core::clone::Clone<alloc::collections::btree::map::BTreeMap<@K, @V, @A>>}::clone"]
-axiom alloc.collections.btree.map.BTreeMap.Insts.CoreCloneClone.clone
+def alloc.collections.btree.map.BTreeMap.Insts.CoreCloneClone.clone
   {K : Type _} {V : Type _} {A : Type _} (corecloneCloneInst : core.clone.Clone
   K) (corecloneCloneInst1 : core.clone.Clone V) (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) :
   alloc.collections.btree.map.BTreeMap K V A → Result
-    (alloc.collections.btree.map.BTreeMap K V A)
+    (alloc.collections.btree.map.BTreeMap K V A) := fun m => Aeneas.Std.bind (alloc.collections.btree.map.BTreeMap._cloneEntries
+    corecloneCloneInst corecloneCloneInst1 m.entries) fun es' =>
+    Result.ok { entries := es' }
 
 /-- [alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<K, V, alloc::alloc::Global>}::new]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 653:4-653:40
@@ -1456,9 +1601,39 @@ axiom alloc.collections.btree.map.BTreeMap.Insts.CoreCloneClone.clone
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<@K, @V, alloc::alloc::Global>}::new"]
-axiom alloc.collections.btree.map.BTreeMapKVGlobal.new
+def alloc.collections.btree.map.BTreeMapKVGlobal.new
   (K : Type _) (V : Type _) :
-  Result (alloc.collections.btree.map.BTreeMap K V alloc.alloc.Global)
+  Result (alloc.collections.btree.map.BTreeMap K V alloc.alloc.Global) :=
+  Result.ok { entries := [] }
+
+/- The lookup of a `BTreeMap` by its list of bindings, comparing keys through their
+`Ord` instance. The laws in `AutomataBuilder.ContainersAeneas` carry a
+`cmp k k = Ordering.eq` hypothesis: an arbitrary `Ord` instance need not be lawful,
+and the proofs must not depend on that. -/
+def alloc.collections.btree.map.BTreeMap._getEntries
+  {K : Type _} {V : Type _} {Q : Type _}
+  (coreborrowBorrowInst : core.borrow.Borrow K Q) (corecmpOrdInst1 : core.cmp.Ord Q)
+  (q : Q) : List (K × V) → Result (Option V)
+  | [] => Result.ok none
+  | (k', v') :: rest =>
+    Aeneas.Std.bind (coreborrowBorrowInst.borrow k') fun q' =>
+    Aeneas.Std.bind (corecmpOrdInst1.cmp q' q) fun o =>
+      if o = Ordering.eq then Result.ok (some v')
+      else alloc.collections.btree.map.BTreeMap._getEntries coreborrowBorrowInst
+        corecmpOrdInst1 q rest
+
+/- Insert a binding, replacing the value of an equal key (the key itself is kept,
+as in the rust `BTreeMap`). -/
+def alloc.collections.btree.map.BTreeMap._insertEntries
+  {K : Type _} {V : Type _} (corecmpOrdInst : core.cmp.Ord K) (k : K) (v : V) :
+  List (K × V) → Result (Option V × List (K × V))
+  | [] => Result.ok (none, [(k, v)])
+  | (k', v') :: rest =>
+    Aeneas.Std.bind (corecmpOrdInst.cmp k k') fun o =>
+      if o = Ordering.eq then Result.ok (some v', (k', v) :: rest)
+      else Aeneas.Std.bind (alloc.collections.btree.map.BTreeMap._insertEntries
+          corecmpOrdInst k v rest) fun pr =>
+        Result.ok (pr.1, (k', v') :: pr.2)
 
 /-- [alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<K, V, A>}::get]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 719:4-722:15
@@ -1466,12 +1641,14 @@ axiom alloc.collections.btree.map.BTreeMapKVGlobal.new
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<@K, @V, @A>}::get"]
-axiom alloc.collections.btree.map.BTreeMap.get
+def alloc.collections.btree.map.BTreeMap.get
   {K : Type _} {V : Type _} {A : Type _} {Q : Type _}
   (coreallocAllocatorCloneInst : core.alloc.AllocatorClone A)
   (coreborrowBorrowInst : core.borrow.Borrow K Q) (corecmpOrdInst :
   core.cmp.Ord K) (corecmpOrdInst1 : core.cmp.Ord Q) :
-  alloc.collections.btree.map.BTreeMap K V A → Q → Result (Option V)
+  alloc.collections.btree.map.BTreeMap K V A → Q → Result (Option V) :=
+  fun m q => alloc.collections.btree.map.BTreeMap._getEntries
+    coreborrowBorrowInst corecmpOrdInst1 q m.entries
 
 /-- [alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<K, V, A>}::contains_key]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 981:4-984:15
@@ -1479,12 +1656,15 @@ axiom alloc.collections.btree.map.BTreeMap.get
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<@K, @V, @A>}::contains_key"]
-axiom alloc.collections.btree.map.BTreeMap.contains_key
+def alloc.collections.btree.map.BTreeMap.contains_key
   {K : Type _} {V : Type _} {A : Type _} {Q : Type _}
   (coreallocAllocatorCloneInst : core.alloc.AllocatorClone A)
   (coreborrowBorrowInst : core.borrow.Borrow K Q) (corecmpOrdInst :
   core.cmp.Ord K) (corecmpOrdInst1 : core.cmp.Ord Q) :
-  alloc.collections.btree.map.BTreeMap K V A → Q → Result Bool
+  alloc.collections.btree.map.BTreeMap K V A → Q → Result Bool :=
+  fun m q => Aeneas.Std.bind (alloc.collections.btree.map.BTreeMap._getEntries
+    coreborrowBorrowInst corecmpOrdInst1 q m.entries) fun r =>
+    Result.ok r.isSome
 
 /-- [alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<K, V, A>}::insert]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 1047:4-1049:15
@@ -1492,11 +1672,28 @@ axiom alloc.collections.btree.map.BTreeMap.contains_key
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<@K, @V, @A>}::insert"]
-axiom alloc.collections.btree.map.BTreeMap.insert
+def alloc.collections.btree.map.BTreeMap.insert
   {K : Type _} {V : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) (corecmpOrdInst : core.cmp.Ord K) :
   alloc.collections.btree.map.BTreeMap K V A → K → V → Result ((Option V)
-    × (alloc.collections.btree.map.BTreeMap K V A))
+    × (alloc.collections.btree.map.BTreeMap K V A)) :=
+  fun m k v => Aeneas.Std.bind (alloc.collections.btree.map.BTreeMap._insertEntries
+      corecmpOrdInst k v m.entries) fun pr =>
+    Result.ok (pr.1, { entries := pr.2 })
+
+/- Remove the binding of an equal key, keeping the order of the other bindings. -/
+def alloc.collections.btree.map.BTreeMap._removeEntries
+  {K : Type _} {V : Type _} {Q : Type _}
+  (coreborrowBorrowInst : core.borrow.Borrow K Q) (corecmpOrdInst1 : core.cmp.Ord Q)
+  (q : Q) : List (K × V) → Result (Option V × List (K × V))
+  | [] => Result.ok (none, [])
+  | (k', v') :: rest =>
+    Aeneas.Std.bind (coreborrowBorrowInst.borrow k') fun q' =>
+    Aeneas.Std.bind (corecmpOrdInst1.cmp q' q) fun o =>
+      if o = Ordering.eq then Result.ok (some v', rest)
+      else Aeneas.Std.bind (alloc.collections.btree.map.BTreeMap._removeEntries
+          coreborrowBorrowInst corecmpOrdInst1 q rest) fun pr =>
+        Result.ok (pr.1, (k', v') :: pr.2)
 
 /-- [alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<K, V, A>}::remove]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 1131:4-1134:15
@@ -1504,13 +1701,16 @@ axiom alloc.collections.btree.map.BTreeMap.insert
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<@K, @V, @A>}::remove"]
-axiom alloc.collections.btree.map.BTreeMap.remove
+def alloc.collections.btree.map.BTreeMap.remove
   {K : Type _} {V : Type _} {A : Type _} {Q : Type _}
   (coreallocAllocatorCloneInst : core.alloc.AllocatorClone A)
   (coreborrowBorrowInst : core.borrow.Borrow K Q) (corecmpOrdInst :
   core.cmp.Ord K) (corecmpOrdInst1 : core.cmp.Ord Q) :
   alloc.collections.btree.map.BTreeMap K V A → Q → Result ((Option V) ×
-    (alloc.collections.btree.map.BTreeMap K V A))
+    (alloc.collections.btree.map.BTreeMap K V A)) :=
+  fun m q => Aeneas.Std.bind (alloc.collections.btree.map.BTreeMap._removeEntries
+      coreborrowBorrowInst corecmpOrdInst1 q m.entries) fun pr =>
+    Result.ok (pr.1, { entries := pr.2 })
 
 /-- [alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<K, V, A>}::entry]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 1503:4-1505:15
@@ -1518,13 +1718,16 @@ axiom alloc.collections.btree.map.BTreeMap.remove
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<@K, @V, @A>}::entry"]
-axiom alloc.collections.btree.map.BTreeMap.entry
+def alloc.collections.btree.map.BTreeMap.entry
   {K : Type _} {V : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) (corecmpOrdInst : core.cmp.Ord K) :
   alloc.collections.btree.map.BTreeMap K V A → K → Result
     ((alloc.collections.btree.map.entry.Entry K V A) ×
     (alloc.collections.btree.map.entry.Entry K V A →
-    alloc.collections.btree.map.BTreeMap K V A))
+    alloc.collections.btree.map.BTreeMap K V A)) :=
+  fun m k => Aeneas.Std.bind
+    (alloc.collections.btree.map.BTreeMap._entryOf corecmpOrdInst k m.entries) fun e =>
+    Result.ok (e, alloc.collections.btree.map.BTreeMap._entryBack)
 
 /-- [alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<K, V, A>}::into_values]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 1706:4-1706:51
@@ -1532,11 +1735,11 @@ axiom alloc.collections.btree.map.BTreeMap.entry
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<@K, @V, @A>}::into_values"]
-axiom alloc.collections.btree.map.BTreeMap.into_values
+def alloc.collections.btree.map.BTreeMap.into_values
   {K : Type _} {V : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) :
   alloc.collections.btree.map.BTreeMap K V A → Result
-    (alloc.collections.btree.map.IntoValues K V A)
+    (alloc.collections.btree.map.IntoValues K V A) := fun m => Result.ok { entries := m.entries }
 
 /-- [alloc::collections::btree::map::{impl core::iter::traits::iterator::Iterator<(&'a K, &'a V)> for alloc::collections::btree::map::Iter<'a, K, V>}::max]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 1762:4-1764:28
@@ -1556,11 +1759,14 @@ axiom
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{core::iter::traits::iterator::Iterator<alloc::collections::btree::map::Iter<'a, @K, @V>, (&'a @K, &'a @V)>}::next"]
-axiom
-  alloc.collections.btree.map.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next
+def alloc.collections.btree.map.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next
   {K : Type _} {V : Type _} :
   alloc.collections.btree.map.Iter K V → Result ((Option (K × V)) ×
-    (alloc.collections.btree.map.Iter K V))
+    (alloc.collections.btree.map.Iter K V)) :=
+  fun it =>
+    match it.entries with
+    | [] => Result.ok (none, { entries := [] })
+    | x :: rest => Result.ok (some x, { entries := rest })
 
 /-- [alloc::collections::btree::map::{impl core::iter::traits::iterator::Iterator<&'a K> for alloc::collections::btree::map::Keys<'a, K, V>}::max]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 2027:4-2029:19
@@ -1579,11 +1785,14 @@ axiom
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{core::iter::traits::iterator::Iterator<alloc::collections::btree::map::Keys<'a, @K, @V>, &'a @K>}::next"]
-axiom
-  alloc.collections.btree.map.Keys.Insts.CoreIterTraitsIteratorIteratorSharedAK.next
+def alloc.collections.btree.map.Keys.Insts.CoreIterTraitsIteratorIteratorSharedAK.next
   {K : Type _} {V : Type _} :
   alloc.collections.btree.map.Keys K V → Result ((Option K) ×
-    (alloc.collections.btree.map.Keys K V))
+    (alloc.collections.btree.map.Keys K V)) :=
+  fun it =>
+    match it.keys with
+    | [] => Result.ok (none, { keys := [] })
+    | x :: rest => Result.ok (some x, { keys := rest })
 
 /-- [alloc::collections::btree::map::{impl core::iter::traits::double_ended::DoubleEndedIterator<&'_ K> for alloc::collections::btree::map::Keys<'a, K, V>}::next_back]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 2037:4-2037:44
@@ -1603,11 +1812,14 @@ axiom
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{core::iter::traits::iterator::Iterator<alloc::collections::btree::map::Values<'a, @K, @V>, &'a @V>}::next"]
-axiom
-  alloc.collections.btree.map.Values.Insts.CoreIterTraitsIteratorIteratorSharedAV.next
+def alloc.collections.btree.map.Values.Insts.CoreIterTraitsIteratorIteratorSharedAV.next
   {K : Type _} {V : Type _} :
   alloc.collections.btree.map.Values K V → Result ((Option V) ×
-    (alloc.collections.btree.map.Values K V))
+    (alloc.collections.btree.map.Values K V)) :=
+  fun it =>
+    match it.values with
+    | [] => Result.ok (none, { values := [] })
+    | x :: rest => Result.ok (some x, { values := rest })
 
 /-- [alloc::collections::btree::map::{impl core::iter::traits::iterator::Iterator<&'a mut V> for alloc::collections::btree::map::ValuesMut<'a, K, V>}::next]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 2325:4-2325:43
@@ -1679,11 +1891,12 @@ axiom alloc.collections.btree.map.BTreeMap.Insts.CoreFmtDebug.fmt
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<@K, @V, @A>}::iter"]
-axiom alloc.collections.btree.map.BTreeMap.iter
+def alloc.collections.btree.map.BTreeMap.iter
   {K : Type _} {V : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) :
   alloc.collections.btree.map.BTreeMap K V A → Result
-    (alloc.collections.btree.map.Iter K V)
+    (alloc.collections.btree.map.Iter K V) :=
+  fun m => Result.ok { entries := m.entries }
 
 /-- [alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<K, V, A>}::keys]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 2767:4-2767:40
@@ -1691,11 +1904,12 @@ axiom alloc.collections.btree.map.BTreeMap.iter
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<@K, @V, @A>}::keys"]
-axiom alloc.collections.btree.map.BTreeMap.keys
+def alloc.collections.btree.map.BTreeMap.keys
   {K : Type _} {V : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) :
   alloc.collections.btree.map.BTreeMap K V A → Result
-    (alloc.collections.btree.map.Keys K V)
+    (alloc.collections.btree.map.Keys K V) :=
+  fun m => Result.ok { keys := m.entries.map (fun p => p.1) }
 
 /-- [alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<K, V, A>}::values]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 2786:4-2786:44
@@ -1703,11 +1917,12 @@ axiom alloc.collections.btree.map.BTreeMap.keys
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<@K, @V, @A>}::values"]
-axiom alloc.collections.btree.map.BTreeMap.values
+def alloc.collections.btree.map.BTreeMap.values
   {K : Type _} {V : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) :
   alloc.collections.btree.map.BTreeMap K V A → Result
-    (alloc.collections.btree.map.Values K V)
+    (alloc.collections.btree.map.Values K V) :=
+  fun m => Result.ok { values := m.entries.map (fun p => p.2) }
 
 /-- [alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<K, V, A>}::values_mut]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 2810:4-2810:55
@@ -1715,13 +1930,14 @@ axiom alloc.collections.btree.map.BTreeMap.values
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<@K, @V, @A>}::values_mut"]
-axiom alloc.collections.btree.map.BTreeMap.values_mut
+def alloc.collections.btree.map.BTreeMap.values_mut
   {K : Type _} {V : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) :
   alloc.collections.btree.map.BTreeMap K V A → Result
     ((alloc.collections.btree.map.ValuesMut K V) ×
     (alloc.collections.btree.map.ValuesMut K V →
-    alloc.collections.btree.map.BTreeMap K V A))
+    alloc.collections.btree.map.BTreeMap K V A)) := fun m => Result.ok ({ values := m.entries.map (fun p => p.2) },
+    fun vm => { entries := List.zipWith (fun p v => (p.1, v)) m.entries vm.values })
 
 /-- [alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<K, V, A>}::len]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 2834:4-2834:36
@@ -1729,10 +1945,11 @@ axiom alloc.collections.btree.map.BTreeMap.values_mut
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<@K, @V, @A>}::len"]
-axiom alloc.collections.btree.map.BTreeMap.len
+def alloc.collections.btree.map.BTreeMap.len
   {K : Type _} {V : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) :
-  alloc.collections.btree.map.BTreeMap K V A → Result Std.Usize
+  alloc.collections.btree.map.BTreeMap K V A → Result Std.Usize := fun m => Result.ok (UScalar.ofNatCore (m.entries.length % 2 ^ UScalarTy.Usize.numBits)
+    (Nat.mod_lt _ (pow_pos (by decide) _)))
 
 /-- [alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<K, V, A>}::is_empty]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 2857:4-2857:40
@@ -1740,10 +1957,11 @@ axiom alloc.collections.btree.map.BTreeMap.len
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{alloc::collections::btree::map::BTreeMap<@K, @V, @A>}::is_empty"]
-axiom alloc.collections.btree.map.BTreeMap.is_empty
+def alloc.collections.btree.map.BTreeMap.is_empty
   {K : Type _} {V : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) :
-  alloc.collections.btree.map.BTreeMap K V A → Result Bool
+  alloc.collections.btree.map.BTreeMap K V A → Result Bool :=
+  fun m => Result.ok m.entries.isEmpty
 
 /-- [alloc::collections::btree::set::{impl core::cmp::PartialEq<alloc::collections::btree::set::BTreeSet<T, A>> for alloc::collections::btree::set::BTreeSet<T, A>}::eq]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 94:4-94:48
@@ -1763,11 +1981,68 @@ axiom alloc.collections.btree.set.BTreeSet.Insts.CoreCmpPartialEqBTreeSet.eq
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{core::clone::Clone<alloc::collections::btree::set::BTreeSet<@T, @A>>}::clone"]
-axiom alloc.collections.btree.set.BTreeSet.Insts.CoreCloneClone.clone
+/- Set membership scan. -/
+def alloc.collections.btree.set.BTreeSet._containsGo {T : Type _} {Q : Type _}
+  (coreborrowBorrowInst : core.borrow.Borrow T Q) (corecmpOrdInst1 : core.cmp.Ord Q)
+  (q : Q) : List T → Result Bool
+  | [] => Result.ok false
+  | t :: rest =>
+    Aeneas.Std.bind (coreborrowBorrowInst.borrow t) fun q' =>
+    Aeneas.Std.bind (corecmpOrdInst1.cmp q' q) fun o =>
+      if o = Ordering.eq then Result.ok true
+      else alloc.collections.btree.set.BTreeSet._containsGo coreborrowBorrowInst
+        corecmpOrdInst1 q rest
+
+/- Insert (returns whether the element was new). -/
+def alloc.collections.btree.set.BTreeSet._insertGo {T : Type _} (corecmpOrdInst : core.cmp.Ord T)
+  (t : T) : List T → Result (Bool × List T)
+  | [] => Result.ok (true, [t])
+  | t' :: rest =>
+    Aeneas.Std.bind (corecmpOrdInst.cmp t t') fun o =>
+      if o = Ordering.eq then Result.ok (false, t' :: rest)
+      else Aeneas.Std.bind (alloc.collections.btree.set.BTreeSet._insertGo corecmpOrdInst t rest)
+        fun pr => Result.ok (pr.1, t' :: pr.2)
+
+/- Remove (returns whether the element was present). -/
+def alloc.collections.btree.set.BTreeSet._removeGo {T : Type _} {Q : Type _}
+  (coreborrowBorrowInst : core.borrow.Borrow T Q) (corecmpOrdInst1 : core.cmp.Ord Q)
+  (q : Q) : List T → Result (Bool × List T)
+  | [] => Result.ok (false, [])
+  | t' :: rest =>
+    Aeneas.Std.bind (coreborrowBorrowInst.borrow t') fun q' =>
+    Aeneas.Std.bind (corecmpOrdInst1.cmp q' q) fun o =>
+      if o = Ordering.eq then Result.ok (true, rest)
+      else Aeneas.Std.bind (alloc.collections.btree.set.BTreeSet._removeGo
+        coreborrowBorrowInst corecmpOrdInst1 q rest) fun pr =>
+        Result.ok (pr.1, t' :: pr.2)
+
+/- Subset test. -/
+def alloc.collections.btree.set.BTreeSet._subsetGo {T : Type _} (corecmpOrdInst : core.cmp.Ord T)
+  (m : List T) : List T → Result Bool
+  | [] => Result.ok true
+  | t :: rest =>
+    Aeneas.Std.bind (alloc.collections.btree.set.BTreeSet._containsGo
+      ({ borrow := fun x => Result.ok x } : core.borrow.Borrow T T) corecmpOrdInst t m)
+      fun b =>
+      if b then alloc.collections.btree.set.BTreeSet._subsetGo corecmpOrdInst m rest
+      else Result.ok false
+
+/- Clone the elements. -/
+def alloc.collections.btree.set.BTreeSet._cloneElems {T : Type _} (c : core.clone.Clone T) :
+  List T → Result (List T)
+  | [] => Result.ok []
+  | t :: rest =>
+    Aeneas.Std.bind (c.clone t) fun t' =>
+    Aeneas.Std.bind (alloc.collections.btree.set.BTreeSet._cloneElems c rest) fun rest' =>
+      Result.ok (t' :: rest')
+
+def alloc.collections.btree.set.BTreeSet.Insts.CoreCloneClone.clone
   {T : Type _} {A : Type _} (corecloneCloneInst : core.clone.Clone T)
   (coreallocAllocatorCloneInst : core.alloc.AllocatorClone A) :
   alloc.collections.btree.set.BTreeSet T A → Result
-    (alloc.collections.btree.set.BTreeSet T A)
+    (alloc.collections.btree.set.BTreeSet T A) := fun m => Aeneas.Std.bind
+    (alloc.collections.btree.set.BTreeSet._cloneElems corecloneCloneInst m.elems) fun es' =>
+    Result.ok { elems := es' }
 
 /-- [alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<T, alloc::alloc::Global>}::new]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 344:4-344:37
@@ -1775,9 +2050,10 @@ axiom alloc.collections.btree.set.BTreeSet.Insts.CoreCloneClone.clone
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<@T, alloc::alloc::Global>}::new"]
-axiom alloc.collections.btree.set.BTreeSetTGlobal.new
+def alloc.collections.btree.set.BTreeSetTGlobal.new
   (T : Type _) :
-  Result (alloc.collections.btree.set.BTreeSet T alloc.alloc.Global)
+  Result (alloc.collections.btree.set.BTreeSet T alloc.alloc.Global) := Result.ok ({ elems := ([] : List T) } : alloc.collections.btree.set.BTreeSet T
+    alloc.alloc.Global)
 
 /-- [alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<T, A>}::contains]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 606:4-609:15
@@ -1785,11 +2061,12 @@ axiom alloc.collections.btree.set.BTreeSetTGlobal.new
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<@T, @A>}::contains"]
-axiom alloc.collections.btree.set.BTreeSet.contains
+def alloc.collections.btree.set.BTreeSet.contains
   {T : Type _} {A : Type _} {Q : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) (coreborrowBorrowInst : core.borrow.Borrow T Q)
   (corecmpOrdInst : core.cmp.Ord T) (corecmpOrdInst1 : core.cmp.Ord Q) :
-  alloc.collections.btree.set.BTreeSet T A → Q → Result Bool
+  alloc.collections.btree.set.BTreeSet T A → Q → Result Bool := fun m q => alloc.collections.btree.set.BTreeSet._containsGo coreborrowBorrowInst
+    corecmpOrdInst1 q m.elems
 
 /-- [alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<T, A>}::is_subset]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 684:4-686:15
@@ -1797,11 +2074,12 @@ axiom alloc.collections.btree.set.BTreeSet.contains
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<@T, @A>}::is_subset"]
-axiom alloc.collections.btree.set.BTreeSet.is_subset
+def alloc.collections.btree.set.BTreeSet.is_subset
   {T : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) (corecmpOrdInst : core.cmp.Ord T) :
   alloc.collections.btree.set.BTreeSet T A →
-    alloc.collections.btree.set.BTreeSet T A → Result Bool
+    alloc.collections.btree.set.BTreeSet T A → Result Bool := fun m₁ m₂ => alloc.collections.btree.set.BTreeSet._subsetGo corecmpOrdInst m₂.elems
+    m₁.elems
 
 /-- [alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<T, A>}::insert]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 900:4-902:15
@@ -1809,11 +2087,13 @@ axiom alloc.collections.btree.set.BTreeSet.is_subset
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<@T, @A>}::insert"]
-axiom alloc.collections.btree.set.BTreeSet.insert
+def alloc.collections.btree.set.BTreeSet.insert
   {T : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) (corecmpOrdInst : core.cmp.Ord T) :
   alloc.collections.btree.set.BTreeSet T A → T → Result (Bool ×
-    (alloc.collections.btree.set.BTreeSet T A))
+    (alloc.collections.btree.set.BTreeSet T A)) := fun m t => Aeneas.Std.bind
+    (alloc.collections.btree.set.BTreeSet._insertGo corecmpOrdInst t m.elems) fun pr =>
+    Result.ok (pr.1, { elems := pr.2 })
 
 /-- [alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<T, A>}::remove]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 1053:4-1056:15
@@ -1821,12 +2101,14 @@ axiom alloc.collections.btree.set.BTreeSet.insert
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<@T, @A>}::remove"]
-axiom alloc.collections.btree.set.BTreeSet.remove
+def alloc.collections.btree.set.BTreeSet.remove
   {T : Type _} {A : Type _} {Q : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) (coreborrowBorrowInst : core.borrow.Borrow T Q)
   (corecmpOrdInst : core.cmp.Ord T) (corecmpOrdInst1 : core.cmp.Ord Q) :
   alloc.collections.btree.set.BTreeSet T A → Q → Result (Bool ×
-    (alloc.collections.btree.set.BTreeSet T A))
+    (alloc.collections.btree.set.BTreeSet T A)) := fun m q => Aeneas.Std.bind
+    (alloc.collections.btree.set.BTreeSet._removeGo coreborrowBorrowInst corecmpOrdInst1 q
+      m.elems) fun pr => Result.ok (pr.1, { elems := pr.2 })
 
 /-- [alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<T, A>}::iter]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 1245:4-1245:37
@@ -1834,11 +2116,11 @@ axiom alloc.collections.btree.set.BTreeSet.remove
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<@T, @A>}::iter"]
-axiom alloc.collections.btree.set.BTreeSet.iter
+def alloc.collections.btree.set.BTreeSet.iter
   {T : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) :
   alloc.collections.btree.set.BTreeSet T A → Result
-    (alloc.collections.btree.set.Iter T)
+    (alloc.collections.btree.set.Iter T) := fun m => Result.ok { elems := m.elems }
 
 /-- [alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<T, A>}::len]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 1269:4-1269:36
@@ -1846,10 +2128,11 @@ axiom alloc.collections.btree.set.BTreeSet.iter
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<@T, @A>}::len"]
-axiom alloc.collections.btree.set.BTreeSet.len
+def alloc.collections.btree.set.BTreeSet.len
   {T : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) :
-  alloc.collections.btree.set.BTreeSet T A → Result Std.Usize
+  alloc.collections.btree.set.BTreeSet T A → Result Std.Usize := fun m => Result.ok (UScalar.ofNatCore (m.elems.length % 2 ^ UScalarTy.Usize.numBits)
+    (Nat.mod_lt _ (pow_pos (by decide) _)))
 
 /-- [alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<T, A>}::is_empty]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 1292:4-1292:40
@@ -1857,10 +2140,10 @@ axiom alloc.collections.btree.set.BTreeSet.len
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<@T, @A>}::is_empty"]
-axiom alloc.collections.btree.set.BTreeSet.is_empty
+def alloc.collections.btree.set.BTreeSet.is_empty
   {T : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) :
-  alloc.collections.btree.set.BTreeSet T A → Result Bool
+  alloc.collections.btree.set.BTreeSet T A → Result Bool := fun m => Result.ok m.elems.isEmpty
 
 /-- [alloc::collections::btree::set::{impl core::iter::traits::collect::FromIterator<T> for alloc::collections::btree::set::BTreeSet<T, alloc::alloc::Global>}::from_iter]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 1471:4-1471:67
@@ -2466,10 +2749,13 @@ axiom
     Visibility: public -/
 @[rust_fun
   "indexmap::map::iter::{core::iter::traits::iterator::Iterator<indexmap::map::iter::Keys<'a, @K, @V>, &'a @K>}::next"]
-axiom indexmap.map.iter.Keys.Insts.CoreIterTraitsIteratorIteratorSharedAK.next
+def indexmap.map.iter.Keys.Insts.CoreIterTraitsIteratorIteratorSharedAK.next
   {K : Type _} {V : Type _} :
   indexmap.map.iter.Keys K V → Result ((Option K) × (indexmap.map.iter.Keys
-    K V))
+    K V)) := fun it =>
+    match it.keys with
+    | [] => Result.ok (none, { keys := [] })
+    | x :: rest => Result.ok (some x, { keys := rest })
 
 /-- [indexmap::map::iter::{impl core::iter::traits::iterator::Iterator<&'a V> for indexmap::map::iter::Values<'a, K, V>}::collect]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 175:8-177:40; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/iter.rs', lines 513:4-513:40
@@ -2512,11 +2798,28 @@ axiom
     Visibility: public -/
 @[rust_fun
   "indexmap::map::{core::clone::Clone<indexmap::map::IndexMap<@K, @V, @S>>}::clone"]
-axiom indexmap.map.IndexMap.Insts.CoreCloneClone.clone
+def indexmap.map.IndexMap._entryBack {K : Type _} {V : Type _} {S : Type _}
+  (e : indexmap.map.core.entry.Entry K V) : indexmap.map.IndexMap K V S :=
+  { entries := match e with
+      | .Vacant ve => ve.entries
+      | .Occupied oe => oe.entries }
+
+def indexmap.map.IndexMap._cloneEntries {K : Type _} {V : Type _}
+  (ck : core.clone.Clone K) (cv : core.clone.Clone V) :
+  List (K × V) → Result (List (K × V))
+  | [] => Result.ok []
+  | (k, v) :: rest =>
+    Aeneas.Std.bind (ck.clone k) fun k' =>
+    Aeneas.Std.bind (cv.clone v) fun v' =>
+    Aeneas.Std.bind (indexmap.map.IndexMap._cloneEntries ck cv rest) fun rest' =>
+      Result.ok ((k', v') :: rest')
+
+def indexmap.map.IndexMap.Insts.CoreCloneClone.clone
   {K : Type _} {V : Type _} {S : Type _} (corecloneCloneInst : core.clone.Clone
   K) (corecloneCloneInst1 : core.clone.Clone V) (corecloneCloneInst2 :
   core.clone.Clone S) :
-  indexmap.map.IndexMap K V S → Result (indexmap.map.IndexMap K V S)
+  indexmap.map.IndexMap K V S → Result (indexmap.map.IndexMap K V S) := fun m => Aeneas.Std.bind (indexmap.map.IndexMap._cloneEntries corecloneCloneInst
+      corecloneCloneInst1 m.entries) fun es' => Result.ok { entries := es' }
 
 /-- [indexmap::map::{impl core::fmt::Debug for indexmap::map::IndexMap<K, V, S>}::fmt]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 123:4-123:60
@@ -2536,9 +2839,60 @@ axiom indexmap.map.IndexMap.Insts.CoreFmtDebug.fmt
     Visibility: public -/
 @[rust_fun
   "indexmap::map::{indexmap::map::IndexMap<@K, @V, std::hash::random::RandomState>}::new"]
-axiom indexmap.map.IndexMapKVRandomState.new
+/- Index-map helpers: `get`/`contains_key` compare through `Equivalent`, `insert`/
+`entry`/`shift_remove` through `Eq`. -/
+def indexmap.map.IndexMap._getGo {K : Type _} {V : Type _} {Q : Type _}
+  (equivalentEquivalentInst : equivalent.Equivalent Q K) (q : Q) :
+  List (K × V) → Result (Option V)
+  | [] => Result.ok none
+  | (k', v') :: rest =>
+    Aeneas.Std.bind (equivalentEquivalentInst.equivalent q k') fun b =>
+      if b then Result.ok (some v') else indexmap.map.IndexMap._getGo equivalentEquivalentInst q rest
+
+def indexmap.map.IndexMap._insertGo {K : Type _} {V : Type _} (corecmpEqInst : core.cmp.Eq K)
+  (k : K) (v : V) : List (K × V) → Result (Option V × List (K × V))
+  | [] => Result.ok (none, [(k, v)])
+  | (k', v') :: rest =>
+    Aeneas.Std.bind (corecmpEqInst.partialEqInst.eq k k') fun b =>
+      if b then Result.ok (some v', (k', v) :: rest)
+      else Aeneas.Std.bind (indexmap.map.IndexMap._insertGo corecmpEqInst k v rest) fun pr =>
+        Result.ok (pr.1, (k', v') :: pr.2)
+
+def indexmap.map.IndexMap._removeGo {K : Type _} {V : Type _} (corecmpEqInst : core.cmp.Eq K)
+  (k : K) : List (K × V) → Result (Option V × List (K × V))
+  | [] => Result.ok (none, [])
+  | (k', v') :: rest =>
+    Aeneas.Std.bind (corecmpEqInst.partialEqInst.eq k k') fun b =>
+      if b then Result.ok (some v', rest)
+      else Aeneas.Std.bind (indexmap.map.IndexMap._removeGo corecmpEqInst k rest) fun pr =>
+        Result.ok (pr.1, (k', v') :: pr.2)
+
+def indexmap.map.IndexMap._entryOfGo {K : Type _} {V : Type _} (corecmpEqInst : core.cmp.Eq K)
+  (k : K) (all : List (K × V)) : List (K × V) → Nat → Result (indexmap.map.core.entry.Entry K V)
+  | [], _ => Result.ok (.Vacant (indexmap.map.core.entry.VacantEntry.mk k all))
+  | (k', v') :: rest, i =>
+    Aeneas.Std.bind (corecmpEqInst.partialEqInst.eq k k') fun b =>
+      if b then Result.ok (.Occupied (indexmap.map.core.entry.OccupiedEntry.mk k v' all i))
+      else indexmap.map.IndexMap._entryOfGo corecmpEqInst k all rest (i + 1)
+
+def indexmap.map.IndexMap._entryOf {K : Type _} {V : Type _} (corecmpEqInst : core.cmp.Eq K)
+  (k : K) (es : List (K × V)) : Result (indexmap.map.core.entry.Entry K V) :=
+  indexmap.map.IndexMap._entryOfGo corecmpEqInst k es es 0
+
+def indexmap.map.IndexMap._removeGoEquivalent {K : Type _} {V : Type _} {Q : Type _}
+  (equivalentEquivalentInst : equivalent.Equivalent Q K) (q : Q) :
+  List (K × V) → Result (Option V × List (K × V))
+  | [] => Result.ok (none, [])
+  | (k', v') :: rest =>
+    Aeneas.Std.bind (equivalentEquivalentInst.equivalent q k') fun b =>
+      if b then Result.ok (some v', rest)
+      else Aeneas.Std.bind (indexmap.map.IndexMap._removeGoEquivalent
+        equivalentEquivalentInst q rest) fun pr => Result.ok (pr.1, (k', v') :: pr.2)
+
+def indexmap.map.IndexMapKVRandomState.new
   (K : Type _) (V : Type _) :
-  Result (indexmap.map.IndexMap K V std.hash.random.RandomState)
+  Result (indexmap.map.IndexMap K V std.hash.random.RandomState) := Result.ok ({ entries := ([] : List (K × V)) } :
+    indexmap.map.IndexMap K V std.hash.random.RandomState)
 
 /-- [indexmap::map::{indexmap::map::IndexMap<K, V, std::hash::random::RandomState>}::with_capacity]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 150:4-150:42
@@ -2546,36 +2900,38 @@ axiom indexmap.map.IndexMapKVRandomState.new
     Visibility: public -/
 @[rust_fun
   "indexmap::map::{indexmap::map::IndexMap<@K, @V, std::hash::random::RandomState>}::with_capacity"]
-axiom indexmap.map.IndexMapKVRandomState.with_capacity
+def indexmap.map.IndexMapKVRandomState.with_capacity
   (K : Type _) (V : Type _) :
-  Std.Usize → Result (indexmap.map.IndexMap K V std.hash.random.RandomState)
+  Std.Usize → Result (indexmap.map.IndexMap K V std.hash.random.RandomState) := fun (_n : Std.Usize) => Result.ok ({ entries := ([] : List (K × V)) } :
+    indexmap.map.IndexMap K V std.hash.random.RandomState)
 
 /-- [indexmap::map::{indexmap::map::IndexMap<K, V, S>}::len]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 224:4-224:30
     Name pattern: [indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::len]
     Visibility: public -/
 @[rust_fun "indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::len"]
-axiom indexmap.map.IndexMap.len
+def indexmap.map.IndexMap.len
   {K : Type _} {V : Type _} {S : Type _} :
-  indexmap.map.IndexMap K V S → Result Std.Usize
+  indexmap.map.IndexMap K V S → Result Std.Usize := fun m => Result.ok (UScalar.ofNatCore (m.entries.length % 2 ^ UScalarTy.Usize.numBits)
+    (Nat.mod_lt _ (pow_pos (by decide) _)))
 
 /-- [indexmap::map::{indexmap::map::IndexMap<K, V, S>}::is_empty]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 232:4-232:34
     Name pattern: [indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::is_empty]
     Visibility: public -/
 @[rust_fun "indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::is_empty"]
-axiom indexmap.map.IndexMap.is_empty
+def indexmap.map.IndexMap.is_empty
   {K : Type _} {V : Type _} {S : Type _} :
-  indexmap.map.IndexMap K V S → Result Bool
+  indexmap.map.IndexMap K V S → Result Bool := fun m => Result.ok m.entries.isEmpty
 
 /-- [indexmap::map::{indexmap::map::IndexMap<K, V, S>}::iter]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 237:4-237:40
     Name pattern: [indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::iter]
     Visibility: public -/
 @[rust_fun "indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::iter"]
-axiom indexmap.map.IndexMap.iter
+def indexmap.map.IndexMap.iter
   {K : Type _} {V : Type _} {S : Type _} :
-  indexmap.map.IndexMap K V S → Result (indexmap.map.iter.Iter K V)
+  indexmap.map.IndexMap K V S → Result (indexmap.map.iter.Iter K V) := fun m => Result.ok { entries := m.entries }
 
 /-- [indexmap::map::{indexmap::map::IndexMap<K, V, S>}::iter_mut]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 242:4-242:51
@@ -2592,43 +2948,45 @@ axiom indexmap.map.IndexMap.iter_mut
     Name pattern: [indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::keys]
     Visibility: public -/
 @[rust_fun "indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::keys"]
-axiom indexmap.map.IndexMap.keys
+def indexmap.map.IndexMap.keys
   {K : Type _} {V : Type _} {S : Type _} :
-  indexmap.map.IndexMap K V S → Result (indexmap.map.iter.Keys K V)
+  indexmap.map.IndexMap K V S → Result (indexmap.map.iter.Keys K V) := fun m => Result.ok { keys := m.entries.map (fun p => p.1) }
 
 /-- [indexmap::map::{indexmap::map::IndexMap<K, V, S>}::values]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 257:4-257:44
     Name pattern: [indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::values]
     Visibility: public -/
 @[rust_fun "indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::values"]
-axiom indexmap.map.IndexMap.values
+def indexmap.map.IndexMap.values
   {K : Type _} {V : Type _} {S : Type _} :
-  indexmap.map.IndexMap K V S → Result (indexmap.map.iter.Values K V)
+  indexmap.map.IndexMap K V S → Result (indexmap.map.iter.Values K V) := fun m => Result.ok { values := m.entries.map (fun p => p.2) }
 
 /-- [indexmap::map::{indexmap::map::IndexMap<K, V, S>}::insert]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 446:4-446:59
     Name pattern: [indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::insert]
     Visibility: public -/
 @[rust_fun "indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::insert"]
-axiom indexmap.map.IndexMap.insert
+def indexmap.map.IndexMap.insert
   {K : Type _} {V : Type _} {S : Type _} {Clause2_Hasher : Type _}
   (corehashHashInst : core.hash.Hash K) (corecmpEqInst : core.cmp.Eq K)
   (corehashBuildHasherInst : core.hash.BuildHasher S Clause2_Hasher) :
   indexmap.map.IndexMap K V S → K → V → Result ((Option V) ×
-    (indexmap.map.IndexMap K V S))
+    (indexmap.map.IndexMap K V S)) := fun m k v => Aeneas.Std.bind (indexmap.map.IndexMap._insertGo corecmpEqInst k v m.entries)
+    fun pr => Result.ok (pr.1, { entries := pr.2 })
 
 /-- [indexmap::map::{indexmap::map::IndexMap<K, V, S>}::entry]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 737:4-737:54
     Name pattern: [indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::entry]
     Visibility: public -/
 @[rust_fun "indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::entry"]
-axiom indexmap.map.IndexMap.entry
+def indexmap.map.IndexMap.entry
   {K : Type _} {V : Type _} {S : Type _} {Clause2_Hasher : Type _}
   (corehashHashInst : core.hash.Hash K) (corecmpEqInst : core.cmp.Eq K)
   (corehashBuildHasherInst : core.hash.BuildHasher S Clause2_Hasher) :
   indexmap.map.IndexMap K V S → K → Result ((indexmap.map.core.entry.Entry
     K V) × (indexmap.map.core.entry.Entry K V → indexmap.map.IndexMap K V
-    S))
+    S)) := fun m k => Aeneas.Std.bind (indexmap.map.IndexMap._entryOf corecmpEqInst k m.entries)
+    fun e => Result.ok (e, indexmap.map.IndexMap._entryBack)
 
 /-- [indexmap::map::{indexmap::map::IndexMap<K, V, S>}::contains_key]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 824:4-826:41
@@ -2636,24 +2994,25 @@ axiom indexmap.map.IndexMap.entry
     Visibility: public -/
 @[rust_fun
   "indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::contains_key"]
-axiom indexmap.map.IndexMap.contains_key
+def indexmap.map.IndexMap.contains_key
   {K : Type _} {V : Type _} {S : Type _} {Q : Type _} {Clause0_Hasher : Type _}
   (corehashBuildHasherInst : core.hash.BuildHasher S Clause0_Hasher)
   (corehashHashInst : core.hash.Hash Q) (equivalentEquivalentInst :
   equivalent.Equivalent Q K) :
-  indexmap.map.IndexMap K V S → Q → Result Bool
+  indexmap.map.IndexMap K V S → Q → Result Bool := fun m q => Aeneas.Std.bind (indexmap.map.IndexMap._getGo equivalentEquivalentInst q
+      m.entries) fun o => Result.ok o.isSome
 
 /-- [indexmap::map::{indexmap::map::IndexMap<K, V, S>}::get]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 835:4-837:41
     Name pattern: [indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::get]
     Visibility: public -/
 @[rust_fun "indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::get"]
-axiom indexmap.map.IndexMap.get
+def indexmap.map.IndexMap.get
   {K : Type _} {V : Type _} {S : Type _} {Q : Type _} {Clause0_Hasher : Type _}
   (corehashBuildHasherInst : core.hash.BuildHasher S Clause0_Hasher)
   (corehashHashInst : core.hash.Hash Q) (equivalentEquivalentInst :
   equivalent.Equivalent Q K) :
-  indexmap.map.IndexMap K V S → Q → Result (Option V)
+  indexmap.map.IndexMap K V S → Q → Result (Option V) := fun m q => indexmap.map.IndexMap._getGo equivalentEquivalentInst q m.entries
 
 /-- [indexmap::map::{indexmap::map::IndexMap<K, V, S>}::shift_remove]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 1074:4-1076:41
@@ -2661,13 +3020,15 @@ axiom indexmap.map.IndexMap.get
     Visibility: public -/
 @[rust_fun
   "indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::shift_remove"]
-axiom indexmap.map.IndexMap.shift_remove
+def indexmap.map.IndexMap.shift_remove
   {K : Type _} {V : Type _} {S : Type _} {Q : Type _} {Clause0_Hasher : Type _}
   (corehashBuildHasherInst : core.hash.BuildHasher S Clause0_Hasher)
   (corehashHashInst : core.hash.Hash Q) (equivalentEquivalentInst :
   equivalent.Equivalent Q K) :
   indexmap.map.IndexMap K V S → Q → Result ((Option V) ×
-    (indexmap.map.IndexMap K V S))
+    (indexmap.map.IndexMap K V S)) := fun m k => Aeneas.Std.bind
+    (indexmap.map.IndexMap._removeGoEquivalent equivalentEquivalentInst k m.entries) fun pr =>
+    Result.ok (pr.1, { entries := pr.2 })
 
 /-- [indexmap::map::{impl core::ops::index::Index<&'_0 Q, V> for indexmap::map::IndexMap<K, V, S>}::index]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 1598:4-1598:34
@@ -2688,10 +3049,10 @@ axiom indexmap.map.IndexMap.Insts.CoreOpsIndexIndexShared0QV.index
     Visibility: public -/
 @[rust_fun
   "indexmap::map::{core::default::Default<indexmap::map::IndexMap<@K, @V, @S>>}::default"]
-axiom indexmap.map.IndexMap.Insts.CoreDefaultDefault.default
+def indexmap.map.IndexMap.Insts.CoreDefaultDefault.default
   (K : Type _) (V : Type _) {S : Type _} (coredefaultDefaultInst :
   core.default.Default S) :
-  Result (indexmap.map.IndexMap K V S)
+  Result (indexmap.map.IndexMap K V S) := Result.ok ({ entries := ([] : List (K × V)) } : indexmap.map.IndexMap K V S)
 
 /-- [indexmap::map::{impl core::cmp::PartialEq<indexmap::map::IndexMap<K, V2, S2>> for indexmap::map::IndexMap<K, V1, S1>}::eq]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 1842:4-1842:53
@@ -2724,10 +3085,13 @@ axiom indexmap.set.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.count
     Visibility: public -/
 @[rust_fun
   "indexmap::set::iter::{core::iter::traits::iterator::Iterator<indexmap::set::iter::IntoIter<@T>, @T>}::next"]
-axiom indexmap.set.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.next
+def indexmap.set.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.next
   {T : Type _} :
   indexmap.set.iter.IntoIter T → Result ((Option T) ×
-    (indexmap.set.iter.IntoIter T))
+    (indexmap.set.iter.IntoIter T)) := fun it =>
+    match it.elems with
+    | [] => Result.ok (none, { elems := [] })
+    | x :: rest => Result.ok (some x, { elems := rest })
 
 /-- [indexmap::set::iter::{impl core::iter::traits::iterator::Iterator<T> for indexmap::set::iter::IntoIter<T>}::collect]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 175:8-177:40; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set/iter.rs', lines 114:4-114:34
@@ -2778,10 +3142,13 @@ axiom indexmap.set.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.count
     Visibility: public -/
 @[rust_fun
   "indexmap::set::iter::{core::iter::traits::iterator::Iterator<indexmap::set::iter::Iter<'a, @T>, &'a @T>}::next"]
-axiom indexmap.set.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.next
+def indexmap.set.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.next
   {T : Type _} :
   indexmap.set.iter.Iter T → Result ((Option T) × (indexmap.set.iter.Iter
-    T))
+    T)) := fun it =>
+    match it.elems with
+    | [] => Result.ok (none, { elems := [] })
+    | x :: rest => Result.ok (some x, { elems := rest })
 
 /-- [indexmap::set::{impl core::clone::Clone for indexmap::set::IndexSet<T, S>}::clone]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set.rs', lines 97:4-97:27
@@ -2789,10 +3156,11 @@ axiom indexmap.set.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.next
     Visibility: public -/
 @[rust_fun
   "indexmap::set::{core::clone::Clone<indexmap::set::IndexSet<@T, @S>>}::clone"]
-axiom indexmap.set.IndexSet.Insts.CoreCloneClone.clone
+def indexmap.set.IndexSet.Insts.CoreCloneClone.clone
   {T : Type _} {S : Type _} (corecloneCloneInst : core.clone.Clone T)
   (corecloneCloneInst1 : core.clone.Clone S) :
-  indexmap.set.IndexSet T S → Result (indexmap.set.IndexSet T S)
+  indexmap.set.IndexSet T S → Result (indexmap.set.IndexSet T S) := fun m => Aeneas.Std.bind (indexmap.set.IndexSet._cloneElems corecloneCloneInst m.elems) fun es' =>
+    Result.ok { elems := es' }
 
 /-- [indexmap::set::{impl core::fmt::Debug for indexmap::set::IndexSet<T, S>}::fmt]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set.rs', lines 113:4-113:60
@@ -2811,8 +3179,26 @@ axiom indexmap.set.IndexSet.Insts.CoreFmtDebug.fmt
     Visibility: public -/
 @[rust_fun
   "indexmap::set::{indexmap::set::IndexSet<@T, std::hash::random::RandomState>}::new"]
-axiom indexmap.set.IndexSetTRandomState.new
-  (T : Type _) : Result (indexmap.set.IndexSet T std.hash.random.RandomState)
+/- Index-set helpers (key equality through the `Eq` instance). -/
+def indexmap.set.IndexSet._containsGo {T : Type _} (corecmpEqInst : core.cmp.Eq T) (t : T) :
+  List T → Result Bool
+  | [] => Result.ok false
+  | t' :: rest =>
+    Aeneas.Std.bind (corecmpEqInst.partialEqInst.eq t t') fun b =>
+      if b then Result.ok true
+      else indexmap.set.IndexSet._containsGo corecmpEqInst t rest
+
+def indexmap.set.IndexSet._insertGo {T : Type _} (corecmpEqInst : core.cmp.Eq T) (t : T) :
+  List T → Result (Bool × List T)
+  | [] => Result.ok (true, [t])
+  | t' :: rest =>
+    Aeneas.Std.bind (corecmpEqInst.partialEqInst.eq t t') fun b =>
+      if b then Result.ok (false, t' :: rest)
+      else Aeneas.Std.bind (indexmap.set.IndexSet._insertGo corecmpEqInst t rest) fun pr =>
+        Result.ok (pr.1, t' :: pr.2)
+
+def indexmap.set.IndexSetTRandomState.new
+  (T : Type _) : Result (indexmap.set.IndexSet T std.hash.random.RandomState) := Result.ok ({ elems := ([] : List T) } : indexmap.set.IndexSet T std.hash.random.RandomState)
 
 /-- [indexmap::set::{indexmap::set::IndexSet<T, std::hash::random::RandomState>}::{impl core::ops::function::FnOnce<(), indexmap::set::IndexSet<T, std::hash::random::RandomState>> for indexmap::set::{indexmap::set::IndexSet<T, std::hash::random::RandomState>}::new<T>}::call_once]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set.rs', lines 128:4-128:24
@@ -2830,17 +3216,17 @@ axiom P.Insts.CoreOpsFunctionFnOnceTupleIndexSetTRandomState.call_once
     Name pattern: [indexmap::set::{indexmap::set::IndexSet<@T, @S>}::is_empty]
     Visibility: public -/
 @[rust_fun "indexmap::set::{indexmap::set::IndexSet<@T, @S>}::is_empty"]
-axiom indexmap.set.IndexSet.is_empty
-  {T : Type _} {S : Type _} : indexmap.set.IndexSet T S → Result Bool
+def indexmap.set.IndexSet.is_empty
+  {T : Type _} {S : Type _} : indexmap.set.IndexSet T S → Result Bool := fun m => Result.ok m.elems.isEmpty
 
 /-- [indexmap::set::{indexmap::set::IndexSet<T, S>}::iter]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set.rs', lines 213:4-213:37
     Name pattern: [indexmap::set::{indexmap::set::IndexSet<@T, @S>}::iter]
     Visibility: public -/
 @[rust_fun "indexmap::set::{indexmap::set::IndexSet<@T, @S>}::iter"]
-axiom indexmap.set.IndexSet.iter
+def indexmap.set.IndexSet.iter
   {T : Type _} {S : Type _} :
-  indexmap.set.IndexSet T S → Result (indexmap.set.iter.Iter T)
+  indexmap.set.IndexSet T S → Result (indexmap.set.iter.Iter T) := fun m => Result.ok { elems := m.elems }
 
 /-- [indexmap::set::{indexmap::set::IndexSet<T, S>}::insert]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set.rs', lines 381:4-381:46
@@ -2996,29 +3382,6 @@ axiom num_traits.sign.abs
   num_traits.sign.Signed T Clause0_Clause0_FromStrRadixErr) :
   T → Result T
 
-/-- [automata_builder::automata::multi_tape_transition::{automata_builder::automata::multi_tape_transition::MultiTapeTransitionsGroup}::generate_equations]:
-    Source: 'src/automata/multi_tape_transition.rs', lines 320:4-402:5
-    Visibility: public -/
-axiom
-  automata.multi_tape_transition.MultiTapeTransitionsGroup.generate_equations
-  :
-  automata.multi_tape_transition.MultiTapeTransitionsGroup → Bool → Result
-    (core.result.Result (indexmap.map.IndexMap
-    automata.terms_multitape.MultiTapeState
-    automata.terms_multitape.MultiTapeExpression std.hash.random.RandomState)
-    automata.rule_generator_multitape.AutomataError)
-
-/-- [automata_builder::automata::multi_tape_automata::{automata_builder::automata::multi_tape_automata::MultiTapeAutomata}::reverse_state_eq_map]:
-    Source: 'src/automata/multi_tape_automata.rs', lines 216:4-253:5
-    Visibility: public -/
-axiom automata.multi_tape_automata.MultiTapeAutomata.reverse_state_eq_map
-  :
-  indexmap.map.IndexMap automata.terms_multitape.MultiTapeState
-    automata.terms_multitape.MultiTapeExpression std.hash.random.RandomState
-    → Bool → Result (core.result.Result
-    automata.product_writes_map.ProductWritesMap
-    automata.rule_generator_multitape.AutomataError)
-
 /-- [automata_builder::automata::renderer::{automata_builder::automata::renderer::RenderFrame}::extend_down]:
     Source: 'src/automata/renderer.rs', lines 52:4-65:5
     Visibility: public -/
@@ -3030,33 +3393,62 @@ axiom automata.renderer.RenderFrame.extend_down
     automata.renderer.RenderFrame automata.renderer.RenderError →
     automata.renderer.RenderFrame))
 
-/-- [automata_builder::automata::multi_tape_automata::{automata_builder::automata::multi_tape_automata::MultiTapeAutomata}::process_step]:
-    Source: 'src/automata/multi_tape_automata.rs', lines 278:4-384:5
+/-- [std::backtrace::{std::backtrace::Backtrace}::capture]:
+    Source: '/rustc/library/std/src/backtrace.rs', lines 292:4-292:33
+    Name pattern: [std::backtrace::{std::backtrace::Backtrace}::capture]
     Visibility: public -/
-axiom automata.multi_tape_automata.MultiTapeAutomata.process_step
-  :
-  automata.multi_tape_automata.MultiTapeAutomata → Bool → Result
-    (core.result.Result automata.multi_tape_automata.ProcessStepResult
-    automata.rule_generator_multitape.AutomataError)
+@[rust_fun "std::backtrace::{std::backtrace::Backtrace}::capture"]
+axiom std.backtrace.Backtrace.capture : Result std.backtrace.Backtrace
 
-/-- [automata_builder::automata::multi_tape_transition::{automata_builder::automata::multi_tape_transition::MultiTapeTransitionsGroup}::_insert_transition]:
-    Source: 'src/automata/multi_tape_transition.rs', lines 248:4-277:5
+/-- [std::backtrace::{impl core::fmt::Display for std::backtrace::Backtrace}::fmt]:
+    Source: '/rustc/library/std/src/backtrace.rs', lines 383:4-383:62
+    Name pattern: [std::backtrace::{core::fmt::Display<std::backtrace::Backtrace>}::fmt]
     Visibility: public -/
-axiom
-  automata.multi_tape_transition.MultiTapeTransitionsGroup._insert_transition
+@[rust_fun
+  "std::backtrace::{core::fmt::Display<std::backtrace::Backtrace>}::fmt"]
+axiom std.backtrace.Backtrace.Insts.CoreFmtDisplay.fmt
   :
-  automata.multi_tape_transition.MultiTapeTransitionsGroup →
-    automata.multi_tape_transition.MultiTapeTransition → Result
-    ((core.result.Result Unit
-    automata.multi_tape_transition.AddTransitionError) ×
-    automata.multi_tape_transition.MultiTapeTransitionsGroup)
+  std.backtrace.Backtrace → core.fmt.Formatter → Result
+    ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
 
-/-- [automata_builder::automata::single_tape_automata::{automata_builder::automata::single_tape_automata::SingleTapeAutomata}::reverse_state_eq_map]:
-    Source: 'src/automata/single_tape_automata.rs', lines 478:4-511:5
+/-- [std::collections::hash::map::{impl core::cmp::PartialEq<std::collections::hash::map::HashMap<K, V, S, A>> for std::collections::hash::map::HashMap<K, V, S, A>}::eq]:
+    Source: '/rustc/library/std/src/collections/hash/map.rs', lines 1455:4-1455:53
+    Name pattern: [std::collections::hash::map::{core::cmp::PartialEq<std::collections::hash::map::HashMap<@K, @V, @S, @A>, std::collections::hash::map::HashMap<@K, @V, @S, @A>>}::eq]
     Visibility: public -/
-axiom automata.single_tape_automata.SingleTapeAutomata.reverse_state_eq_map
-  :
-  indexmap.map.IndexMap Std.U32 automata.terms.Expression
-    std.hash.random.RandomState → Result (core.result.Result
-    automata.single_tape_automata.ProductWriteMap
-    automata.single_tape_automata.SingleTapeAutomataError)
+@[rust_fun
+  "std::collections::hash::map::{core::cmp::PartialEq<std::collections::hash::map::HashMap<@K, @V, @S, @A>, std::collections::hash::map::HashMap<@K, @V, @S, @A>>}::eq"]
+axiom std.collections.hash.map.HashMap.Insts.CoreCmpPartialEqHashMap.eq
+  {K : Type _} {V : Type _} {S : Type _} {A : Type _} {Clause3_Hasher : Type _}
+  (corecmpEqInst : core.cmp.Eq K) (corehashHashInst : core.hash.Hash K)
+  (corecmpPartialEqInst : core.cmp.PartialEq V V) (corehashBuildHasherInst :
+  core.hash.BuildHasher S Clause3_Hasher) :
+  std.collections.hash.map.HashMap K V S A → std.collections.hash.map.HashMap
+    K V S A → Result Bool
+
+/-- [alloc::vec::{impl core::convert::From<&'_0 [T]> for alloc::vec::Vec<T>}::from]:
+    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4467:4-4467:30
+    Name pattern: [alloc::vec::{core::convert::From<alloc::vec::Vec<@T>, &'0 [@T]>}::from]
+    Visibility: public -/
+@[rust_fun
+  "alloc::vec::{core::convert::From<alloc::vec::Vec<@T>, &'0 [@T]>}::from"]
+axiom alloc.vec.Vec.Insts.CoreConvertFromShared0Slice.from
+  {T : Type _} (corecloneCloneInst : core.clone.Clone T) :
+  Slice T → Result (alloc.vec.Vec T)
+
+/-- [indexmap::set::{indexmap::set::IndexSet<T, S>}::len]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set.rs', lines 201:4-201:30
+    Name pattern: [indexmap::set::{indexmap::set::IndexSet<@T, @S>}::len]
+    Visibility: public -/
+@[rust_fun "indexmap::set::{indexmap::set::IndexSet<@T, @S>}::len"]
+def indexmap.set.IndexSet.len
+  {T : Type _} {S : Type _} : indexmap.set.IndexSet T S → Result Std.Usize := fun m => Result.ok (UScalar.ofNatCore (m.elems.length % 2 ^ UScalarTy.Usize.numBits)
+    (Nat.mod_lt _ (pow_pos (by decide) _)))
+
+axiom alloc.string.String.Insts.CoreCmpPartialOrdString.partial_cmp
+  : String → String → Result (Option Ordering)
+
+axiom alloc.string.String.Insts.CoreCmpEq.assert_fields_are_eq
+  : String → Result Unit
+
+axiom alloc.string.String.Insts.CoreCmpOrd.cmp
+  : String → String → Result Ordering
