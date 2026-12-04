@@ -882,10 +882,30 @@ axiom
     Visibility: public -/
 @[rust_fun
   "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::any"]
-axiom core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.any
-  {T : Type _} {F : Type _} (opsfunctionFnMutFTupleSharedATBoolInst :
-  core.ops.function.FnMut F T Bool) :
-  core.slice.iter.Iter T → F → Result (Bool × (core.slice.iter.Iter T))
+/- Modelled: `Iterator::any` runs the predicate on the remaining items and stops at the
+first `true`, threading the closure's state and keeping track of how many items it
+consumed. -/
+def core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.anyAux
+  {T : Type _} {F : Type _} (inst : core.ops.function.FnMut F T Bool) :
+  List T → F → Result (Bool × F × Nat)
+  | [], f => Result.ok (false, f, 0)
+  | x :: xs, f =>
+    Aeneas.Std.bind (inst.call_mut f x) fun pr =>
+      if pr.1 then Result.ok (true, pr.2, 1)
+      else Aeneas.Std.bind
+        (core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.anyAux inst xs pr.2)
+        fun q => Result.ok (q.1, q.2.1, q.2.2 + 1)
+
+@[rust_fun
+  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::any"]
+def core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.any
+  {T : Type _} {F : Type _} (inst : core.ops.function.FnMut F T Bool)
+  (it : core.slice.iter.Iter T) (f : F) :
+  Result (Bool × (core.slice.iter.Iter T)) :=
+  Aeneas.Std.bind
+    (core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.anyAux inst
+      (it.slice.val.drop it.i) f)
+    fun pr => Result.ok (pr.1, { it with i := it.i + pr.2.2 })
 
 /-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a T> for core::slice::iter::Iter<'a, T>}::fold]:
     Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 254:12-256:49; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
@@ -925,10 +945,30 @@ axiom core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.count
     Visibility: public -/
 @[rust_fun
   "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::all"]
-axiom core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.all
-  {T : Type _} {F : Type _} (opsfunctionFnMutFTupleSharedATBoolInst :
-  core.ops.function.FnMut F T Bool) :
-  core.slice.iter.Iter T → F → Result (Bool × (core.slice.iter.Iter T))
+/- Modelled: `Iterator::all` runs the predicate on the remaining items and stops at the
+first `false`, threading the closure's state and keeping track of how many items it
+consumed. -/
+def core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.allAux
+  {T : Type _} {F : Type _} (inst : core.ops.function.FnMut F T Bool) :
+  List T → F → Result (Bool × F × Nat)
+  | [], f => Result.ok (true, f, 0)
+  | x :: xs, f =>
+    Aeneas.Std.bind (inst.call_mut f x) fun pr =>
+      if pr.1 then Aeneas.Std.bind
+        (core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.allAux inst xs pr.2)
+        fun q => Result.ok (q.1, q.2.1, q.2.2 + 1)
+      else Result.ok (false, pr.2, 1)
+
+@[rust_fun
+  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::all"]
+def core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.all
+  {T : Type _} {F : Type _} (inst : core.ops.function.FnMut F T Bool)
+  (it : core.slice.iter.Iter T) (f : F) :
+  Result (Bool × (core.slice.iter.Iter T)) :=
+  Aeneas.Std.bind
+    (core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.allAux inst
+      (it.slice.val.drop it.i) f)
+    fun pr => Result.ok (pr.1, { it with i := it.i + pr.2.2 })
 
 /-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a mut T> for core::slice::iter::IterMut<'a, T>}::position]:
     Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 372:12-374:45; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 369:0-369:81
@@ -2644,10 +2684,13 @@ axiom alloc.vec.Vec.Insts.CoreDefaultDefault.default
     Name pattern: [equivalent::{equivalent::Equivalent<@Q, @K>}::equivalent]
     Visibility: public -/
 @[rust_fun "equivalent::{equivalent::Equivalent<@Q, @K>}::equivalent"]
-axiom equivalent.Equivalent.Blanket.equivalent
+/- Modelled: the blanket impl is `fn equivalent(&self, key: &K) -> bool { self == key.borrow() }`,
+i.e. it borrows the key and compares through the `Eq` instance of the query type. -/
+def equivalent.Equivalent.Blanket.equivalent
   {Q : Type _} {K : Type _} (corecmpEqInst : core.cmp.Eq Q)
-  (coreborrowBorrowInst : core.borrow.Borrow K Q) :
-  Q → K → Result Bool
+  (coreborrowBorrowInst : core.borrow.Borrow K Q) : Q → K → Result Bool :=
+  fun q k => Aeneas.Std.bind (coreborrowBorrowInst.borrow k) fun q' =>
+    corecmpEqInst.partialEqInst.eq q q'
 
 /-- [indexmap::map::core::entry::{indexmap::map::core::entry::Entry<'a, K, V>}::or_insert_with]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/core/entry.rs', lines 71:4-73:25
