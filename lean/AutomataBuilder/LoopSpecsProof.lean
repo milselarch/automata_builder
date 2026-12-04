@@ -56,6 +56,14 @@ theorem remaining_eq_nil_of_ge {T : Type _} {it : core.slice.iter.Iter T}
   simp only [remaining]
   exact List.drop_eq_nil_of_le (by simpa using Nat.le_of_not_lt h)
 
+/-- A non-exhausted iterator's remaining list starts with the element it is about to
+yield. -/
+theorem remaining_cons {T : Type _} (it : core.slice.iter.Iter T)
+    (h : it.i < it.slice.len) :
+    remaining it = it.slice[it.i] :: remaining { slice := it.slice, i := it.i + 1 } := by
+  simp only [remaining]
+  exact List.drop_eq_getElem_cons (by simpa using h)
+
 /-- A non-exhausted iterator has remaining elements. -/
 theorem remaining_length_pos {T : Type _} (it : core.slice.iter.Iter T)
     (h : it.i < it.slice.len) : 0 < (remaining it).length := by
