@@ -1584,10 +1584,11 @@ axiom
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{core::default::Default<alloc::collections::btree::map::BTreeMap<@K, @V, alloc::alloc::Global>>}::default"]
-axiom
+def
   alloc.collections.btree.map.BTreeMapKVGlobal.Insts.CoreDefaultDefault.default
   (K : Type _) (V : Type _) :
-  Result (alloc.collections.btree.map.BTreeMap K V alloc.alloc.Global)
+  Result (alloc.collections.btree.map.BTreeMap K V alloc.alloc.Global) :=
+  Result.ok { entries := [] }
 
 /-- [alloc::collections::btree::map::{impl core::cmp::PartialEq<alloc::collections::btree::map::BTreeMap<K, V, A>> for alloc::collections::btree::map::BTreeMap<K, V, A>}::eq]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 2615:4-2615:51
