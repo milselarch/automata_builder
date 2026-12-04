@@ -19,6 +19,7 @@ which is opaque, so that branch is stated as "any `ok` result has that shape".
 import AutomataBuilder.RemapContainerSpecs
 import AutomataBuilder.RemapSpecs
 import AutomataBuilder.LoopSpecsProof
+import AutomataBuilder.CloneSpecs
 
 set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 1000000
@@ -27,7 +28,7 @@ open Aeneas Aeneas.Std automata_builder
 open AutomataBuilder.ContainersAeneas AutomataBuilder.KeyEqSpecs
 open AutomataBuilder.BTreeEntrySpecs
 open AutomataBuilder.IndexMapSpecs AutomataBuilder.RemapContainerSpecs
-open AutomataBuilder.LoopSpecs AutomataBuilder.RemapSpecs
+open AutomataBuilder.LoopSpecs AutomataBuilder.RemapSpecs AutomataBuilder.CloneSpecs
 
 namespace AutomataBuilder.InsertOverlapPathSpecs
 
@@ -292,5 +293,106 @@ def normalRes
   (core.result.Result.Ok (some c), bs, bs1,
     { entries := (insertEq pathEq path c im.entries).2 },
     { entries := (insertEq (fun a b : Std.U32 => decide (a = b)) c path hm.entries).2 })
+
+end AutomataBuilder.InsertOverlapPathSpecs
+
+namespace AutomataBuilder.InsertOverlapPathSpecs
+
+namespace AutomataBuilder.InsertOverlapPathSpecs
+
+/-! ## The three branch computations -/
+
+/-- The halt-path branch computes `haltRes`. -/
+theorem halt_branch_eq
+    (bs bs1 : alloc.collections.btree.set.BTreeSet
+      (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global)
+    (im : indexmap.map.IndexMap (alloc.vec.Vec automata.terms_multitape.MultiTapeState) Std.U32
+      std.hash.random.RandomState)
+    (hm : std.collections.hash.map.HashMap Std.U32
+      (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
+      std.hash.random.RandomState alloc.alloc.Global)
+    (path : alloc.vec.Vec automata.terms_multitape.MultiTapeState) :
+    (do let (_, bs2) ← alloc.collections.btree.set.BTreeSet.insert
+          alloc.alloc.Global.Insts.CoreAllocAllocatorClone pathOrd bs1 path
+        Result.ok (core.result.Result.Ok (some automata.rule_generator.HALT_STATE),
+          bs, bs2, im, hm)) = Result.ok (haltRes bs bs1 im hm path) := by
+  rw [btreeSet_insert_path]
+  simp only [Aeneas.Std.bind_ok]
+  rfl
+
+/-- The void-path branch computes `voidRes`. -/
+theorem void_branch_eq
+    (bs bs1 : alloc.collections.btree.set.BTreeSet
+      (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global)
+    (im : indexmap.map.IndexMap (alloc.vec.Vec automata.terms_multitape.MultiTapeState) Std.U32
+      std.hash.random.RandomState)
+    (hm : std.collections.hash.map.HashMap Std.U32
+      (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
+      std.hash.random.RandomState alloc.alloc.Global)
+    (path : alloc.vec.Vec automata.terms_multitape.MultiTapeState) :
+    (do let (_, bs2) ← alloc.collections.btree.set.BTreeSet.insert
+          alloc.alloc.Global.Insts.CoreAllocAllocatorClone pathOrd bs path
+        Result.ok (core.result.Result.Ok (some automata.rule_generator.VOID_STATE),
+          bs2, bs1, im, hm)) = Result.ok (voidRes bs bs1 im hm path) := by
+  rw [btreeSet_insert_path]
+  simp only [Aeneas.Std.bind_ok]
+  rfl
+
+/-- The normal-path branch computes `normalRes` at the counter it fetched. -/
+theorem normal_branch_eq
+    (v : alloc.vec.Vec Std.U16) (i : Std.U32)
+    (bs bs1 : alloc.collections.btree.set.BTreeSet
+      (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global)
+    (im : indexmap.map.IndexMap (alloc.vec.Vec automata.terms_multitape.MultiTapeState) Std.U32
+      std.hash.random.RandomState)
+    (hm : std.collections.hash.map.HashMap Std.U32
+      (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
+      std.hash.random.RandomState alloc.alloc.Global)
+    (path : alloc.vec.Vec automata.terms_multitape.MultiTapeState) (c : Std.U32)
+    (hc : automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end
+      (remapOf v i bs bs1 im hm) = Result.ok c) :
+    (do let new_tape_state ←
+          automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end
+            (remapOf v i bs bs1 im hm)
+        let v1 ← alloc.vec.CloneVec.clone
+          automata.terms_multitape.MultiTapeState.Insts.CoreCloneClone path
+        let (_, im1) ← indexmap.map.IndexMap.insert
+          (alloc.vec.Vec.Insts.CoreHashHash alloc.alloc.Global
+            automata.terms_multitape.MultiTapeState.Insts.CoreHashHash)
+          (alloc.vec.Vec.Insts.CoreCmpEq alloc.alloc.Global
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpEq)
+          std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+          im v1 new_tape_state
+        let (_, hm1) ← std.collections.hash.map.HashMap.insert core.cmp.EqU32
+          U32.Insts.CoreHashHash
+          std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+          hm new_tape_state path
+        Result.ok (core.result.Result.Ok (some new_tape_state), bs, bs1, im1, hm1)) =
+      Result.ok (normalRes bs bs1 im hm path c) := by
+  rw [hc]
+  simp only [Aeneas.Std.bind_ok]
+  rw [cloneVec_mtState_id]
+  simp only [Aeneas.Std.bind_ok]
+  rw [indexmap_insert_path]
+  simp only [Aeneas.Std.bind_ok]
+  rw [hashmap_insert_path]
+  simp only [Aeneas.Std.bind_ok]
+  rfl
+
+end AutomataBuilder.InsertOverlapPathSpecs
+
+namespace AutomataBuilder.InsertOverlapPathSpecs
+
+/-- One step of the slice iterator, as an existential (so that the successor iterator and
+the yielded element are *variables*: this keeps `iter.slice[iter.i]`, and its `GetElem` proof,
+out of the goals downstream — see the notes in `summaries/claim2_loop_specs_state.md`). -/
+theorem next_exists (iter : core.slice.iter.Iter automata.terms_multitape.MultiTapeState) :
+    ∃ (o : Option automata.terms_multitape.MultiTapeState)
+      (it' : core.slice.iter.Iter automata.terms_multitape.MultiTapeState),
+      core.slice.iter.IteratorSliceIter.next iter = Result.ok (o, it') := by
+  by_cases hlt : iter.i < iter.slice.len
+  · exact ⟨some iter.slice[iter.i], { slice := iter.slice, i := iter.i + 1 }, by
+      rw [core.slice.iter.IteratorSliceIter.next, dite_eq_left hlt]⟩
+  · exact ⟨none, iter, by rw [core.slice.iter.IteratorSliceIter.next, dite_eq_right hlt]⟩
 
 end AutomataBuilder.InsertOverlapPathSpecs
