@@ -145,3 +145,41 @@ theorem entryBack_vacant {K V A : Type _} (k : K) (es : List (K × V)) :
       { entries := es } := rfl
 
 end AutomataBuilder.BTreeEntrySpecs
+
+/-! ## §4 The composite insert of the states map -/
+
+namespace AutomataBuilder.BTreeEntrySpecs
+
+/-- **`MultiTapeStatesMap::insert` at the level of the binding list.**  Looking the tape
+number up through `entryIndexBy`: an absent tape gets a fresh one-element set appended, a
+present one keeps its position and gets the state added to its set. -/
+theorem multiTapeStatesMap_insert_eq (m : automata.tape_overlaps.MultiTapeStatesMap)
+    (tape_no : Std.U16) (cell : Std.U32) :
+    automata.tape_overlaps.MultiTapeStatesMap.insert m tape_no cell =
+      Result.ok { whitelist := { entries :=
+        (match entryIndexBy eqU16 tape_no m.whitelist.entries with
+        | none => m.whitelist.entries ++
+            [(tape_no, { elems := (setInsertBy eqU32 cell []).2 })]
+        | some p => m.whitelist.entries.set p.2
+            (tape_no, { elems := (setInsertBy eqU32 cell p.1.elems).2 }) :
+          List (Std.U16 × alloc.collections.btree.set.BTreeSet Std.U32 alloc.alloc.Global)) } } := by
+  unfold automata.tape_overlaps.MultiTapeStatesMap.insert
+  rw [btree_entry_eq alloc.alloc.Global.Insts.CoreAllocAllocatorClone core.cmp.OrdU16
+    totalOrd_u16 eqU16 cmpEq_u16]
+  simp only [Aeneas.Std.bind_ok]
+  cases h : entryIndexBy eqU16 tape_no m.whitelist.entries with
+  | none =>
+    simp [h, alloc.collections.btree.map.entry.Entry.or_default,
+      alloc.collections.btree.set.BTreeSetTGlobal.Insts.CoreDefaultDefault,
+      alloc.collections.btree.set.BTreeSetTGlobal.Insts.CoreDefaultDefault.default,
+      btreeSet_insert_eq alloc.alloc.Global.Insts.CoreAllocAllocatorClone core.cmp.OrdU32
+        totalOrd_u32 eqU32 cmpEq_u32,
+      entryBack_vacant, Aeneas.Std.bind_ok]
+  | some p =>
+    obtain ⟨bs, idx⟩ := p
+    simp [h, alloc.collections.btree.map.entry.Entry.or_default,
+      btreeSet_insert_eq alloc.alloc.Global.Insts.CoreAllocAllocatorClone core.cmp.OrdU32
+        totalOrd_u32 eqU32 cmpEq_u32,
+      entryBack_occupied, Aeneas.Std.bind_ok]
+
+end AutomataBuilder.BTreeEntrySpecs
