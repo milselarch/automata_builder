@@ -77,6 +77,7 @@ def remaining {T : Type _} (it : core.slice.iter.Iter T) : List T :=
 slice onto the accumulator, so the result has the accumulator's length plus the
 number of remaining elements. Stated here as the first loop-specification target;
 the proof is the `dspec_induction` exercise described in the module header. -/
+-- Proved (as `transitionForComboLoop1_length_spec`) in `LoopSpecsProof.lean`.
 def transitionForComboLoop1Spec : Prop :=
   ∀ (iter : core.slice.iter.Iter automata.terms.Term)
     (acc : alloc.vec.Vec automata.terms.Term),
