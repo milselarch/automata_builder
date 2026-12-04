@@ -128,14 +128,33 @@ theorem btree_containsKey_eq {K V A : Type _} (allocInst : core.alloc.AllocatorC
 
 /-! ## §4 The concrete key orders -/
 
+/-- Value equality on `u16` keys. -/
+abbrev eqU16 : Std.U16 → Std.U16 → Bool := fun a b => decide (a.val = b.val)
+
+/-- Value equality on `i64` keys. -/
+abbrev eqI64 : Std.I64 → Std.I64 → Bool := fun a b => decide (a.val = b.val)
+
+/-- Value equality on `u32` keys/elements. -/
+abbrev eqU32 : Std.U32 → Std.U32 → Bool := fun a b => decide (a.val = b.val)
+
 /-- `u16` value equality agrees with its `Ord` instance. -/
-theorem cmpEq_u16 : CmpEq core.cmp.OrdU16 (fun a b : Std.U16 => decide (a.val = b.val)) := by
+theorem cmpEq_u16 : CmpEq core.cmp.OrdU16 eqU16 := by
   intro a b
   simp [liftFun2, core.cmp.impls.OrdU16.cmp, compareOfLessAndEq]
 
 /-- `i64` value equality agrees with its `Ord` instance. -/
-theorem cmpEq_i64 : CmpEq core.cmp.OrdI64 (fun a b : Std.I64 => decide (a.val = b.val)) := by
+theorem cmpEq_i64 : CmpEq core.cmp.OrdI64 eqI64 := by
   intro a b
   simp [liftFun2, core.cmp.impls.OrdI64.cmp, compareOfLessAndEq]
+
+/-- `u32` value equality agrees with its `Ord` instance. -/
+theorem cmpEq_u32 : CmpEq core.cmp.OrdU32 eqU32 := by
+  intro a b
+  simp [liftFun2, core.cmp.impls.OrdU32.cmp, compareOfLessAndEq]
+
+/-- Every comparison of `u32` returns a value. -/
+theorem totalOrd_u32 : TotalOrd Std.U32 core.cmp.OrdU32 := by
+  intro a b
+  exact ⟨compare a.val b.val, by simp [core.cmp.OrdU32, liftFun2, core.cmp.impls.OrdU32.cmp]⟩
 
 end AutomataBuilder.MapSpecs

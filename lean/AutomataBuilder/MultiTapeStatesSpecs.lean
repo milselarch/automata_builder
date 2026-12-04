@@ -16,9 +16,6 @@ open AutomataBuilder.ContainersAeneas AutomataBuilder.MapSpecs AutomataBuilder.C
 
 namespace AutomataBuilder.MultiTapeStatesSpecs
 
-/-- The boolean equality used for `u16` keys. -/
-abbrev eqU16 : Std.U16 → Std.U16 → Bool := fun a b => decide (a.val = b.val)
-
 /-- The remaining bindings of a `BTreeMap` iterator. -/
 def remainBT {K V : Type _} (it : alloc.collections.btree.map.Iter K V) : List (K × V) := it.entries
 
