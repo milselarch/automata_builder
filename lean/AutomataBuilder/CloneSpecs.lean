@@ -117,4 +117,39 @@ theorem tapeOverlaps_clone_id (t : automata.tape_overlaps.TapeOverlaps) :
     alloc.alloc.Global.Insts.CoreAllocAllocatorClone multiTapeState_clone_id hinner]
   simp
 
+/-! ## Value forms (for rewriting, not for `step`)
+
+`vec_clone_spec` above is a `dspec`; the remap loop needs the *value* form so that the
+cloned path can be identified with the original one (`IndexMap::insert` stores the clone).
+-/
+
+/-- `List::clone` is the identity for an identity element clone. -/
+theorem list_clone_id {T : Type _} (clone : T → Result T) (h : ∀ x, clone x = Result.ok x) :
+    ∀ l : List T, List.clone clone l = Result.ok ⟨l, rfl⟩ := by
+  intro l
+  induction l with
+  | nil => simp [List.clone, List.mapM_with_length, pure_tc_eq]
+  | cons a t ih =>
+    rw [List.clone] at ih
+    simp only [List.clone, List.mapM_with_length, ih, Aeneas.Std.bind_ok, bind_tc_ok,
+      h a, pure_tc_eq]
+
+/-- `Slice::clone` is the identity for an identity element clone. -/
+theorem slice_clone_id {T : Type _} (clone : T → Result T) (h : ∀ x, clone x = Result.ok x)
+    (s : Slice T) : Slice.clone clone s = Result.ok s := by
+  simp only [Slice.clone, list_clone_id clone h, Aeneas.Std.bind_ok, bind_tc_ok]
+  simp
+
+/-- `Vec::clone` is the identity for an identity element clone. -/
+theorem vec_clone_id {T : Type _} (inst : core.clone.Clone T) (h : ∀ x, inst.clone x = Result.ok x)
+    (v : alloc.vec.Vec T) : alloc.vec.CloneVec.clone inst v = Result.ok v := by
+  simp only [alloc.vec.CloneVec.clone, slice_clone_id inst.clone h, Aeneas.Std.bind_ok,
+    bind_tc_ok]
+
+/-- `Vec::clone` of a state path is the identity. -/
+theorem cloneVec_mtState_id (v : alloc.vec.Vec automata.terms_multitape.MultiTapeState) :
+    alloc.vec.CloneVec.clone automata.terms_multitape.MultiTapeState.Insts.CoreCloneClone v =
+      Result.ok v :=
+  vec_clone_id _ multiTapeState_clone_id v
+
 end AutomataBuilder.CloneSpecs
