@@ -218,3 +218,79 @@ def insertOverlapPathLoopSpecOk
                 (insertEq (fun a b : Std.U32 => decide (a = b)) c path hm.entries).2 })))
 
 end AutomataBuilder.InsertOverlapPathSpecs
+
+namespace AutomataBuilder.InsertOverlapPathSpecs
+
+/-! ## The result tuples of the three classification cases -/
+
+/-- A halt path's result. -/
+def haltRes
+    (bs bs1 : alloc.collections.btree.set.BTreeSet
+      (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global)
+    (im : indexmap.map.IndexMap (alloc.vec.Vec automata.terms_multitape.MultiTapeState) Std.U32
+      std.hash.random.RandomState)
+    (hm : std.collections.hash.map.HashMap Std.U32
+      (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
+      std.hash.random.RandomState alloc.alloc.Global)
+    (path : alloc.vec.Vec automata.terms_multitape.MultiTapeState) :
+    core.result.Result (Option Std.U32) String ×
+      alloc.collections.btree.set.BTreeSet
+        (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global ×
+      alloc.collections.btree.set.BTreeSet
+        (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global ×
+      indexmap.map.IndexMap (alloc.vec.Vec automata.terms_multitape.MultiTapeState) Std.U32
+        std.hash.random.RandomState ×
+      std.collections.hash.map.HashMap Std.U32
+        (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
+        std.hash.random.RandomState alloc.alloc.Global :=
+  (core.result.Result.Ok (some automata.rule_generator.HALT_STATE), bs,
+    { elems := (setInsertBy pathEq path bs1.elems).2 }, im, hm)
+
+/-- A void path's result. -/
+def voidRes
+    (bs bs1 : alloc.collections.btree.set.BTreeSet
+      (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global)
+    (im : indexmap.map.IndexMap (alloc.vec.Vec automata.terms_multitape.MultiTapeState) Std.U32
+      std.hash.random.RandomState)
+    (hm : std.collections.hash.map.HashMap Std.U32
+      (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
+      std.hash.random.RandomState alloc.alloc.Global)
+    (path : alloc.vec.Vec automata.terms_multitape.MultiTapeState) :
+    core.result.Result (Option Std.U32) String ×
+      alloc.collections.btree.set.BTreeSet
+        (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global ×
+      alloc.collections.btree.set.BTreeSet
+        (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global ×
+      indexmap.map.IndexMap (alloc.vec.Vec automata.terms_multitape.MultiTapeState) Std.U32
+        std.hash.random.RandomState ×
+      std.collections.hash.map.HashMap Std.U32
+        (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
+        std.hash.random.RandomState alloc.alloc.Global :=
+  (core.result.Result.Ok (some automata.rule_generator.VOID_STATE),
+    { elems := (setInsertBy pathEq path bs.elems).2 }, bs1, im, hm)
+
+/-- A normal path's result, at a given counter. -/
+def normalRes
+    (bs bs1 : alloc.collections.btree.set.BTreeSet
+      (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global)
+    (im : indexmap.map.IndexMap (alloc.vec.Vec automata.terms_multitape.MultiTapeState) Std.U32
+      std.hash.random.RandomState)
+    (hm : std.collections.hash.map.HashMap Std.U32
+      (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
+      std.hash.random.RandomState alloc.alloc.Global)
+    (path : alloc.vec.Vec automata.terms_multitape.MultiTapeState) (c : Std.U32) :
+    core.result.Result (Option Std.U32) String ×
+      alloc.collections.btree.set.BTreeSet
+        (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global ×
+      alloc.collections.btree.set.BTreeSet
+        (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global ×
+      indexmap.map.IndexMap (alloc.vec.Vec automata.terms_multitape.MultiTapeState) Std.U32
+        std.hash.random.RandomState ×
+      std.collections.hash.map.HashMap Std.U32
+        (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
+        std.hash.random.RandomState alloc.alloc.Global :=
+  (core.result.Result.Ok (some c), bs, bs1,
+    { entries := (insertEq pathEq path c im.entries).2 },
+    { entries := (insertEq (fun a b : Std.U32 => decide (a = b)) c path hm.entries).2 })
+
+end AutomataBuilder.InsertOverlapPathSpecs
