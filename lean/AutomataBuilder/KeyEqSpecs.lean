@@ -152,3 +152,47 @@ theorem vecEq_eqList {T : Type _} (inst : core.cmp.PartialEq T T) (eq : T → T 
     rw [this]
 
 end AutomataBuilder.KeyEqSpecs
+namespace AutomataBuilder.KeyEqSpecs
+
+/-! ## §5 The instantiations used by the remap -/
+
+/-- The `Vec MultiTapeState` `Eq` instance computes `eqList mtStateBEq`. -/
+theorem vecMTState_eq (v0 v1 : alloc.vec.Vec automata.terms_multitape.MultiTapeState) :
+    (alloc.vec.Vec.Insts.CoreCmpEq alloc.alloc.Global
+        automata.terms_multitape.MultiTapeState.Insts.CoreCmpEq).partialEqInst.eq v0 v1 =
+      Result.ok (eqList mtStateBEq v0.val v1.val) :=
+  vecEq_eqList _ mtStateBEq mtState_eq mtStateBEq_iff v0 v1
+
+/-- `eqList mtStateBEq` decides `Vec MultiTapeState` equality. -/
+theorem eqList_mtState_iff {l₁ l₂ : List automata.terms_multitape.MultiTapeState} :
+    eqList mtStateBEq l₁ l₂ = true ↔ l₁ = l₂ :=
+  eqList_iff mtStateBEq mtStateBEq_iff l₁ l₂
+
+end AutomataBuilder.KeyEqSpecs
+namespace AutomataBuilder.KeyEqSpecs
+
+/-! ## §6 The `Equivalent` instance used by `contains_key` -/
+
+/-- For an identity borrow, the blanket `Equivalent` instance is just the `Eq` instance of
+the query type. -/
+theorem blanket_equivalent_eq {Q : Type _} (ei : core.cmp.Eq Q) (bi : core.borrow.Borrow Q Q)
+    (hb : ∀ k : Q, bi.borrow k = Result.ok k) (eq : Q → Q → Bool)
+    (h : ∀ (q k : Q), ei.partialEqInst.eq q k = Result.ok (eq q k)) (q k : Q) :
+    (equivalent.Equivalent.Blanket ei bi).equivalent q k = Result.ok (eq q k) := by
+  simp only [equivalent.Equivalent.Blanket, equivalent.Equivalent.Blanket.equivalent,
+    hb, Aeneas.Std.bind_ok, h]
+
+/-- The `Equivalent` instance of the remap's `IndexMap` (key `Vec MultiTapeState`, query
+`Vec MultiTapeState`) is `eqList mtStateBEq`. -/
+theorem remap_equivalent_eq (q k : alloc.vec.Vec automata.terms_multitape.MultiTapeState) :
+    (equivalent.Equivalent.Blanket
+        (alloc.vec.Vec.Insts.CoreCmpEq alloc.alloc.Global
+          automata.terms_multitape.MultiTapeState.Insts.CoreCmpEq)
+        (core.borrow.Borrow.Blanket (alloc.vec.Vec
+          automata.terms_multitape.MultiTapeState))).equivalent q k =
+      Result.ok (eqList mtStateBEq q.val k.val) := by
+  refine blanket_equivalent_eq _ _ ?_ _ (fun a b => vecMTState_eq a b) q k
+  intro k'
+  rfl
+
+end AutomataBuilder.KeyEqSpecs
