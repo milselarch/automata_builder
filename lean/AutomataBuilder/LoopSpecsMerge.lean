@@ -71,4 +71,49 @@ theorem merge_loop_length_spec :
     have hnil : remaining iter = [] := remaining_eq_nil_of_ge hge
     simp [hnil]
 
+/-- The merge loop, **content version**: the accumulator ends up as the initial overlaps
+followed by the stored overlaps of every remaining FSM state (the clones are the identity). -/
+theorem merge_loop_content_spec :
+    ∀ (iter : core.slice.iter.Iter automata.tape_overlaps_fsm.TapeOverlapsFSMState)
+      (overlaps : alloc.vec.Vec automata.tape_overlaps.TapeOverlaps),
+      overlaps.val.length + (remaining iter).length ≤ Usize.max →
+      Std.WP.dspec
+        (automata.tape_overlaps_fsm.TapeOverlapsFSM.merge_loop iter overlaps)
+        (fun res => res.val = overlaps.val ++
+          (remaining iter).map (fun s => s.tape_overlaps)) := by
+  dspec_induction automata.tape_overlaps_fsm.TapeOverlapsFSM.merge_loop
+  intros f hf iter overlaps hbound
+  simp only
+  simp only [core.slice.iter.IteratorSliceIter.next]
+  split
+  · rename_i hlt
+    have hpos := remaining_length_pos iter hlt
+    simp
+    step
+    step
+    step
+    cases hd : remaining iter with
+    | nil => simp [hd] at hpos
+    | cons a l =>
+      have hb : (remaining iter).length = l.length + 1 := by rw [hd]; rfl
+      have hbound' : overlaps1.val.length +
+          (remaining ({ slice := iter.slice, i := iter.i + 1 } :
+            core.slice.iter.Iter automata.tape_overlaps_fsm.TapeOverlapsFSMState)).length
+          ≤ Usize.max := by
+        rw [overlaps1_post, remaining_succ, hd]
+        simp
+        omega
+      refine Std.WP.dspec_mono
+        (hf { slice := iter.slice, i := iter.i + 1 } overlaps1 hbound') ?_
+      intro x hx
+      rw [overlaps1_post, remaining_succ, hd] at hx
+      have hcons := remaining_cons iter hlt
+      rw [hd] at hcons
+      simp only [List.cons.injEq] at hcons
+      rw [hcons.1, hx]
+      simp [to_post, to1_post, List.map_cons, List.append_assoc]
+  · rename_i hge
+    have hnil : remaining iter = [] := remaining_eq_nil_of_ge hge
+    simp [hnil]
+
 end AutomataBuilder.LoopSpecs
