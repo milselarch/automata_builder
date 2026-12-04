@@ -2225,10 +2225,11 @@ axiom
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{core::default::Default<alloc::collections::btree::set::BTreeSet<@T, alloc::alloc::Global>>}::default"]
-axiom
+def
   alloc.collections.btree.set.BTreeSetTGlobal.Insts.CoreDefaultDefault.default
   (T : Type _) :
-  Result (alloc.collections.btree.set.BTreeSet T alloc.alloc.Global)
+  Result (alloc.collections.btree.set.BTreeSet T alloc.alloc.Global) :=
+  Result.ok { elems := [] }
 
 /-- [alloc::collections::btree::set::{impl core::fmt::Debug for alloc::collections::btree::set::BTreeSet<T, A>}::fmt]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 1749:4-1749:60
