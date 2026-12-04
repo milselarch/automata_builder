@@ -261,7 +261,8 @@ axiom Shared0T.Insts.CoreHashHash.hash
     Name pattern: [core::hint::must_use]
     Visibility: public -/
 @[rust_fun "core::hint::must_use"]
-axiom core.hint.must_use {T : Type _} : T → Result T
+/- Modelled: `core::hint::must_use` is the identity. -/
+def core.hint.must_use {T : Type _} (x : T) : Result T := Result.ok x
 
 /-- [core::iter::traits::iterator::Iterator::sum]:
     Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 3689:4-3692:35
