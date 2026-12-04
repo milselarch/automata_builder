@@ -2666,9 +2666,24 @@ axiom alloc.vec.Vec.Insts.CoreCmpPartialOrdVec.partial_cmp
     Name pattern: [alloc::vec::{core::cmp::Ord<alloc::vec::Vec<@T>>}::cmp]
     Visibility: public -/
 @[rust_fun "alloc::vec::{core::cmp::Ord<alloc::vec::Vec<@T>>}::cmp"]
-axiom alloc.vec.Vec.Insts.CoreCmpOrd.cmp
+/- Modelled: `Ord for Vec` is the lexicographic order on the elements (the `slice`
+comparison of the standard library). -/
+def alloc.vec.Vec.Insts.CoreCmpOrd.cmpAux
+  {T : Type _} (cmp : T → T → Result Ordering) :
+  List T → List T → Result Ordering
+  | [], [] => Result.ok Ordering.eq
+  | [], _ :: _ => Result.ok Ordering.lt
+  | _ :: _, [] => Result.ok Ordering.gt
+  | x :: xs, y :: ys =>
+    Aeneas.Std.bind (cmp x y) fun o =>
+      match o with
+      | Ordering.eq => alloc.vec.Vec.Insts.CoreCmpOrd.cmpAux cmp xs ys
+      | o => Result.ok o
+
+def alloc.vec.Vec.Insts.CoreCmpOrd.cmp
   {T : Type _} (A : Type _) (corecmpOrdInst : core.cmp.Ord T) :
-  alloc.vec.Vec T → alloc.vec.Vec T → Result Ordering
+  alloc.vec.Vec T → alloc.vec.Vec T → Result Ordering :=
+  fun v0 v1 => alloc.vec.Vec.Insts.CoreCmpOrd.cmpAux corecmpOrdInst.cmp v0.val v1.val
 
 /-- [alloc::vec::{impl core::default::Default for alloc::vec::Vec<T>}::default]:
     Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4417:4-4417:26
