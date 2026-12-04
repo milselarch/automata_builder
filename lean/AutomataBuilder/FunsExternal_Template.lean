@@ -785,9 +785,13 @@ axiom core.option.OptionShared0T.cloned
     Visibility: public -/
 @[rust_fun
   "core::option::{core::clone::Clone<core::option::Option<@T>>}::clone"]
-axiom core.option.Option.Insts.CoreCloneClone.clone
+def core.option.Option.Insts.CoreCloneClone.clone
   {T : Type _} (cloneCloneInst : core.clone.Clone T) :
   Option T → Result (Option T)
+  | Option.none => Result.ok Option.none
+  | Option.some x => do
+    let x1 ← cloneCloneInst.clone x
+    Result.ok (Option.some x1)
 
 /-- [core::option::{impl core::default::Default for core::option::Option<T>}::default]:
     Source: '/rustc/library/core/src/option.rs', lines 2314:4-2314:29
@@ -1203,11 +1207,15 @@ axiom std.collections.hash.map.HashMap.Insts.CoreOpsIndexIndexShared0QV.index
     Visibility: public -/
 @[rust_fun
   "std::collections::hash::map::{core::iter::traits::iterator::Iterator<std::collections::hash::map::Iter<'a, @K, @V>, (&'a @K, &'a @V)>}::next"]
-axiom
+def
   std.collections.hash.map.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next
   {K : Type _} {V : Type _} :
   std.collections.hash.map.Iter K V → Result ((Option (K × V)) ×
-    (std.collections.hash.map.Iter K V))
+    (std.collections.hash.map.Iter K V)) :=
+  fun it =>
+    match it.entries with
+    | [] => Result.ok (none, { entries := [] })
+    | x :: rest => Result.ok (some x, { entries := rest })
 
 /-- [std::collections::hash::map::{std::collections::hash::map::Entry<'a, K, V, A>}::or_insert]:
     Source: '/rustc/library/std/src/collections/hash/map.rs', lines 2515:4-2515:51
@@ -2332,11 +2340,23 @@ axiom equivalent.Equivalent.Blanket.equivalent
     Visibility: public -/
 @[rust_fun
   "indexmap::map::core::entry::{indexmap::map::core::entry::Entry<'a, @K, @V>}::or_insert_with"]
-axiom indexmap.map.core.entry.Entry.or_insert_with
+def indexmap.map.core.entry.Entry.or_insert_with
   {K : Type _} {V : Type _} {F : Type _} (coreopsfunctionFnOnceFTupleVInst :
   core.ops.function.FnOnce F Unit V) :
   indexmap.map.core.entry.Entry K V → F → Result (V × (V →
-    indexmap.map.core.entry.Entry K V))
+    indexmap.map.core.entry.Entry K V)) := fun e f =>
+    match e with
+    | .Vacant ve =>
+        Aeneas.Std.bind (coreopsfunctionFnOnceFTupleVInst.call_once f ()) fun v =>
+          Result.ok (v, fun v' =>
+            indexmap.map.core.entry.Entry.Vacant
+              (indexmap.map.core.entry.VacantEntry.mk ve.key
+                (ve.entries ++ [(ve.key, v')])))
+    | .Occupied oe =>
+        Result.ok (oe.value, fun v' =>
+          indexmap.map.core.entry.Entry.Occupied
+            (indexmap.map.core.entry.OccupiedEntry.mk oe.key v'
+              (oe.entries.set oe.idx (oe.key, v')) oe.idx))
 
 /-- [indexmap::map::core::entry::{indexmap::map::core::entry::Entry<'a, K, V>}::or_default]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/core/entry.rs', lines 123:4-125:19
@@ -2344,10 +2364,22 @@ axiom indexmap.map.core.entry.Entry.or_insert_with
     Visibility: public -/
 @[rust_fun
   "indexmap::map::core::entry::{indexmap::map::core::entry::Entry<'a, @K, @V>}::or_default"]
-axiom indexmap.map.core.entry.Entry.or_default
+def indexmap.map.core.entry.Entry.or_default
   {K : Type _} {V : Type _} (coredefaultDefaultInst : core.default.Default V) :
   indexmap.map.core.entry.Entry K V → Result (V × (V →
-    indexmap.map.core.entry.Entry K V))
+    indexmap.map.core.entry.Entry K V)) := fun e =>
+    match e with
+    | .Vacant ve =>
+        Aeneas.Std.bind coredefaultDefaultInst.default fun v =>
+          Result.ok (v, fun v' =>
+            indexmap.map.core.entry.Entry.Vacant
+              (indexmap.map.core.entry.VacantEntry.mk ve.key
+                (ve.entries ++ [(ve.key, v')])))
+    | .Occupied oe =>
+        Result.ok (oe.value, fun v' =>
+          indexmap.map.core.entry.Entry.Occupied
+            (indexmap.map.core.entry.OccupiedEntry.mk oe.key v'
+              (oe.entries.set oe.idx (oe.key, v')) oe.idx))
 
 /-- [indexmap::map::iter::{impl core::iter::traits::collect::IntoIterator<(&'a K, &'a V), indexmap::map::iter::Iter<'a, K, V>> for &'a indexmap::map::IndexMap<K, V, S>}::into_iter]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/iter.rs', lines 14:4-14:40
