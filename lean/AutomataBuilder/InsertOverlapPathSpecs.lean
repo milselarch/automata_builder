@@ -396,3 +396,11 @@ theorem next_exists (iter : core.slice.iter.Iter automata.terms_multitape.MultiT
   · exact ⟨none, iter, by rw [core.slice.iter.IteratorSliceIter.next, dite_eq_right hlt]⟩
 
 end AutomataBuilder.InsertOverlapPathSpecs
+
+namespace AutomataBuilder.InsertOverlapPathSpecs
+
+end AutomataBuilder.InsertOverlapPathSpecs
+
+namespace AutomataBuilder.InsertOverlapPathSpecs
+
+end AutomataBuilder.InsertOverlapPathSpecs
