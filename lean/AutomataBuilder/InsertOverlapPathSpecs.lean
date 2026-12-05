@@ -400,7 +400,3 @@ end AutomataBuilder.InsertOverlapPathSpecs
 namespace AutomataBuilder.InsertOverlapPathSpecs
 
 end AutomataBuilder.InsertOverlapPathSpecs
-
-namespace AutomataBuilder.InsertOverlapPathSpecs
-
-end AutomataBuilder.InsertOverlapPathSpecs
