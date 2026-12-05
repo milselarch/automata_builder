@@ -661,4 +661,46 @@ theorem insert_overlap_path_spec
           obtain ⟨c, hc, hpc⟩ := h3 hhalt' hvoid'
           exact ⟨c, hc, by rw [classify_apply_normal self path c hhalt' hvoid', hpc, pack, normalRes]; rfl⟩
 
+/-- The remap after processing one path, at a fresh counter. -/
+noncomputable def stepRemap (self : MP) (path : MPV) (c : Std.U32) : MP :=
+  if containsEq pathEq path self.tape_state_path_remap.entries = true then self
+  else applyClassify self path c
+
+/-- The relational fold the remap-states loop computes. -/
+inductive RemapFold : MP → List MPV → MP → Prop where
+  | nil (m : MP) : RemapFold m [] m
+  | cons (m : MP) (p : MPV) (ps : List MPV) (c : Std.U32) (m' : MP) :
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end m = Result.ok c →
+      RemapFold (stepRemap m p c) ps m' → RemapFold m (p :: ps) m'
+
+theorem unwrap_dspec {T E : Type _} (inst : core.fmt.Debug E)
+    (r : core.result.Result T E) (h : ∃ v, r = core.result.Result.Ok v) :
+    Std.WP.dspec (core.result.Result.unwrap inst r) (fun x => r = core.result.Result.Ok x) := by
+  obtain ⟨v, rfl⟩ := h
+  simp [core.result.Result.unwrap, Std.WP.dspec_ok]
+
+theorem insert_overlap_path_step (self : MP) (path : MPV)
+    (hvalid : ∀ s ∈ path.val, validTapeNo self.tape_nos s = true)
+    (hcounter : ∃ c : Std.U32,
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end self = Result.ok c) :
+    Std.WP.dspec
+      (automata.multi_tape_builder.MultiTapeStatePathRemap.insert_overlap_path self path)
+      (fun res => ∃ c : Std.U32,
+        automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end self = Result.ok c ∧
+        ∃ v : Option Std.U32, res.1 = core.result.Result.Ok v ∧ res.2 = stepRemap self path c) := by
+  refine Std.WP.dspec_mono (insert_overlap_path_spec self path hvalid hcounter) ?_
+  intro res hres
+  by_cases hb : containsEq pathEq path self.tape_state_path_remap.entries = true
+  · obtain ⟨h1, -⟩ := hres
+    rw [h1 hb]
+    refine ⟨Classical.choose hcounter, Classical.choose_spec hcounter, none, rfl, ?_⟩
+    rw [stepRemap, ite_eq_left hb]
+  · obtain ⟨-, h2⟩ := hres
+    have hb' : containsEq pathEq path self.tape_state_path_remap.entries = false := by
+      simpa using hb
+    obtain ⟨c, hc, hres'⟩ := h2 hb'
+    refine ⟨c, hc, (classify self path c).res, ?_, ?_⟩
+    · rw [hres']
+    · rw [hres', stepRemap, ite_eq_right hb]
+
 end AutomataBuilder.InsertOverlapPathSpecs
