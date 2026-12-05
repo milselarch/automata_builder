@@ -51,6 +51,14 @@ def remapOf (v : alloc.vec.Vec Std.U16) (i : Std.U32)
   { tape_nos := v, remap_counter_start := i, void_state_paths := bs,
     halt_state_paths := bs1, tape_state_path_remap := im, rev_state_path_remap := hm }
 
+/-- `HaltPath`/`VoidPath` are the predicates `is_halt_path`/`is_void_path` decide. -/
+def haltPath (path : alloc.vec.Vec automata.terms_multitape.MultiTapeState) : Bool :=
+  path.val.any (fun s => decide (s.tape_cell_state = automata.rule_generator.HALT_STATE))
+
+/-- The `Bool` predicate `is_void_path` decides. -/
+def voidPath (path : alloc.vec.Vec automata.terms_multitape.MultiTapeState) : Bool :=
+  path.val.all (fun s => decide (s.tape_cell_state = automata.rule_generator.VOID_STATE))
+
 /-- The containers and the classification value the loop produces. -/
 structure Classified where
   res : Option Std.U32
@@ -68,14 +76,14 @@ structure Classified where
 noncomputable def classify
     (remap : automata.multi_tape_builder.MultiTapeStatePathRemap)
     (path : alloc.vec.Vec automata.terms_multitape.MultiTapeState) (c : Std.U32) : Classified :=
-  if path.val.any (fun s => decide (s.tape_cell_state = automata.rule_generator.HALT_STATE))
+  if haltPath path = true
   then
     { res := some automata.rule_generator.HALT_STATE
       bs := remap.void_state_paths
       bs1 := { elems := (setInsertBy pathEq path remap.halt_state_paths.elems).2 }
       im := remap.tape_state_path_remap
       hm := remap.rev_state_path_remap }
-  else if path.val.all (fun s => decide (s.tape_cell_state = automata.rule_generator.VOID_STATE))
+  else if voidPath path = true
   then
     { res := some automata.rule_generator.VOID_STATE
       bs := { elems := (setInsertBy pathEq path remap.void_state_paths.elems).2 }
@@ -92,70 +100,6 @@ noncomputable def classify
           remap.rev_state_path_remap.entries).2 } }
 
 
-/-- `HaltPath`/`VoidPath` are the predicates `is_halt_path`/`is_void_path` decide. -/
-def haltPath (path : alloc.vec.Vec automata.terms_multitape.MultiTapeState) : Bool :=
-  path.val.any (fun s => decide (s.tape_cell_state = automata.rule_generator.HALT_STATE))
-
-/-- The `Bool` predicate `is_void_path` decides. -/
-def voidPath (path : alloc.vec.Vec automata.terms_multitape.MultiTapeState) : Bool :=
-  path.val.all (fun s => decide (s.tape_cell_state = automata.rule_generator.VOID_STATE))
-
-/-- The postcondition of the classification loop: on the all-valid branch the loop's result
-is the classification of the path (three cases, matching `is_halt_path` / `is_void_path`),
-and on the invalid branch it leaves the containers untouched and returns an `Err`. -/
-def loopPost
-    (iter : core.slice.iter.Iter automata.terms_multitape.MultiTapeState)
-    (v : alloc.vec.Vec Std.U16) (i : Std.U32)
-    (bs bs1 : alloc.collections.btree.set.BTreeSet
-      (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global)
-    (im : indexmap.map.IndexMap (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
-      Std.U32 std.hash.random.RandomState)
-    (hm : std.collections.hash.map.HashMap Std.U32
-      (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
-      std.hash.random.RandomState alloc.alloc.Global)
-    (path : alloc.vec.Vec automata.terms_multitape.MultiTapeState) :
-    (core.result.Result (Option Std.U32) String ×
-      alloc.collections.btree.set.BTreeSet
-        (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global ×
-      alloc.collections.btree.set.BTreeSet
-        (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global ×
-      indexmap.map.IndexMap (alloc.vec.Vec automata.terms_multitape.MultiTapeState) Std.U32
-        std.hash.random.RandomState ×
-      std.collections.hash.map.HashMap Std.U32
-        (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
-        std.hash.random.RandomState alloc.alloc.Global) → Prop :=
-  fun res =>
-    ((∀ s ∈ remaining iter, validTapeNo v s = true) →
-      (haltPath path = true →
-        res = (core.result.Result.Ok (some automata.rule_generator.HALT_STATE), bs,
-          { elems := (setInsertBy pathEq path bs1.elems).2 }, im, hm)) ∧
-      (haltPath path = false → voidPath path = true →
-        res = (core.result.Result.Ok (some automata.rule_generator.VOID_STATE),
-          { elems := (setInsertBy pathEq path bs.elems).2 }, bs1, im, hm)) ∧
-      (haltPath path = false → voidPath path = false →
-        ∃ c : Std.U32,
-          automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end
-              (remapOf v i bs bs1 im hm) = Result.ok c ∧
-          res = (core.result.Result.Ok (some c), bs, bs1,
-            { entries := (insertEq pathEq path c im.entries).2 },
-            { entries :=
-              (insertEq (fun a b : Std.U32 => decide (a = b)) c path hm.entries).2 }))) ∧
-    ((∃ s ∈ remaining iter, validTapeNo v s = false) →
-      ∀ (r : core.result.Result (Option Std.U32) String)
-        (bs' : alloc.collections.btree.set.BTreeSet
-          (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global)
-        (bs1' : alloc.collections.btree.set.BTreeSet
-          (alloc.vec.Vec automata.terms_multitape.MultiTapeState) alloc.alloc.Global)
-        (im' : indexmap.map.IndexMap (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
-          Std.U32 std.hash.random.RandomState)
-        (hm' : std.collections.hash.map.HashMap Std.U32
-          (alloc.vec.Vec automata.terms_multitape.MultiTapeState)
-          std.hash.random.RandomState alloc.alloc.Global),
-        res = (r, bs', bs1', im', hm') →
-          (∃ e, r = core.result.Result.Err e) ∧ bs' = bs ∧ bs1' = bs1 ∧ im' = im ∧ hm' = hm)
-
-
-
 /-- `is_halt_path` of a path, at `haltPath`. -/
 theorem is_halt_path_deref (path : alloc.vec.Vec automata.terms_multitape.MultiTapeState) :
     automata.multi_tape_builder.MultiTapeStatePathRemap.is_halt_path
@@ -169,7 +113,6 @@ theorem is_void_path_deref (path : alloc.vec.Vec automata.terms_multitape.MultiT
         (alloc.vec.Vec.deref path) = Result.ok (voidPath path) := by
   rw [RemapSpecs.is_void_path_spec]
   simp [voidPath, alloc.vec.Vec.deref]
-
 
 /-! ## The result tuples of the three classification cases -/
 
@@ -617,5 +560,105 @@ theorem insert_overlap_path_loop_spec_ok
   refine Std.WP.dspec_mono (loop_spec_aux v i bs bs1 im hm path c hc iter hvalid0) ?_
   intro res hres
   exact ⟨hres.1, hres.2.1, fun hh hv => ⟨c, hc, hres.2.2 hh hv⟩⟩
+
+abbrev MP := automata.multi_tape_builder.MultiTapeStatePathRemap
+abbrev MPV := alloc.vec.Vec automata.terms_multitape.MultiTapeState
+abbrev MPR := (core.result.Result (Option Std.U32) String ×
+      alloc.collections.btree.set.BTreeSet MPV alloc.alloc.Global ×
+      alloc.collections.btree.set.BTreeSet MPV alloc.alloc.Global ×
+      indexmap.map.IndexMap MPV Std.U32 std.hash.random.RandomState ×
+      std.collections.hash.map.HashMap Std.U32 MPV
+        std.hash.random.RandomState alloc.alloc.Global)
+abbrev MPR2 := (core.result.Result (Option Std.U32) String × MP)
+
+/-- Re-pack the classification loop's tuple into the remap record. -/
+def pack (self : MP) (p : MPR) : MPR2 :=
+  (p.1, { self with void_state_paths := p.2.1, halt_state_paths := p.2.2.1, tape_state_path_remap := p.2.2.2.1, rev_state_path_remap := p.2.2.2.2 })
+
+/-- The remap after recording that a path is a halt path. -/
+def haltRemap (self : MP) (path : MPV) : MP :=
+  { self with halt_state_paths := { elems := (setInsertBy pathEq path self.halt_state_paths.elems).2 } }
+
+/-- The remap after recording that a path is a void path. -/
+def voidRemap (self : MP) (path : MPV) : MP :=
+  { self with void_state_paths := { elems := (setInsertBy pathEq path self.void_state_paths.elems).2 } }
+
+/-- The remap after allocating a fresh counter for a normal path. -/
+def normalRemap (self : MP) (path : MPV) (c : Std.U32) : MP :=
+  { self with tape_state_path_remap := { entries := (insertEq pathEq path c self.tape_state_path_remap.entries).2 }, rev_state_path_remap := { entries := (insertEq (fun a b : Std.U32 => decide (a = b)) c path self.rev_state_path_remap.entries).2 } }
+
+/-- The remap given by the classification of a path at a fresh counter. -/
+noncomputable def applyClassify (self : MP) (path : MPV) (c : Std.U32) : MP :=
+  let cl := classify self path c
+  { self with void_state_paths := cl.bs, halt_state_paths := cl.bs1, tape_state_path_remap := cl.im, rev_state_path_remap := cl.hm }
+
+theorem classify_apply_halt (self : MP) (path : MPV) (c : Std.U32)
+    (h : haltPath path = true) :
+    ((core.result.Result.Ok (classify self path c).res, applyClassify self path c) : MPR2) =
+      (core.result.Result.Ok (some automata.rule_generator.HALT_STATE), haltRemap self path) := by
+  simp [classify, applyClassify, haltRemap, h]
+
+theorem classify_apply_void (self : MP) (path : MPV) (c : Std.U32)
+    (h : haltPath path = false) (h2 : voidPath path = true) :
+    ((core.result.Result.Ok (classify self path c).res, applyClassify self path c) : MPR2) =
+      (core.result.Result.Ok (some automata.rule_generator.VOID_STATE), voidRemap self path) := by
+  simp [classify, applyClassify, voidRemap, h, h2]
+
+theorem classify_apply_normal (self : MP) (path : MPV) (c : Std.U32)
+    (h : haltPath path = false) (h2 : voidPath path = false) :
+    ((core.result.Result.Ok (classify self path c).res, applyClassify self path c) : MPR2) =
+      (core.result.Result.Ok (some c), normalRemap self path c) := by
+  simp [classify, applyClassify, normalRemap, h, h2]
+
+theorem insert_overlap_path_spec
+    (self : MP) (path : MPV)
+    (hvalid : ∀ s ∈ path.val, validTapeNo self.tape_nos s = true)
+    (hcounter : ∃ c : Std.U32,
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end self = Result.ok c) :
+    Std.WP.dspec
+      (automata.multi_tape_builder.MultiTapeStatePathRemap.insert_overlap_path self path)
+      (fun res =>
+        (containsEq pathEq path self.tape_state_path_remap.entries = true →
+          res = (core.result.Result.Ok none, self)) ∧
+        (containsEq pathEq path self.tape_state_path_remap.entries = false →
+          ∃ c : Std.U32,
+            automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end self = Result.ok c ∧
+            res = (core.result.Result.Ok (classify self path c).res, applyClassify self path c))) := by
+  rw [automata.multi_tape_builder.MultiTapeStatePathRemap.insert_overlap_path]
+  rw [indexmap_contains_key_path]
+  simp only [Aeneas.Std.bind_ok]
+  by_cases hb : containsEq pathEq path self.tape_state_path_remap.entries = true
+  · rw [ite_eq_left hb]
+    simp only [Std.WP.dspec_ok]
+    refine ⟨fun _ => trivial, fun hf => ?_⟩
+    rw [hf] at hb
+    exact absurd hb (by simp)
+  · rw [ite_eq_right hb]
+    simp only [core.slice.Slice.iter, Aeneas.Std.bind_ok]
+    refine Std.WP.dspec_bind (insert_overlap_path_loop_spec_ok
+      self.tape_nos self.remap_counter_start self.void_state_paths self.halt_state_paths
+      self.tape_state_path_remap self.rev_state_path_remap path hcounter
+      ⟨alloc.vec.Vec.deref path, 0⟩ ?_) ?_
+    · intro s hs
+      exact hvalid s (by simpa [remaining, alloc.vec.Vec.deref] using hs)
+    · intro p hp
+      change Std.WP.dspec (Result.ok (pack self p)) _
+      simp only [Std.WP.dspec_ok]
+      obtain ⟨h1, h2, h3⟩ := hp
+      refine ⟨fun hc => absurd hc hb, fun hc => ?_⟩
+      by_cases hhalt : haltPath path = true
+      · refine ⟨Classical.choose hcounter, Classical.choose_spec hcounter, ?_⟩
+        rw [classify_apply_halt self path (Classical.choose hcounter) hhalt, h1 hhalt,
+          pack, haltRes]
+        rfl
+      · have hhalt' : haltPath path = false := by simpa using hhalt
+        by_cases hvoid : voidPath path = true
+        · refine ⟨Classical.choose hcounter, Classical.choose_spec hcounter, ?_⟩
+          rw [classify_apply_void self path (Classical.choose hcounter) hhalt' hvoid,
+            h2 hhalt' hvoid, pack, voidRes]
+          rfl
+        · have hvoid' : voidPath path = false := by simpa using hvoid
+          obtain ⟨c, hc, hpc⟩ := h3 hhalt' hvoid'
+          exact ⟨c, hc, by rw [classify_apply_normal self path c hhalt' hvoid', hpc, pack, normalRes]; rfl⟩
 
 end AutomataBuilder.InsertOverlapPathSpecs
