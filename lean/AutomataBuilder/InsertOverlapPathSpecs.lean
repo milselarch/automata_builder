@@ -703,4 +703,97 @@ theorem insert_overlap_path_step (self : MP) (path : MPV)
     · rw [hres']
     · rw [hres', stepRemap, ite_eq_right hb]
 
+theorem stepRemap_tape_nos (self : MP) (path : MPV) (c : Std.U32) :
+    (stepRemap self path c).tape_nos = self.tape_nos := by
+  rw [stepRemap]
+  split
+  · rfl
+  · rw [applyClassify]
+
+/-! ## A two-argument admissible theorem and the pair-`let` bridge -/
+
+@[dspec_admissible]
+theorem dspec_func2_admissible {α β : Type _} {γ : Type _} (a : α) (b : β)
+    (p : WP.Post γ) :
+    Lean.Order.admissible (fun f : α → β → Result γ => Std.WP.dspec (f a b) p) := by
+  refine Aeneas.DspecInduction.curry_admissible α β (Result γ) _ ?_
+  simpa using Aeneas.Std.WP.dspec_func_admissible (α := α × β) (β := γ) (a, b) p
+
+/-- `dspec` sees through an irrefutable pair-`let`. -/
+theorem dspec_pair {α β γ : Type _} (x : α × β) (k : α → β → Result γ) (p : γ → Prop) :
+    Std.WP.dspec (let (a, b) := x; k a b) p ↔ Std.WP.dspec (k x.1 x.2) p := Iff.rfl
+
+/-! ## `build_remap_states_loop` (the outer loop of `build_remap_states`) -/
+
+theorem next_nil (iter : alloc.vec.into_iter.IntoIter MPV) (h : iter.val = []) :
+    alloc.vec.into_iter.IteratorIntoIter.next iter = Result.ok (none, iter) := by
+  unfold alloc.vec.into_iter.IteratorIntoIter.next
+  split
+  · rfl
+  · rename_i hd tl heq
+    rw [h] at heq
+    simp at heq
+
+theorem next_cons (iter : alloc.vec.into_iter.IntoIter MPV) (p : MPV) (ps : List MPV)
+    (h : iter.val = p :: ps) :
+    ∃ iter1 : alloc.vec.into_iter.IntoIter MPV, iter1.val = ps ∧
+      alloc.vec.into_iter.IteratorIntoIter.next iter = Result.ok (some p, iter1) := by
+  unfold alloc.vec.into_iter.IteratorIntoIter.next
+  split
+  · rename_i heq
+    rw [h] at heq
+    simp at heq
+  · rename_i hd tl heq
+    rw [h] at heq
+    simp only [List.cons.injEq] at heq
+    obtain ⟨rfl, rfl⟩ := heq
+    exact ⟨_, by simp, rfl⟩
+
+theorem build_remap_states_loop_spec_aux (l : List MPV) :
+    ∀ (iter : alloc.vec.into_iter.IntoIter MPV), iter.val = l →
+    ∀ (remap : MP),
+      (∀ path ∈ l, ∀ s ∈ path.val, validTapeNo remap.tape_nos s = true) →
+      (∀ (m : MP), ∃ c : Std.U32,
+        automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end m = Result.ok c) →
+      Std.WP.dspec
+        (automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter remap)
+        (fun m' => RemapFold remap l m') := by
+  induction l with
+  | nil =>
+    intro iter hiter remap hall hcounter
+    rw [automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop.eq_1,
+      next_nil iter hiter]
+    simp only [Aeneas.Std.bind_ok]
+    change Std.WP.dspec (Result.ok remap) _
+    simp only [Std.WP.dspec_ok]
+    exact RemapFold.nil remap
+  | cons p ps ih =>
+    intro iter hiter remap hall hcounter
+    obtain ⟨iter1, hval, hnext⟩ := next_cons iter p ps hiter
+    rw [automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop.eq_1, hnext]
+    simp only [Aeneas.Std.bind_ok]
+    refine Std.WP.dspec_bind (insert_overlap_path_step remap p ?_ (hcounter remap)) ?_
+    · intro s hs
+      exact hall p (by simp) s hs
+    · intro x hx
+      change Std.WP.dspec (do let _ ← core.result.Result.unwrap alloc.string.String.Insts.CoreFmtDebug x.1; automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter1 x.2) _
+      obtain ⟨c, hc, v, hv, hremap⟩ := hx
+      refine Std.WP.dspec_bind (unwrap_dspec alloc.string.String.Insts.CoreFmtDebug x.1 ⟨v, hv⟩) ?_
+      intro u hu
+      refine Std.WP.dspec_mono (ih iter1 hval x.2 ?_ hcounter) ?_
+      · intro path hpath s hs
+        rw [hremap, stepRemap_tape_nos]
+        exact hall path (by simp [hpath]) s hs
+      · intro m' hm'
+        exact RemapFold.cons remap p ps c m' hc (hremap ▸ hm')
+
+theorem build_remap_states_loop_spec (iter : alloc.vec.into_iter.IntoIter MPV) (remap : MP)
+    (hall : ∀ path ∈ iter.val, ∀ s ∈ path.val, validTapeNo remap.tape_nos s = true)
+    (hcounter : ∀ (m : MP), ∃ c : Std.U32,
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end m = Result.ok c) :
+    Std.WP.dspec
+      (automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter remap)
+      (fun m' => RemapFold remap iter.val m') :=
+  build_remap_states_loop_spec_aux iter.val iter rfl remap hall hcounter
+
 end AutomataBuilder.InsertOverlapPathSpecs
