@@ -206,5 +206,24 @@ theorem getLast?_append_singleton (l : List MTState) (x : MTState) :
 theorem dropLast_append_singleton (l : List MTState) (x : MTState) :
     (l ++ [x]).dropLast = l := List.dropLast_concat
 
+/-! ## §5 The one residual of this layer -/
+
+/-- **Residual**: the value of `TapeOverlaps::get_states_for_tape`.
+
+The code is `BTreeMap::keys` → `Iterator::filter` (keep the keys whose `tape_no` is the
+argument) → `Iterator::map` (identity) → `Iterator::collect` into a `BTreeSet`. In
+`FunsExternal.lean` / `TypesExternal.lean` the three iterator adaptors are still `axiom`s
+(and `Filter`/`Map` are *opaque types*), so this cannot be proved without modelling them
+(`Filter::next` is itself a loop). The statement below is deliberately weak — membership,
+not the element order — which is exactly what the enumeration proof needs; discharging it is
+a self-contained modelling task. -/
+def GetStatesForTapeSpec : Prop :=
+  ∀ (self : automata.tape_overlaps.TapeOverlaps) (tape_no : Std.U16),
+    ∃ s : MTSSet,
+      automata.tape_overlaps.TapeOverlaps.get_states_for_tape self tape_no = Result.ok s ∧
+      ∀ x : MTState, x ∈ s.elems ↔
+        (x.tape_no = tape_no ∧ ∃ v, (x, v) ∈ self.overlaps.entries)
+
 end AutomataBuilder.BuildRemapStatePathsSpecs
+
 
