@@ -850,9 +850,12 @@ axiom core.option.Option.Insts.CoreCmpOrd.cmp
     Visibility: public -/
 @[rust_fun
   "core::option::{core::ops::try_trait::Try<core::option::Option<@T>>}::branch"]
-axiom core.option.Option.Insts.CoreOpsTry_traitTry.branch
-  {T : Type _} :
-  Option T → Result (core.ops.control_flow.ControlFlow (Option Never) T)
+def core.option.Option.Insts.CoreOpsTry_traitTry.branch
+  {T : Type _} (o : Option T) :
+  Result (core.ops.control_flow.ControlFlow (Option Never) T) :=
+  match o with
+  | none => Result.ok (core.ops.control_flow.ControlFlow.Break none)
+  | some v => Result.ok (core.ops.control_flow.ControlFlow.Continue v)
 
 /-- [core::option::{impl core::ops::try_trait::FromResidual<core::option::Option<!>> for core::option::Option<T>}::from_residual]:
     Source: '/rustc/library/core/src/option.rs', lines 2889:4-2889:49
@@ -860,9 +863,10 @@ axiom core.option.Option.Insts.CoreOpsTry_traitTry.branch
     Visibility: public -/
 @[rust_fun
   "core::option::{core::ops::try_trait::FromResidual<core::option::Option<@T>, core::option::Option<!>>}::from_residual"]
-axiom
+def
   core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-  (T : Type _) : Option Never → Result (Option T)
+  (T : Type _) (o : Option Never) : Result (Option T) :=
+  Result.ok none
 
 /-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a T> for core::slice::iter::Iter<'a, T>}::position]:
     Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 372:12-374:45; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
