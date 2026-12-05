@@ -224,6 +224,28 @@ def GetStatesForTapeSpec : Prop :=
       ∀ x : MTState, x ∈ s.elems ↔
         (x.tape_no = tape_no ∧ ∃ v, (x, v) ∈ self.overlaps.entries)
 
+/-! ## §6 `Vec::push`/`Vec::pop` at the values -/
+
+theorem Vec_push_eq {α : Type _} (v : alloc.vec.Vec α) (x : α)
+    (h : v.val.length + 1 ≤ Std.Usize.max) :
+    ∃ v' : alloc.vec.Vec α, alloc.vec.Vec.push v x = Result.ok v' ∧ v'.val = v.val ++ [x] := by
+  have hlen : (v.val ++ [x]).length ≤ Std.Usize.max := by simp; omega
+  refine ⟨alloc.vec.Vec.from (v.val ++ [x]) hlen, ?_, ?_⟩
+  · unfold alloc.vec.Vec.push
+    rw [dite_eq_left (by simp only [Bool.or_eq_true, decide_eq_true_eq]; right; omega)]
+    simp
+  · simp
+
+theorem Vec_pop_eq (v : MTStateVec) :
+    ∃ (x : Option MTState) (v' : MTStateVec),
+      alloc.vec.Vec.pop alloc.alloc.Global v = Result.ok (x, v') ∧ v'.val = v.val.dropLast :=
+  ⟨_, _, rfl, by simp⟩
+
+theorem Slice_last_eq (v : MTStateVec) :
+    core.slice.Slice.last (alloc.vec.Vec.deref v) = Result.ok v.val.getLast? := by
+  simp [core.slice.Slice.last, alloc.vec.Vec.deref]
+
 end AutomataBuilder.BuildRemapStatePathsSpecs
+
 
 
