@@ -1086,7 +1086,8 @@ axiom core.slice.Slice.split_first
     Name pattern: [core::slice::{[@T]}::last]
     Visibility: public -/
 @[rust_fun "core::slice::{[@T]}::last"]
-axiom core.slice.Slice.last {T : Type _} : Slice T → Result (Option T)
+def core.slice.Slice.last {T : Type _} (s : Slice T) : Result (Option T) :=
+  Result.ok s.val.getLast?
 
 /-- [core::slice::{[T]}::windows]:
     Source: '/rustc/library/core/src/slice/mod.rs', lines 1116:4-1116:62
@@ -2302,11 +2303,13 @@ axiom
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{core::iter::traits::iterator::Iterator<alloc::collections::btree::set::Iter<'a, @T>, &'a @T>}::next"]
-axiom
+def
   alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.next
-  {T : Type _} :
-  alloc.collections.btree.set.Iter T → Result ((Option T) ×
-    (alloc.collections.btree.set.Iter T))
+  {T : Type _} (it : alloc.collections.btree.set.Iter T) :
+  Result ((Option T) × (alloc.collections.btree.set.Iter T)) :=
+  match it.elems with
+  | [] => Result.ok (none, it)
+  | x :: xs => Result.ok (some x, { elems := xs })
 
 /-- [alloc::fmt::format]:
     Source: '/rustc/library/alloc/src/fmt.rs', lines 651:0-651:52
@@ -2607,17 +2610,22 @@ axiom alloc.vec.into_iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.count
     Name pattern: [alloc::vec::{alloc::vec::Vec<@T>}::pop]
     Visibility: public -/
 @[rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::pop"]
-axiom alloc.vec.Vec.pop
-  {T : Type _} (A : Type _) :
-  alloc.vec.Vec T → Result ((Option T) × (alloc.vec.Vec T))
+def alloc.vec.Vec.pop
+  {T : Type _} (A : Type _) (v : alloc.vec.Vec T) :
+  Result ((Option T) × (alloc.vec.Vec T)) :=
+  Result.ok (v.val.getLast?, alloc.vec.Vec.from v.val.dropLast (by
+    have h : v.val.length ≤ Usize.max := Slice.property v.slice
+    simp only [List.length_dropLast]
+    omega))
 
 /-- [alloc::vec::{alloc::vec::Vec<T>}::is_empty]:
     Source: '/rustc/library/alloc/src/vec/mod.rs', lines 3160:4-3160:40
     Name pattern: [alloc::vec::{alloc::vec::Vec<@T>}::is_empty]
     Visibility: public -/
 @[rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::is_empty"]
-axiom alloc.vec.Vec.is_empty
-  {T : Type _} (A : Type _) : alloc.vec.Vec T → Result Bool
+def alloc.vec.Vec.is_empty
+  {T : Type _} (A : Type _) (v : alloc.vec.Vec T) : Result Bool :=
+  Result.ok v.val.isEmpty
 
 /-- [alloc::vec::{impl core::hash::Hash for alloc::vec::Vec<T>}::hash]:
     Source: '/rustc/library/alloc/src/vec/mod.rs', lines 3965:4-3965:44
