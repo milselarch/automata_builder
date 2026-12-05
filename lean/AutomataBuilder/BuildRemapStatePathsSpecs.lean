@@ -122,4 +122,89 @@ theorem get_overlaps_for_offset_eq (self : automata.tape_overlaps.TapeOverlaps)
     simp only [core.option.Option.Insts.CoreOpsTry_traitTry.branch, Aeneas.Std.bind_ok]
     exact btree_get_eq _ _ ContainersAeneas.totalOrd_i64 eqI64 cmpEq_i64 m offset
 
+/-! ## §3 The pure model of the enumeration -/
+
+/-- Boolean equality of states (the model has no `DecidableEq` for them). -/
+def mtEqB (a b : MTState) : Bool :=
+  decide (a.tape_no = b.tape_no) && decide (a.tape_cell_state = b.tape_cell_state)
+
+theorem mtEqB_iff (a b : MTState) : mtEqB a b = true ↔ a = b := by
+  cases a with
+  | mk a1 a2 =>
+  cases b with
+  | mk b1 b2 =>
+  simp [mtEqB, Prod.mk.injEq]
+
+/-- Boolean membership in a list of states. -/
+def memB (s : MTState) (l : List MTState) : Bool := l.any (mtEqB s)
+
+theorem memB_iff (s : MTState) (l : List MTState) : memB s l = true ↔ s ∈ l := by
+  induction l with
+  | nil => simp [memB]
+  | cons x xs ih => simp [memB, mtEqB_iff, ih]
+
+/-- The whitelisted cell states of a tape. -/
+noncomputable def cellStates (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (tn : Std.U16) : List Std.U32 :=
+  match lookupBy eqU16 tn mtsm.whitelist.entries with
+  | none => []
+  | some s => s.elems
+
+/-- Is `s` an allowed extension of `pfx`? For the first tape the whitelist-derived state set
+is the constraint, afterwards the previous state's `0`-offset overlaps. -/
+noncomputable def allowed (overlaps : automata.tape_overlaps.TapeOverlaps)
+    (all_states : MTSSet) (pfx : List MTState) (s : MTState) : Bool :=
+  match pfx.getLast? with
+  | none => memB s all_states.elems
+  | some prev =>
+    match lookupBy mtStateBEq prev overlaps.overlaps.entries with
+    | none => false
+    | some m =>
+      match lookupBy eqI64 (0#i64) m.entries with
+      | none => false
+      | some os => memB s os.elems
+
+/-- The paths generated from the remaining tape numbers `tns` and the prefix `pfx`. -/
+noncomputable def genList (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (all_states : MTSSet) :
+    List Std.U16 → List MTState → List (List MTState)
+  | [], pfx => [pfx]
+  | tn :: tns, pfx =>
+    ((cellStates mtsm tn).map (fun cs => (⟨tn, cs⟩ : MTState))).filter
+        (fun s => allowed overlaps all_states pfx s) |>.flatMap
+      (fun s => genList mtsm overlaps all_states tns (pfx ++ [s]))
+
+/-! ## §4 `allowed` against the code's two branches -/
+
+/-- The `path_is_empty` branch of the loop: the state set membership. -/
+theorem allowed_empty (overlaps : automata.tape_overlaps.TapeOverlaps)
+    (all_states : MTSSet) (s : MTState) :
+    allowed overlaps all_states [] s = memB s all_states.elems := rfl
+
+/-- The non-empty branch of the loop: the previous state's overlaps. -/
+theorem allowed_cons (overlaps : automata.tape_overlaps.TapeOverlaps)
+    (all_states : MTSSet) (pfx : List MTState) (prev s : MTState) :
+    allowed overlaps all_states (pfx ++ [prev]) s =
+      (match lookupBy mtStateBEq prev overlaps.overlaps.entries with
+       | none => false
+       | some m =>
+         match lookupBy eqI64 (0#i64) m.entries with
+         | none => false
+         | some os => memB s os.elems) := by
+  simp [allowed]
+
+/-- `List.getLast?` of a concatenation with a singleton. -/
+theorem getLast?_append_singleton (l : List MTState) (x : MTState) :
+    (l ++ [x]).getLast? = some x := by
+  induction l with
+  | nil => rfl
+  | cons y ys ih =>
+    cases ys with
+    | nil => rfl
+    | cons z zs => simpa using ih
+
+theorem dropLast_append_singleton (l : List MTState) (x : MTState) :
+    (l ++ [x]).dropLast = l := List.dropLast_concat
+
 end AutomataBuilder.BuildRemapStatePathsSpecs
+
