@@ -36,6 +36,24 @@ theorem bind_eq_ok {α β : Type _} {x : Result α} {k : α → Result β} {y : 
   · intro h
     exact absurd h (by simp)
 
+/-- **A total (`spec`, i.e. divergence-free) `Result` computation lands on `ok`.**
+`Std.WP.spec` is the total-correctness WP, so a `spec` proof about a leaf *does* give its
+value: the `vis`/`div` cases of `Result.cases` contradict `spec_vis`/`spec_div`. -/
+theorem spec_ok_value {α : Type _} {m : Result α} {p : α → Prop}
+    (h : Std.WP.spec m p) : ∃ v, m = Result.ok v ∧ p v := by
+  revert h
+  refine Result.cases m ?_ ?_ ?_
+  · intro v h
+    exact ⟨v, rfl, (Std.WP.spec_ok v).mp h⟩
+  · intro e k h
+    exact absurd h (Std.WP.spec_vis e k).mp
+  · intro h
+    exact absurd h (Std.WP.spec_div).mp
+
+/-- `spec_ok_value`, stated as the pure equation the caller wants. -/
+theorem spec_eq_ok {α : Type _} {m : Result α} {p : α → Prop}
+    (h : Std.WP.spec m p) : ∃ v, m = Result.ok v ∧ p v := spec_ok_value h
+
 /-- `bind_eq_ok` at a pair-destructuring bind (`let (a, b) ← x; k a b`), in the exact shape the
 `do`-notation produces (`match p with | (a, b) => …`, not the projection form). -/
 theorem bind_pair_eq_ok {α β γ : Type _} {x : Result (α × β)} {k : α → β → Result γ} {y : γ}

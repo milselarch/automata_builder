@@ -371,4 +371,4 @@ structure indexmap.set.iter.Iter (T : Type _) where
 /-- [std::backtrace::{std::backtrace::Backtrace}]:
     Source: '/rustc/library/std/src/backtrace.rs', lines 74:0-74:30
     Visibility: public -/
-axiom std.backtrace.Backtrace : Type
+def std.backtrace.Backtrace : Type := Unit
