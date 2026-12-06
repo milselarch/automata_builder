@@ -1972,7 +1972,12 @@ def alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedA
     Name pattern: [alloc::fmt::format]
     Visibility: public -/
 @[rust_fun "alloc::fmt::format"]
-axiom alloc.fmt.format : core.fmt.Arguments → Result String
+/- Modelled: `format!` always succeeds (it only allocates a `String`; the Rust function cannot
+fail).  The *content* of the message is irrelevant to every specification here — it is only ever
+stored inside an error value, never compared — so the model returns the empty string.  Keeping
+the external a `def` (rather than an axiom) makes the error branches of the generated code
+reducible, which is what their *shape* proofs need. -/
+def alloc.fmt.format (_ : core.fmt.Arguments) : Result String := Result.ok ""
 
 /-- [alloc::slice::{[T]}::sort]:
     Source: '/rustc/library/alloc/src/slice.rs', lines 131:4-133:15
