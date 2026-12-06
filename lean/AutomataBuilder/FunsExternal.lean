@@ -2745,9 +2745,13 @@ axiom alloc.vec.Vec.Insts.CoreHashHash.hash
     Visibility: public -/
 @[rust_fun
   "alloc::vec::{core::iter::traits::collect::IntoIterator<&'a alloc::vec::Vec<@T>, &'a @T, core::slice::iter::Iter<'a, @T>>}::into_iter"]
-axiom SharedAVec.Insts.CoreIterTraitsCollectIntoIteratorSharedATIter.into_iter
+def SharedAVec.Insts.CoreIterTraitsCollectIntoIteratorSharedATIter.into_iter
   {T : Type _} (A : Type _) :
-  alloc.vec.Vec T → Result (core.slice.iter.Iter T)
+  alloc.vec.Vec T → Result (core.slice.iter.Iter T) :=
+  -- Hand-written model (this was an axiom): iterating `&Vec<T>` is iterating its slice
+  -- from position 0.  Needed by `AutomataTransitionsGroup.add_transition`, whose
+  -- `add_transition_loop` scan over the input terms is otherwise unreducible.
+  fun v => Result.ok { slice := alloc.vec.Vec.deref v, i := 0#usize }
 
 /-- [alloc::vec::{impl core::iter::traits::collect::Extend<T> for alloc::vec::Vec<T>}::extend]:
     Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4107:4-4107:60
