@@ -30,6 +30,7 @@ with `0` and every statement below goes through `toSRule`, which is insensitive 
 -/
 import AutomataBuilder.SingleTapeCompilationModelCode
 import AutomataBuilder.CompileTapesBridge
+import AutomataBuilder.GetStatesForTapeSpecs
 
 set_option linter.unusedSimpArgs false
 
@@ -157,5 +158,134 @@ theorem compiled_automaton_correct_of_pickRule
     runST (pickRule tapes asg products) inRange n (encode tapes C₀) =
       encode tapes (runMT products inRange n C₀) :=
   compiled_automaton_correct tapes hnodup products asg htapes hzero inRange C₀ n hcov hcov0 hsame
+
+
+/-! ## §6 Residue 1 decomposed: the per-combo step, and `loop3`'s fold
+
+`build_transitions_for_product` spawns a *fresh* group per product, computes the product's
+combos (`loop0`/`loop1`/`loop2`, all specified) and then walks them with `loop3`, calling
+`_transition_for_combo` once per combo.  So residue 1 decomposes into
+
+* **`ComboStep`** (below) — one `_transition_for_combo` appends exactly the transitions `app`
+  computed from the combo.  This is *the* remaining code fact about the transitions: the trie
+  advance, the representability index, `add_transition`;
+* **`loop3_appends_spec`** (proved here) — `loop3` is the fold of `app` over the combos, *given*
+  that no step reports an error;
+* the fold over the products (in `compile_tapes`/`build_overlaps_fsm`, not in this function) —
+  mechanical, over the already-iterated product list.
+
+`ComboStep` is stated with the error branch ignored: the verified pipeline's success case is
+exactly "every combo step returns `Ok ()`", and the error branch makes the compiler *reject*
+the product (`unrepresentable_products` / `CompileTapesError`), so it is the caller's concern.
+-/
+
+abbrev Group := automata.rule_generator.AutomataTransitionsGroup
+abbrev ATr := automata.rule_generator.AutomataTransition
+abbrev MTP := automata.terms_multitape.MultiTapeProduct
+abbrev CTErr := automata.multi_tape_builder.CompileTapesError
+
+/-- **Residue 1b: one combo step.** `_transition_for_combo` always succeeds (in the success
+case of the compilation) and appends exactly `app` of the combo's input terms to the group's
+transition list. -/
+def ComboStep
+    (r : automata.multi_tape_builder.MultiTapeStatePathRemap)
+    (rep : automata.multi_tape_builder.RepresentabilityIndex)
+    (pre : automata.multi_tape_product_trie.MultiTapeProductTrie)
+    (pwm : automata.product_writes_map.ProductWritesMap)
+    (v : alloc.vec.Vec automata.terms_multitape.MultiTapeTerm) (b : Bool) (s : String)
+    (pw : alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global)
+    (app : Slice automata.terms.Term → List ATr) : Prop :=
+  ∀ (ts : alloc.vec.Vec automata.terms.Term) (g : Group) (u : alloc.vec.Vec MTP),
+    ∃ (g' : Group) (u' : alloc.vec.Vec MTP),
+      automata.multi_tape_builder.MultiTapeBuilder._transition_for_combo r rep pre pwm g u pw
+          (alloc.vec.Vec.deref ts) { _terms := v, _optimized := b, _annotation := s }
+        = Result.ok (core.result.Result.Ok (), g', u') ∧
+      g'.transitions.val = g.transitions.val ++ app (alloc.vec.Vec.deref ts)
+
+/-- **`loop3` is the fold of the per-combo step**: given `ComboStep`, the loop appends
+`app` of every combo (in iteration order) and reports no failure. -/
+theorem loop3_appends_spec
+    {r : automata.multi_tape_builder.MultiTapeStatePathRemap}
+    {rep : automata.multi_tape_builder.RepresentabilityIndex}
+    {pre : automata.multi_tape_product_trie.MultiTapeProductTrie}
+    {pwm : automata.product_writes_map.ProductWritesMap}
+    {v : alloc.vec.Vec automata.terms_multitape.MultiTapeTerm} {b : Bool} {s : String}
+    {pw : alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global}
+    {app : Slice automata.terms.Term → List ATr}
+    (hstep : ComboStep r rep pre pwm v b s pw app) :
+    ∀ (l : List (alloc.vec.Vec automata.terms.Term))
+      (iter : alloc.vec.into_iter.IntoIter (alloc.vec.Vec automata.terms.Term)),
+      iter.val = l →
+      ∀ (g : Group) (u : alloc.vec.Vec MTP),
+        ∃ (g' : Group) (u' : alloc.vec.Vec MTP),
+          automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop3
+              iter r pre pwm rep v b s g pw u none
+            = Result.ok (g', u', none) ∧
+          g'.transitions.val = g.transitions.val ++
+            (l.map (fun ts => app (alloc.vec.Vec.deref ts))).flatten := by
+  intro l
+  induction l with
+  | nil =>
+    intro iter h g u
+    have hnext := AutomataBuilder.GetStatesForTapeSpecs.vecIter_next_nil iter h
+    refine ⟨g, u, ?_, by simp⟩
+    rw [automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop3.eq_1,
+      hnext]
+    simp
+  | cons ts rest ih =>
+    intro iter h g u
+    obtain ⟨iter', hnext, hval⟩ := AutomataBuilder.GetStatesForTapeSpecs.vecIter_next_cons iter ts rest h
+    obtain ⟨g1, u1, hstep1, happ⟩ := hstep ts g u
+    obtain ⟨g2, u2, hres, htrans⟩ := ih iter' hval g1 u1
+    refine ⟨g2, u2, ?_, ?_⟩
+    · rw [automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop3.eq_1,
+        hnext]
+      simp only [core.option.Option.is_none, Option.isNone_none, if_true,
+        Aeneas.Std.bind_ok, uncurry_apply_pair, hstep1]
+      simp only [hres]
+    · rw [htrans, happ]
+      simp only [List.map_cons, List.flatten_cons, List.append_assoc]
+
+
+/-- `toSRule` composed with the abstraction, at the level of the group's own transition list. -/
+def toSRuleA (ρ : Remap) (t : ATr) : Option SRule := toSRule ρ (toTransition t)
+
+theorem groupRules_eq_filterMap (ρ : Remap) (g : Group) :
+    groupRules ρ g = g.transitions.val.filterMap (toSRuleA ρ) := by
+  simp only [groupRules, groupTransitions, List.filterMap_map]
+  rfl
+
+/-- **Appending transitions appends their translations.** -/
+theorem groupRules_of_append {ρ : Remap} {g g' : Group} {extra : List ATr}
+    (h : g'.transitions.val = g.transitions.val ++ extra) :
+    groupRules ρ g' = groupRules ρ g ++ extra.filterMap (toSRuleA ρ) := by
+  simp only [groupRules_eq_filterMap, h, List.filterMap_append]
+
+/-- **The rules after `loop3`**, in the form residue 1 consumes: the rules before the loop,
+plus the translations (through the *model* remap `ρ`) of the transitions the combo steps
+appended.  The abstraction `MultiTapeStatePathRemap → Remap` is the parameter `ρ`: this lemma
+does not care what it is, instantiating it is the caller's job. -/
+theorem loop3_rules_spec
+    {r : automata.multi_tape_builder.MultiTapeStatePathRemap}
+    {rep : automata.multi_tape_builder.RepresentabilityIndex}
+    {pre : automata.multi_tape_product_trie.MultiTapeProductTrie}
+    {pwm : automata.product_writes_map.ProductWritesMap}
+    {v : alloc.vec.Vec automata.terms_multitape.MultiTapeTerm} {b : Bool} {s : String}
+    {pw : alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global}
+    {app : Slice automata.terms.Term → List ATr}
+    (hstep : ComboStep (r := r) rep pre pwm v b s pw app) (ρ : Remap) :
+    ∀ (l : List (alloc.vec.Vec automata.terms.Term))
+      (iter : alloc.vec.into_iter.IntoIter (alloc.vec.Vec automata.terms.Term)),
+      iter.val = l →
+      ∀ (g : Group) (u : alloc.vec.Vec MTP),
+        ∃ (g' : Group) (u' : alloc.vec.Vec MTP),
+          automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop3
+              iter r pre pwm rep v b s g pw u none
+            = Result.ok (g', u', none) ∧
+          (groupRules ρ g' = groupRules ρ g ++
+            (l.map (fun ts => app (alloc.vec.Vec.deref ts))).flatten.filterMap (toSRuleA ρ)) := by
+  intro l iter h g u
+  obtain ⟨g', u', hres, htrans⟩ := loop3_appends_spec hstep l iter h g u
+  exact ⟨g', u', hres, groupRules_of_append htrans⟩
 
 end AutomataBuilder.CompileTapesRefinement
