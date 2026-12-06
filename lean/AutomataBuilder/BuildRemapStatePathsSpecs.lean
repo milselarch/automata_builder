@@ -240,6 +240,18 @@ theorem Vec_push_eq {α : Type _} (v : alloc.vec.Vec α) (x : α)
     simp
   · simp
 
+/-- **`Vec::push` that succeeds appends its argument** (the hypothesis-free form of
+`Vec_push_eq`: the capacity condition is derived from the `ok` result rather than assumed). -/
+theorem Vec_push_eq_of_ok {α : Type _} {v : alloc.vec.Vec α} {x : α} {v' : alloc.vec.Vec α}
+    (h : alloc.vec.Vec.push v x = Result.ok v') : v'.val = v.val ++ [x] := by
+  unfold alloc.vec.Vec.push at h
+  dsimp only at h
+  split at h
+  · simp only [Result.ok.injEq] at h
+    subst h
+    simp
+  · simp at h
+
 theorem Vec_pop_eq (v : MTStateVec) :
     ∃ (x : Option MTState) (v' : MTStateVec),
       alloc.vec.Vec.pop alloc.alloc.Global v = Result.ok (x, v') ∧ v'.val = v.val.dropLast :=

@@ -104,6 +104,27 @@ theorem vecTerm_eq (v0 v1 : TermVec) :
 theorem vecTerm_eq_tot (a b : TermVec) : ∃ c : Bool, eqT a b = Result.ok c :=
   ⟨_, vecTerm_eq a b⟩
 
+/-- **`eqList` transports through a function respecting the element equality.**  This is how a
+key found by the (field-wise) equality of `Term` is turned into a key whose `toTransition` image
+is the query's: the image only reads the two compared fields. -/
+theorem eqList_map {T α : Type _} (eq : T → T → Bool) (f : T → α)
+    (hf : ∀ a b, eq a b = true → f a = f b) :
+    ∀ {l₁ l₂ : List T}, eqList eq l₁ l₂ = true → l₁.map f = l₂.map f := by
+  intro l₁
+  induction l₁ with
+  | nil =>
+    intro l₂ h
+    cases l₂ with
+    | nil => rfl
+    | cons b bs => simp [eqList] at h
+  | cons a t ih =>
+    intro l₂ h
+    cases l₂ with
+    | nil => simp [eqList] at h
+    | cons b bs =>
+      simp only [eqList, Bool.and_eq_true] at h
+      simp only [List.map_cons, hf a b h.1, ih h.2]
+
 /-- `eqList` is symmetric when the element equality is. -/
 theorem eqList_symm {T : Type _} (eq : T → T → Bool) (hs : ∀ a b, eq a b = eq b a) :
     ∀ l₁ l₂ : List T, eqList eq l₁ l₂ = eqList eq l₂ l₁ := by
@@ -175,5 +196,32 @@ theorem hashMap_get_none_insert {V : Type _}
       (core.borrow.Borrow.Blanket TermVec) EQI ts m.entries = Result.ok none := hg
   rw [std.collections.hash.map.HashMap.insert,
     getGo_insertGo_none ts n m.entries hg', Aeneas.Std.bind_ok]
+
+/-- **A successful lookup comes from an entry.**  If the association-list scan finds `ts` and
+reports the value `n`, then some entry `(k, n)` of the list is a key equal to `ts` — which is the
+fact that lets `MapWF` be applied to the entry `add_transition`'s duplicate branch read. -/
+theorem getGo_mem {V : Type _} (ts : TermVec) (n : V) :
+    ∀ es : List (TermVec × V),
+      std.collections.hash.map.HashMap._getGo
+          (core.borrow.Borrow.Blanket TermVec) EQI ts es = Result.ok (some n) →
+        ∃ k : TermVec, (k, n) ∈ es ∧ eqT k ts = Result.ok true := by
+  intro es
+  induction es with
+  | nil => intro h; simp [std.collections.hash.map.HashMap._getGo] at h
+  | cons kv rest ih =>
+    obtain ⟨k, v⟩ := kv
+    intro hg
+    obtain ⟨c, hc⟩ := vecTerm_eq_tot k ts
+    simp only [std.collections.hash.map.HashMap._getGo,
+      core.borrow.Borrow.Blanket.borrow, Aeneas.Std.bind_ok, EQI_eq_eqT, hc] at hg
+    cases c with
+    | true =>
+      simp only [if_true, Result.ok.injEq, Option.some.injEq] at hg
+      subst hg
+      exact ⟨k, List.mem_cons_self, hc⟩
+    | false =>
+      simp only [Bool.false_eq_true, if_false] at hg
+      obtain ⟨k', hk', heq⟩ := ih hg
+      exact ⟨k', List.mem_cons_of_mem _ hk', heq⟩
 
 end AutomataBuilder.HashMapAssocSpecs
