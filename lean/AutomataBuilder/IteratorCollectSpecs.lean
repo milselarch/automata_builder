@@ -163,6 +163,38 @@ theorem iterToList_map {B : Type _} {Item : Type _} {F : Type _}
     rw [ih _ hrest.symm (φ x :: acc)]
     simp
 
+/-! ## §2b The fold over a `BTreeSet::Iter` -/
+
+/-- **`iterToList` over a `BTreeSet::Iter`**: the fold collects exactly `it.elems`, since the
+model of the set iterator is the list of its remaining elements. -/
+theorem iterToList_btreeSetIter {T : Type _} :
+    ∀ (l : List T) (it : alloc.collections.btree.set.Iter T), it.elems = l →
+      ∀ acc : List T,
+        alloc.vec.FromIteratorVec.iterToList
+            (alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT T)
+            it acc
+          = Result.ok (acc.reverse ++ l) := by
+  intro l
+  induction l with
+  | nil =>
+    intro it h acc
+    have hnil : (alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT T).next
+        it = Result.ok (none, it) := by
+      simp only [alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.next,
+        h]
+    rw [alloc.vec.FromIteratorVec.iterToList.eq_1, hnil]
+    simp
+  | cons x rest ih =>
+    intro it h acc
+    have hnext : (alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT T).next
+        it = Result.ok (some x, { elems := rest }) := by
+      simp only [alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.next,
+        h]
+    rw [alloc.vec.FromIteratorVec.iterToList.eq_1, hnext]
+    simp only [Aeneas.Std.bind_ok, uncurry_apply_pair]
+    rw [ih { elems := rest } rfl (x :: acc)]
+    simp
+
 /-! ## §3 The `collect::<Vec<_>>()` value form -/
 
 /-- **`iter().map(f).collect::<Vec<_>>()` over a slice**: the vector of the slice's elements

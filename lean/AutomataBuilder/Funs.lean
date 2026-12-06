@@ -11835,9 +11835,7 @@ def automata.tape_overlaps.TapeOverlaps.validate_mutual_overlaps_for
     alloc.collections.btree.set.BTreeSet.iter
       alloc.alloc.Global.Insts.CoreAllocAllocatorClone direct_overlap_states
   let (b, _) ←
-    core.iter.traits.iterator.Iterator.all.default
-      (alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT
-      automata.terms_multitape.MultiTapeState)
+    alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.all
       automata.tape_overlaps.TapeOverlaps.validate_mutual_overlaps_for.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateBool
       i source_state
   if b
