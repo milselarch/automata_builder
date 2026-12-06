@@ -12,6 +12,9 @@ not inductives, so there is no structurally decreasing argument):
 * `Clone for ProductWritesTrie`: `clone` clones the `HashMap` of children through
   the `Clone` instance of the trie itself, again mutually recursive.
 
+It also redirects the call sites of trait-default iterator methods that Aeneas emits as
+uninterpreted axioms (`REWRITES` below) onto the hand-written models of `*External.lean`.
+
 Aeneas emits them as plain `def`s, which Lean rejects (`Unknown constant …`, or a
 self-reference to a declaration that is not in the environment yet). Their only
 uses are the mutually recursive ones themselves, and they are not reachable from
@@ -40,6 +43,33 @@ PATCHES = [
     ("automata.single_tape_automata.ProductWritesTrie.Insts.CoreCloneClone",
      "mutually recursive with its `clone` method through the child trie map"),
 ]
+
+# Textual rewrites of *call sites*: Aeneas emits a call to a trait-default method as
+# `Iterator.<m>.default <IteratorInst> …`, which is an uninterpreted `axiom` whenever the
+# concrete iterator does not override the method.  For `alloc::collections::btree::set::Iter`
+# `FunsExternal.lean` carries a hand-written model, so the call sites are redirected onto it.
+# (name, pattern, replacement, why)
+REWRITES = [
+    (
+        "BTreeSet::Iter::all",
+        re.compile(
+            r"core\.iter\.traits\.iterator\.Iterator\.all\.default\s*\n?\s*"
+            r"\(alloc\.collections\.btree\.set\.Iter\.Insts\."
+            r"CoreIterTraitsIteratorIteratorSharedAT\b[^)]*\)"),
+        "alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.all",
+        "`BTreeSet::Iter` does not override `all`; the model is in `FunsExternal.lean`",
+    ),
+    (
+        "BTreeSet::Iter::any",
+        re.compile(
+            r"core\.iter\.traits\.iterator\.Iterator\.any\.default\s*\n?\s*"
+            r"\(alloc\.collections\.btree\.set\.Iter\.Insts\."
+            r"CoreIterTraitsIteratorIteratorSharedAT\b[^)]*\)"),
+        "alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.any",
+        "`BTreeSet::Iter` does not override `any`; the model is in `FunsExternal.lean`",
+    ),
+]
+
 
 NOTE = """-- NOTE: axiomatised by scripts/patch_generated_lean.py (Lean cannot define it):
 -- {reason}.
@@ -103,9 +133,15 @@ def main() -> int:
         # namespace opening
         axioms = "\n\n".join(axiom for _, axiom in applied)
         text = text[:anchor.end()] + "\n" + axioms + "\n" + text[anchor.end():]
+    rewritten: list[tuple[str, int]] = []
+    for name, pattern, replacement, _why in REWRITES:
+        text, n = pattern.subn(replacement, text)
+        rewritten.append((name, n))
     open(path, "w", encoding="utf-8").write(text)
     print(f"patched {len(applied)}/{len(PATCHES)} mutually recursive declarations "
           f"in {path}")
+    for name, n in rewritten:
+        print(f"  rewrote {n} call site(s) of {name}")
     for name, _ in applied:
         print(f"  axiom {name}")
     return 0

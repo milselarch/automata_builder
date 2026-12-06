@@ -2364,6 +2364,55 @@ def
   | [] => Result.ok (none, it)
   | x :: xs => Result.ok (some x, { elems := xs })
 
+/- Modelled: `Iterator::all` for `BTreeSet::Iter` runs the predicate over the remaining
+elements and stops at the first `false`.  `BTreeSet::Iter` does not override `all` in the
+standard library, so Aeneas emits the call sites as the *axiomatic* trait default
+(`core.iter.traits.iterator.Iterator.all.default`); this definition is the model the loop
+proofs use, wired in by `scripts/patch_generated_lean.py`. -/
+def alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.allAux
+  {T : Type _} {F : Type _} (inst : core.ops.function.FnMut F T Bool) :
+  List T → F → Result (Bool × F × Nat)
+  | [], f => Result.ok (true, f, 0)
+  | x :: xs, f =>
+    Aeneas.Std.bind (inst.call_mut f x) fun pr =>
+      if pr.1 then
+        Aeneas.Std.bind
+          (alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.allAux
+            inst xs pr.2)
+          fun q => Result.ok (q.1, q.2.1, q.2.2 + 1)
+      else Result.ok (false, pr.2, 1)
+
+def alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.all
+  {T : Type _} {F : Type _} (inst : core.ops.function.FnMut F T Bool)
+  (it : alloc.collections.btree.set.Iter T) (f : F) :
+  Result (Bool × (alloc.collections.btree.set.Iter T)) :=
+  Aeneas.Std.bind
+    (alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.allAux
+      inst it.elems f)
+    fun pr => Result.ok (pr.1, { elems := it.elems.drop pr.2.2 })
+
+/- Modelled: `Iterator::any` for `BTreeSet::Iter`, dually. -/
+def alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.anyAux
+  {T : Type _} {F : Type _} (inst : core.ops.function.FnMut F T Bool) :
+  List T → F → Result (Bool × F × Nat)
+  | [], f => Result.ok (false, f, 0)
+  | x :: xs, f =>
+    Aeneas.Std.bind (inst.call_mut f x) fun pr =>
+      if pr.1 then Result.ok (true, pr.2, 1)
+      else Aeneas.Std.bind
+        (alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.anyAux
+          inst xs pr.2)
+        fun q => Result.ok (q.1, q.2.1, q.2.2 + 1)
+
+def alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.any
+  {T : Type _} {F : Type _} (inst : core.ops.function.FnMut F T Bool)
+  (it : alloc.collections.btree.set.Iter T) (f : F) :
+  Result (Bool × (alloc.collections.btree.set.Iter T)) :=
+  Aeneas.Std.bind
+    (alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.anyAux
+      inst it.elems f)
+    fun pr => Result.ok (pr.1, { elems := it.elems.drop pr.2.2 })
+
 /-- [alloc::fmt::format]:
     Source: '/rustc/library/alloc/src/fmt.rs', lines 651:0-651:52
     Name pattern: [alloc::fmt::format]

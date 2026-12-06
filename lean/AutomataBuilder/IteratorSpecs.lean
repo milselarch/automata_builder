@@ -80,6 +80,73 @@ theorem all_spec {T F : Type _} (inst : core.ops.function.FnMut F T Bool)
   simp only [core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.all, h1,
     Aeneas.Std.bind_ok]
 
+/-! ## `Iterator::{all,any}` over `BTreeSet::Iter`
+
+`BTreeSet::Iter` does not override `all`/`any` in the standard library, so Aeneas emits those
+call sites as the *axiomatic* trait default.  `FunsExternal.lean` therefore models them
+(`…SharedAT.allAux`/`all`/`anyAux`/`any`, over `it.elems`) and `scripts/patch_generated_lean.py`
+rewrites the generated call sites onto them; these are the value specs. -/
+
+/-- `BTreeSet::Iter`'s `allAux` returns `(l.all p, f', consumed)`. -/
+theorem btreeSetIter_allAux_spec {T F : Type _} (inst : core.ops.function.FnMut F T Bool)
+    (p : T → Bool) (hp : ∀ (f : F) (x : T), ∃ f', inst.call_mut f x = Result.ok (p x, f'))
+    (l : List T) (f : F) :
+    ∃ (b : Bool) (f' : F) (c : Nat),
+      alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.allAux
+          inst l f = Result.ok (b, f', c) ∧ b = l.all p := by
+  induction l generalizing f with
+  | nil => exact ⟨true, f, 0, rfl, rfl⟩
+  | cons x xs ih =>
+    obtain ⟨f₁, hf₁⟩ := hp f x
+    rw [alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.allAux,
+      hf₁, Aeneas.Std.bind_ok]
+    cases hp' : p x
+    · exact ⟨false, f₁, 1, by simp [hp'], by simp [hp']⟩
+    · obtain ⟨b, f', c, h1, h2⟩ := ih f₁
+      exact ⟨b, f', c + 1, by simp [hp', h1], by rw [h2]; simp [hp']⟩
+
+/-- `BTreeSet::Iter`'s `anyAux` returns `(l.any p, f', consumed)`. -/
+theorem btreeSetIter_anyAux_spec {T F : Type _} (inst : core.ops.function.FnMut F T Bool)
+    (p : T → Bool) (hp : ∀ (f : F) (x : T), ∃ f', inst.call_mut f x = Result.ok (p x, f'))
+    (l : List T) (f : F) :
+    ∃ (b : Bool) (f' : F) (c : Nat),
+      alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.anyAux
+          inst l f = Result.ok (b, f', c) ∧ b = l.any p := by
+  induction l generalizing f with
+  | nil => exact ⟨false, f, 0, rfl, rfl⟩
+  | cons x xs ih =>
+    obtain ⟨f₁, hf₁⟩ := hp f x
+    rw [alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.anyAux,
+      hf₁, Aeneas.Std.bind_ok]
+    cases hp' : p x
+    · obtain ⟨b, f', c, h1, h2⟩ := ih f₁
+      exact ⟨b, f', c + 1, by simp [hp', h1], by rw [h2]; simp [hp']⟩
+    · exact ⟨true, f₁, 1, by simp [hp'], by simp [hp']⟩
+
+/-- **`Iterator::all` over a `BTreeSet::Iter`** is `List.all` of the predicate on `it.elems`. -/
+theorem btreeSetIter_all_spec {T F : Type _} (inst : core.ops.function.FnMut F T Bool)
+    (p : T → Bool) (hp : ∀ (f : F) (x : T), ∃ f', inst.call_mut f x = Result.ok (p x, f'))
+    (it : alloc.collections.btree.set.Iter T) (f : F) :
+    ∃ (b : Bool) (it' : alloc.collections.btree.set.Iter T),
+      alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.all inst it f
+          = Result.ok (b, it') ∧ b = it.elems.all p := by
+  obtain ⟨b, f', c, h1, h2⟩ := btreeSetIter_allAux_spec inst p hp it.elems f
+  refine ⟨b, { elems := it.elems.drop c }, ?_, h2⟩
+  simp only [alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.all,
+    h1, Aeneas.Std.bind_ok]
+
+/-- **`Iterator::any` over a `BTreeSet::Iter`** is `List.any` of the predicate on `it.elems`. -/
+theorem btreeSetIter_any_spec {T F : Type _} (inst : core.ops.function.FnMut F T Bool)
+    (p : T → Bool) (hp : ∀ (f : F) (x : T), ∃ f', inst.call_mut f x = Result.ok (p x, f'))
+    (it : alloc.collections.btree.set.Iter T) (f : F) :
+    ∃ (b : Bool) (it' : alloc.collections.btree.set.Iter T),
+      alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.any inst it f
+          = Result.ok (b, it') ∧ b = it.elems.any p := by
+  obtain ⟨b, f', c, h1, h2⟩ := btreeSetIter_anyAux_spec inst p hp it.elems f
+  refine ⟨b, { elems := it.elems.drop c }, ?_, h2⟩
+  simp only [alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.any,
+    h1, Aeneas.Std.bind_ok]
+
 /-! ## `Slice::contains` -/
 
 /-- `List.anyM` with `ok`-wrapped booleans is the `Bool` `List.any`. -/
