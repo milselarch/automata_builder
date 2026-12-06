@@ -188,3 +188,87 @@ theorem collect_map_slice {B : Type _} {Item : Type _} {F : Type _}
   rw [dif_pos hlen]
 
 end AutomataBuilder.IterCollectSpecs
+
+namespace AutomataBuilder.IterCollectSpecs
+
+open automata
+
+/-! ## §4 The `combo_to_group` instance
+
+`MultiTapeBuilder::combo_to_group` (`multi_tape_builder.rs:1043`) turns each cell state of the
+combo into a term at the given offset. The closure captures the offset by copy, so it is
+state-preserving and §2 applies. -/
+
+/-- The empty debug info that `ExprDebugInfo::spawn_empty` returns. -/
+abbrev emptyDebugInfo : terms.ExprDebugInfo :=
+  { expansion_index := 0#u16, position_info := none, parent_position_info := none }
+
+/-- The term `combo_to_group` builds from one cell state of the combo. -/
+def comboTerm (offset : Std.I64) (s : terms_multitape.MultiTapeState) :
+    terms_multitape.MultiTapeTerm :=
+  { position := offset, state := (s.tape_no, s.tape_cell_state), _optimized := false,
+    _debug_info := emptyDebugInfo }
+
+/-- `ExprDebugInfo::spawn_empty` is the zero debug info. -/
+theorem spawnEmpty_eq :
+    terms.ExprDebugInfo.spawn_empty = Result.ok emptyDebugInfo := by
+  unfold terms.ExprDebugInfo.spawn_empty
+  rfl
+
+/-- `MultiTapeTerm::new` is total. -/
+theorem mttNew_eq (position : Std.I64) (st : (Std.U16 × Std.U32)) (optimized : Bool) :
+    terms_multitape.MultiTapeTerm.new position st optimized =
+      Result.ok { position := position, state := st, _optimized := optimized, _debug_info := emptyDebugInfo } := by
+  unfold terms_multitape.MultiTapeTerm.new
+  simp only [terms.ExprDebugInfo.spawn_empty, emptyDebugInfo, Aeneas.Std.bind_ok]
+
+/-- `to_multi_tape_cell_state` is the projection pair. -/
+theorem toCellState_eq (s : terms_multitape.MultiTapeState) :
+    terms_multitape.MultiTapeState.to_multi_tape_cell_state s
+      = Result.ok (s.tape_no, s.tape_cell_state) := by
+  unfold terms_multitape.MultiTapeState.to_multi_tape_cell_state
+  rfl
+
+/-- **The `combo_to_group` closure is state-preserving**: it maps a cell state to
+`comboTerm offset` and hands its environment back unchanged. -/
+theorem comboClosure_call_mut (c : multi_tape_builder.MultiTapeBuilder.combo_to_group.closure)
+    (s : terms_multitape.MultiTapeState) :
+    (multi_tape_builder.MultiTapeBuilder.combo_to_group.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateMultiTapeTerm).call_mut
+        c s = Result.ok (comboTerm c s, c) := by
+  unfold
+    multi_tape_builder.MultiTapeBuilder.combo_to_group.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateMultiTapeTerm
+  show (do
+      let p ← terms_multitape.MultiTapeState.to_multi_tape_cell_state s
+      let mtt ← terms_multitape.MultiTapeTerm.new c p false
+      Result.ok (mtt, c)) = Result.ok (comboTerm c s, c)
+  rw [toCellState_eq]
+  simp only [Aeneas.Std.bind_ok]
+  rw [mttNew_eq c (s.tape_no, s.tape_cell_state) false]
+  simp only [Aeneas.Std.bind_ok]
+  rfl
+
+/-- **The collect step of `combo_to_group`**: the terms vector is the combo's cell states,
+each turned into a term at the offset. -/
+theorem combo_to_group_collect (combo : Slice terms_multitape.MultiTapeState)
+    (offset : Std.I64)
+    (hlen : (combo.val.map (comboTerm offset)).length ≤ Std.Usize.max) :
+    (do
+      let i ← core.slice.Slice.iter combo
+      let m ←
+        core.iter.traits.iterator.Iterator.map.default
+          (core.iter.traits.iterator.IteratorSliceIter terms_multitape.MultiTapeState)
+          multi_tape_builder.MultiTapeBuilder.combo_to_group.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateMultiTapeTerm
+          i offset
+      core.iter.traits.iterator.Iterator.collect.default
+        (core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator
+          (core.iter.traits.iterator.IteratorSliceIter terms_multitape.MultiTapeState)
+          multi_tape_builder.MultiTapeBuilder.combo_to_group.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateMultiTapeTerm)
+        (core.iter.traits.collect.FromIteratorVec terms_multitape.MultiTapeTerm) m)
+      = Result.ok (alloc.vec.Vec.from (combo.val.map (comboTerm offset)) hlen) := by
+  simp only [core.slice.Slice.iter,
+    core.iter.traits.iterator.Iterator.map.default, Aeneas.Std.bind_ok]
+  exact collect_map_slice
+    (fnInst := multi_tape_builder.MultiTapeBuilder.combo_to_group.closure.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateMultiTapeTerm)
+    (comboTerm offset) offset (fun x => comboClosure_call_mut offset x) combo hlen
+
+end AutomataBuilder.IterCollectSpecs
