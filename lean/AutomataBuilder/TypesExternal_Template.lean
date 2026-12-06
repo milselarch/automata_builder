@@ -80,7 +80,7 @@ axiom core.str.iter.SplitWhitespace : Type
     Name pattern: [std::backtrace::Backtrace]
     Visibility: public -/
 @[rust_type "std::backtrace::Backtrace"]
-axiom std.backtrace.Backtrace : Type
+def std.backtrace.Backtrace : Type := Unit
 
 /-- [std::collections::hash::map::HashMap]
     Source: '/rustc/library/std/src/collections/hash/map.rs', lines 245:0-250:1

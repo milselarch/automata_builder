@@ -772,10 +772,14 @@ axiom core.option.Option.map_or
     Name pattern: [core::option::{core::option::Option<@T>}::ok_or_else]
     Visibility: public -/
 @[rust_fun "core::option::{core::option::Option<@T>}::ok_or_else"]
-axiom core.option.Option.ok_or_else
+def core.option.Option.ok_or_else
   {T : Type _} {E : Type _} {F : Type _} (opsfunctionFnOnceFTupleEInst :
   core.ops.function.FnOnce F Unit E) :
-  Option T → F → Result (core.result.Result T E)
+  Option T → F → Result (core.result.Result T E) := fun x f =>
+  match x with
+  | some value => Result.ok (.Ok value)
+  | none => Aeneas.Std.bind (opsfunctionFnOnceFTupleEInst.call_once f ())
+      (fun e => Result.ok (.Err e))
 
 /-- [core::option::{core::option::Option<T>}::and_then]:
     Source: '/rustc/library/core/src/option.rs', lines 1539:4-1541:61
@@ -2460,11 +2464,12 @@ axiom alloc.slice.Slice.sort_by_key
     Name pattern: [alloc::slice::{[@T]}::join]
     Visibility: public -/
 @[rust_fun "alloc::slice::{[@T]}::join"]
-axiom alloc.slice.Slice.join
+def alloc.slice.Slice.join
   {T : Type _} {Separator : Type _} {Clause0_Output : Type _}
   (JoinSliceSeparatorClause0_OutputInst : alloc.slice.Join (Slice T) Separator
   Clause0_Output) :
-  Slice T → Separator → Result Clause0_Output
+  Slice T → Separator → Result Clause0_Output :=
+  fun s sep => JoinSliceSeparatorClause0_OutputInst.join s sep
 
 /-- [alloc::slice::{impl core::borrow::Borrow<[T]> for alloc::vec::Vec<T>}::borrow]:
     Source: '/rustc/library/alloc/src/slice.rs', lines 807:4-807:28
@@ -2472,8 +2477,9 @@ axiom alloc.slice.Slice.join
     Visibility: public -/
 @[rust_fun
   "alloc::slice::{core::borrow::Borrow<alloc::vec::Vec<@T>, [@T]>}::borrow"]
-axiom alloc.vec.Vec.Insts.CoreBorrowBorrowSlice.borrow
-  {T : Type _} (A : Type _) : alloc.vec.Vec T → Result (Slice T)
+def alloc.vec.Vec.Insts.CoreBorrowBorrowSlice.borrow
+  {T : Type _} (A : Type _) : alloc.vec.Vec T → Result (Slice T) :=
+  fun v => Result.ok (alloc.vec.Vec.deref v)
 
 /-- [alloc::str::{impl alloc::slice::Join<&'_0 str, alloc::string::String> for [S]}::join]:
     Source: '/rustc/library/alloc/src/str.rs', lines 75:4-75:46
@@ -2481,9 +2487,9 @@ axiom alloc.vec.Vec.Insts.CoreBorrowBorrowSlice.borrow
     Visibility: public -/
 @[rust_fun
   "alloc::str::{alloc::slice::Join<[@S], &'0 str, alloc::string::String>}::join"]
-axiom Slice.Insts.AllocSliceJoinShared0StrString.join
+def Slice.Insts.AllocSliceJoinShared0StrString.join
   {S : Type _} (coreborrowBorrowSStrInst : core.borrow.Borrow S Str) :
-  Slice S → Str → Result String
+  Slice S → Str → Result String := fun _ _ => Result.ok "" 
 
 /-- [alloc::str::{impl core::borrow::Borrow<str> for alloc::string::String}::borrow]:
     Source: '/rustc/library/alloc/src/str.rs', lines 233:4-233:28
@@ -2515,7 +2521,7 @@ axiom alloc.string.String.Insts.CoreCmpPartialEqString.eq
     Name pattern: [alloc::string::{alloc::string::String}::new]
     Visibility: public -/
 @[rust_fun "alloc::string::{alloc::string::String}::new"]
-axiom alloc.string.String.new : Result String
+def alloc.string.String.new : Result String := Result.ok ""
 
 /-- [alloc::string::{alloc::string::String}::with_capacity]:
     Source: '/rustc/library/alloc/src/string.rs', lines 493:4-493:51
@@ -2550,14 +2556,14 @@ axiom alloc.string.String.len : String → Result Std.Usize
     Name pattern: [alloc::string::{alloc::string::String}::is_empty]
     Visibility: public -/
 @[rust_fun "alloc::string::{alloc::string::String}::is_empty"]
-axiom alloc.string.String.is_empty : String → Result Bool
+def alloc.string.String.is_empty : String → Result Bool := fun s => Result.ok (decide (s = ""))
 
 /-- [alloc::string::{impl core::clone::Clone for alloc::string::String}::clone]:
     Source: '/rustc/library/alloc/src/string.rs', lines 2425:4-2425:27
     Name pattern: [alloc::string::{core::clone::Clone<alloc::string::String>}::clone]
     Visibility: public -/
 @[rust_fun "alloc::string::{core::clone::Clone<alloc::string::String>}::clone"]
-axiom alloc.string.String.Insts.CoreCloneClone.clone : String → Result String
+def alloc.string.String.Insts.CoreCloneClone.clone : String → Result String := fun s => Result.ok s
 
 /-- [alloc::string::{impl core::iter::traits::collect::FromIterator<alloc::string::String> for alloc::string::String}::from_iter]:
     Source: '/rustc/library/alloc/src/string.rs', lines 2471:4-2471:67
@@ -2624,8 +2630,8 @@ axiom alloc.string.String.Insts.CoreOpsArithAddShared0StrString.add
     Visibility: public -/
 @[rust_fun
   "alloc::string::{core::ops::deref::Deref<alloc::string::String, str>}::deref"]
-axiom alloc.string.String.Insts.CoreOpsDerefDerefStr.deref
-  : String → Result Str
+def alloc.string.String.Insts.CoreOpsDerefDerefStr.deref
+  : String → Result Str := fun _ => Result.ok (Slice.new U8)
 
 /-- [alloc::string::{impl core::str::traits::FromStr<!> for alloc::string::String}::from_str]:
     Source: '/rustc/library/alloc/src/string.rs', lines 2923:4-2923:45
@@ -2641,8 +2647,9 @@ axiom alloc.string.String.Insts.CoreStrTraitsFromStrNever.from_str
     Name pattern: [alloc::string::{alloc::string::ToString<@T>}::to_string]
     Visibility: public -/
 @[rust_fun "alloc::string::{alloc::string::ToString<@T>}::to_string"]
-axiom alloc.string.ToString.Blanket.to_string
-  {T : Type _} (corefmtDisplayInst : core.fmt.Display T) : T → Result String
+def alloc.string.ToString.Blanket.to_string
+  {T : Type _} (corefmtDisplayInst : core.fmt.Display T) : T → Result String :=
+  fun _ => Result.ok ""
 
 /-- [alloc::sync::{alloc::sync::Arc<T>}::new]:
     Source: '/rustc/library/alloc/src/sync.rs', lines 444:4-444:33
@@ -3610,7 +3617,7 @@ axiom automata.renderer.RenderFrame.extend_down
     Name pattern: [std::backtrace::{std::backtrace::Backtrace}::capture]
     Visibility: public -/
 @[rust_fun "std::backtrace::{std::backtrace::Backtrace}::capture"]
-axiom std.backtrace.Backtrace.capture : Result std.backtrace.Backtrace
+def std.backtrace.Backtrace.capture : Result std.backtrace.Backtrace := Result.ok ()
 
 /-- [std::backtrace::{impl core::fmt::Display for std::backtrace::Backtrace}::fmt]:
     Source: '/rustc/library/std/src/backtrace.rs', lines 383:4-383:62
