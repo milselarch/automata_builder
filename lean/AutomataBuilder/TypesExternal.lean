@@ -58,7 +58,9 @@ axiom core.iter.adapters.flatten.FlatMap (I : Type _) (U : Type _) (F : Type _)
     Name pattern: [core::iter::adapters::filter::Filter]
     Visibility: public -/
 @[rust_type "core::iter::adapters::filter::Filter"]
-axiom core.iter.adapters.filter.Filter (I : Type _) (P : Type _) : Type
+structure core.iter.adapters.filter.Filter (I : Type _) (P : Type _) where
+  iter : I
+  pred : P
 
 /-- [core::iter::adapters::cloned::Cloned]
     Source: '/rustc/library/core/src/iter/adapters/cloned.rs', lines 18:0-18:20

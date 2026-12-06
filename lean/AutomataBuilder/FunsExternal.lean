@@ -337,12 +337,13 @@ axiom core.iter.traits.iterator.Iterator.skip.default
     Name pattern: [core::iter::traits::iterator::Iterator::filter]
     Visibility: public -/
 @[trait_default, rust_fun "core::iter::traits::iterator::Iterator::filter"]
-axiom core.iter.traits.iterator.Iterator.filter.default
+def core.iter.traits.iterator.Iterator.filter.default
   {Self : Type _} {P : Type _} {Clause0_Item : Type _} (IteratorInst :
   core.iter.traits.iterator.Iterator Self Clause0_Item)
   (opsfunctionFnMutPTupleSharedClause0_ItemBoolInst : core.ops.function.FnMut P
   Clause0_Item Bool) :
-  Self → P → Result (core.iter.adapters.filter.Filter Self P)
+  Self → P → Result (core.iter.adapters.filter.Filter Self P) :=
+  fun self p => Result.ok { iter := self, pred := p }
 
 /-- [core::iter::traits::iterator::Iterator::for_each]:
     Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 891:4-894:29
@@ -361,12 +362,13 @@ axiom core.iter.traits.iterator.Iterator.for_each.default
     Name pattern: [core::iter::traits::iterator::Iterator::map]
     Visibility: public -/
 @[trait_default, rust_fun "core::iter::traits::iterator::Iterator::map"]
-axiom core.iter.traits.iterator.Iterator.map.default
+def core.iter.traits.iterator.Iterator.map.default
   {Self : Type _} {B : Type _} {F : Type _} {Clause0_Item : Type _}
   (IteratorInst : core.iter.traits.iterator.Iterator Self Clause0_Item)
   (opsfunctionFnMutFTupleClause0_ItemBInst : core.ops.function.FnMut F
   Clause0_Item B) :
-  Self → F → Result (core.iter.adapters.map.Map Self F)
+  Self → F → Result (core.iter.adapters.map.Map Self F) :=
+  fun self f => Result.ok { iter := self, f := f }
 
 /-- [core::iter::traits::iterator::Iterator::chain]:
     Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 524:4-527:51
@@ -495,7 +497,7 @@ axiom
     Visibility: public -/
 @[rust_fun
   "core::iter::adapters::filter::{core::iter::traits::iterator::Iterator<core::iter::adapters::filter::Filter<@I, @P>, @Clause0_Item>}::next"]
-axiom
+def
   core.iter.adapters.filter.Filter.Insts.CoreIterTraitsIteratorIterator.next
   {I : Type _} {P : Type _} {Clause0_Item : Type _} (traitsiteratorIteratorInst
   : core.iter.traits.iterator.Iterator I Clause0_Item)
@@ -503,6 +505,18 @@ axiom
   P Clause0_Item Bool) :
   core.iter.adapters.filter.Filter I P → Result ((Option Clause0_Item) ×
     (core.iter.adapters.filter.Filter I P))
+  | f => do
+    let (o, iter1) ← traitsiteratorIteratorInst.next f.iter
+    match o with
+    | none => Result.ok (none, { iter := iter1, pred := f.pred })
+    | some x =>
+      let (b, back) ← opsfunctionFnMutPTupleShared0Clause0_ItemBoolInst.call_mut f.pred x
+      if b then Result.ok (some x, { iter := iter1, pred := back })
+      else
+        core.iter.adapters.filter.Filter.Insts.CoreIterTraitsIteratorIterator.next
+          traitsiteratorIteratorInst opsfunctionFnMutPTupleShared0Clause0_ItemBoolInst
+          { iter := iter1, pred := back }
+partial_fixpoint
 
 /-- [core::iter::adapters::map::{impl core::iter::traits::iterator::Iterator<B> for core::iter::adapters::map::Map<I, F>}::fold]:
     Source: '/rustc/library/core/src/iter/adapters/map.rs', lines 124:4-126:41
@@ -525,13 +539,20 @@ axiom core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.fold
     Visibility: public -/
 @[rust_fun
   "core::iter::adapters::map::{core::iter::traits::iterator::Iterator<core::iter::adapters::map::Map<@I, @F>, @B>}::next"]
-axiom core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.next
+def core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.next
   {B : Type _} {I : Type _} {F : Type _} {Clause0_Item : Type _}
   (traitsiteratorIteratorInst : core.iter.traits.iterator.Iterator I
   Clause0_Item) (opsfunctionFnMutFTupleClause0_ItemBInst :
   core.ops.function.FnMut F Clause0_Item B) :
   core.iter.adapters.map.Map I F → Result ((Option B) ×
     (core.iter.adapters.map.Map I F))
+  | f => do
+    let (o, iter1) ← traitsiteratorIteratorInst.next f.iter
+    match o with
+    | none => Result.ok (none, { iter := iter1, f := f.f })
+    | some x =>
+      let (y, back) ← opsfunctionFnMutFTupleClause0_ItemBInst.call_mut f.f x
+      Result.ok (some y, { iter := iter1, f := back })
 
 /-- [core::iter::adapters::rev::{impl core::iter::traits::iterator::Iterator<Clause0_Clause0_Item> for core::iter::adapters::rev::Rev<I>}::find]:
     Source: '/rustc/library/core/src/iter/adapters/rev.rs', lines 87:4-89:38
@@ -1881,13 +1902,22 @@ def alloc.collections.btree.map.Values.Insts.CoreIterTraitsIteratorIteratorShare
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{core::iter::traits::iterator::Iterator<alloc::collections::btree::map::ValuesMut<'a, @K, @V>, &'a mut @V>}::next"]
-axiom
+def
   alloc.collections.btree.map.ValuesMut.Insts.CoreIterTraitsIteratorIteratorMutAV.next
   {K : Type _} {V : Type _} :
   alloc.collections.btree.map.ValuesMut K V → Result ((Option V) ×
     (alloc.collections.btree.map.ValuesMut K V) ×
     (alloc.collections.btree.map.ValuesMut K V → Option V →
     alloc.collections.btree.map.ValuesMut K V))
+  | vs =>
+    match vs.values with
+    | [] => Result.ok (none, { values := [] }, fun vm _ => vm)
+    | x :: rest =>
+      Result.ok (some x, { values := rest },
+        fun vm o =>
+          match o with
+          | none => { values := x :: vm.values }
+          | some y => { values := y :: vm.values })
 
 /-- [alloc::collections::btree::map::{impl core::iter::traits::iterator::Iterator<V> for alloc::collections::btree::map::IntoValues<K, V, A>}::next]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 2444:4-2444:35
@@ -2200,18 +2230,37 @@ def alloc.collections.btree.set.BTreeSet.is_empty
   core.alloc.AllocatorClone A) :
   alloc.collections.btree.set.BTreeSet T A → Result Bool := fun m => Result.ok m.elems.isEmpty
 
+/-- The `from_iter` loop: insert every yielded item into the set. -/
+def alloc.collections.btree.set.BTreeSet.from_iter_aux
+  {T : Type _} {IntoIter : Type _} (corecmpOrdInst : core.cmp.Ord T)
+  (iterInst : core.iter.traits.iterator.Iterator IntoIter T)
+  (iter : IntoIter) (s : alloc.collections.btree.set.BTreeSet T alloc.alloc.Global) :
+  Result (alloc.collections.btree.set.BTreeSet T alloc.alloc.Global) := do
+  let (o, iter1) ← iterInst.next iter
+  match o with
+  | none => Result.ok s
+  | some x =>
+    let (_, l1) ← alloc.collections.btree.set.BTreeSet._insertGo corecmpOrdInst x s.elems
+    alloc.collections.btree.set.BTreeSet.from_iter_aux corecmpOrdInst iterInst iter1
+      { elems := l1 }
+partial_fixpoint
+
 /-- [alloc::collections::btree::set::{impl core::iter::traits::collect::FromIterator<T> for alloc::collections::btree::set::BTreeSet<T, alloc::alloc::Global>}::from_iter]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 1471:4-1471:67
     Name pattern: [alloc::collections::btree::set::{core::iter::traits::collect::FromIterator<alloc::collections::btree::set::BTreeSet<@T, alloc::alloc::Global>, @T>}::from_iter]
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{core::iter::traits::collect::FromIterator<alloc::collections::btree::set::BTreeSet<@T, alloc::alloc::Global>, @T>}::from_iter"]
-axiom
+def
   alloc.collections.btree.set.BTreeSetTGlobal.Insts.CoreIterTraitsCollectFromIterator.from_iter
   {T : Type _} {I : Type _} {Clause1_IntoIter : Type _} (corecmpOrdInst :
   core.cmp.Ord T) (coreitertraitscollectIntoIteratorInst :
   core.iter.traits.collect.IntoIterator I T Clause1_IntoIter) :
-  I → Result (alloc.collections.btree.set.BTreeSet T alloc.alloc.Global)
+  I → Result (alloc.collections.btree.set.BTreeSet T alloc.alloc.Global) :=
+  fun it => Aeneas.Std.bind
+    (coreitertraitscollectIntoIteratorInst.into_iter it) fun iter =>
+    alloc.collections.btree.set.BTreeSet.from_iter_aux corecmpOrdInst
+      coreitertraitscollectIntoIteratorInst.iteratorInst iter { elems := [] }
 
 /-- [alloc::collections::btree::set::{impl core::convert::From<[T; N]> for alloc::collections::btree::set::BTreeSet<T, alloc::alloc::Global>}::from]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 1508:4-1508:36

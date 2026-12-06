@@ -164,15 +164,19 @@ noncomputable def allowed (overlaps : automata.tape_overlaps.TapeOverlaps)
       | none => false
       | some os => memB s os.elems
 
-/-- The paths generated from the remaining tape numbers `tns` and the prefix `pfx`. -/
+/-- The paths generated from the remaining tape numbers `tns` and the prefix `pfx`.
+
+Stated in the *element* style of the code (`flatMap` over the cell states, with an `if` inside),
+which is what makes the loop spec of `_build_remap_state_paths_loop` line up syntactically. -/
 noncomputable def genList (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
     (overlaps : automata.tape_overlaps.TapeOverlaps) (all_states : MTSSet) :
     List Std.U16 → List MTState → List (List MTState)
   | [], pfx => [pfx]
   | tn :: tns, pfx =>
-    ((cellStates mtsm tn).map (fun cs => (⟨tn, cs⟩ : MTState))).filter
-        (fun s => allowed overlaps all_states pfx s) |>.flatMap
-      (fun s => genList mtsm overlaps all_states tns (pfx ++ [s]))
+    (cellStates mtsm tn).flatMap (fun cs =>
+      if allowed overlaps all_states pfx ⟨tn, cs⟩ then
+        genList mtsm overlaps all_states tns (pfx ++ [⟨tn, cs⟩])
+      else [])
 
 /-! ## §4 `allowed` against the code's two branches -/
 
