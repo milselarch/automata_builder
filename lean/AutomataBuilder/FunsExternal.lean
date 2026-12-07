@@ -1216,10 +1216,16 @@ axiom Pair.Insts.CoreCmpPartialEqPair.ne
     Name pattern: [core::tuple::{core::cmp::PartialEq<(@U, @T), (@U, @T)>}::eq]
     Visibility: public -/
 @[rust_fun "core::tuple::{core::cmp::PartialEq<(@U, @T), (@U, @T)>}::eq"]
-axiom Pair.Insts.CoreCmpPartialEqPair.eq
+/- Modelled: the pair comparison compares the components in order, short-circuiting on the
+first mismatch (`(a1, a2) == (b1, b2)`).  Needed for the totality of `MultiTapeTerm`'s
+equality, hence of the `IndexMap` lookups in `ProductWritesMap`. -/
+def Pair.Insts.CoreCmpPartialEqPair.eq
   {U : Type _} {T : Type _} (cmpPartialEqInst : core.cmp.PartialEq U U)
   (cmpPartialEqInst1 : core.cmp.PartialEq T T) :
   (U × T) → (U × T) → Result Bool
+  | (a1, a2), (b1, b2) =>
+    Aeneas.Std.bind (cmpPartialEqInst.eq a1 b1) fun b =>
+      if b then cmpPartialEqInst1.eq a2 b2 else Result.ok false
 
 /-- [core::tuple::{impl core::cmp::Ord for (U, T)}::cmp]:
     Source: '/rustc/library/core/src/tuple.rs', lines 114:16-114:60; this code is generated from a macro invocation at: '/rustc/library/core/src/tuple.rs', lines 238:0-238:37
