@@ -595,17 +595,34 @@ denotes*: each combo `ts` is one remapped term per offset, and it must denote an
 * its emitted term list is `P`'s terms at the paths of `a` (item (i) of the residue), and
 * its emitted output state is `idOf ρ (applyWritesToPath tapes (a 0) P.writes)` — the model
   side of `reassign_state_path` + `remap`, where `WritesOk`'s `cpw = pw` half supplies "the
-  writes are the product's own" (item (ii)).
+  writes are the product's own" (item (ii));
+
+under `ComboWellFormed` (the representability gate: `is_representable` must accept the
+product the combo remaps to — the step *silently* skips a combo it cannot represent and pushes
+it onto `unrepresentable_products`, which the caller turns into
+`all_unrepresentable_products`, so a *successful* compile supplies this).
+
+The model's side of item (i) is now faithful: `SingleTapeCompilation.ruleFor` /
+`compiledRule` emit **one input term per offset** (ascending), exactly like the transition the
+compiler builds (`SingleTapeCompilationRemap.transitionOf`), see
+`ruleTermsOf`/`offsetsOf` there and the acceptance test `exampleRule_eq_ruleFor`.
 
 That is the predicate below, quantified over the `specific_combos` list the prelude computes.
 Nothing about it is structural: it needs the value forms of `build_transitions_for_product_loop0`
 (the offset → states map), `loop1` (the whitelist merge), `loop2` (the per-offset term lists) and
 `cartesian_product_eq` (this module, §3) to know *which* `l` it is applied to. -/
+def ComboWellFormed (r : automata.multi_tape_builder.MultiTapeStatePathRemap)
+    (rep : automata.multi_tape_builder.RepresentabilityIndex) (ts : TermSlice) : Prop :=
+  ∀ ps, AutomataBuilder.RemapTermsSpecs.remapTermsRes r ts.val = .Ok ps →
+    AutomataBuilder.ComboAppSpecs.isRepr rep
+      (AutomataBuilder.RemapTermsSpecs.mergeTerms ps) = true
+
 def ComboRulesMatch (r : automata.multi_tape_builder.MultiTapeStatePathRemap)
     (rep : automata.multi_tape_builder.RepresentabilityIndex)
     (pw : alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global)
     (ρ : SingleTapeCompilation.Remap) (tapes : TapeOrder) (products : List MProduct)
     (asg : Assignments) (P : MProduct) (l : List TermVec) : Prop :=
+  (∀ ts ∈ l, ComboWellFormed r rep (alloc.vec.Vec.deref ts)) →
   ∀ R : SRule,
     (∃ ts ∈ l,
         R ∈ (AutomataBuilder.ComboAppSpecs.app r rep pw (alloc.vec.Vec.deref ts)).filterMap
@@ -624,9 +641,10 @@ theorem productFill_of_comboRulesMatch {ρ : SingleTapeCompilation.Remap} {tapes
       ∃ ts ∈ l,
         R ∈ (AutomataBuilder.ComboAppSpecs.app r rep pw (alloc.vec.Vec.deref ts)).filterMap
           (toSRuleA ρ))
-    (hcorr : ComboRulesMatch r rep pw ρ tapes products asg P l) :
+    (hcorr : ComboRulesMatch r rep pw ρ tapes products asg P l)
+    (hwf : ∀ ts ∈ l, ComboWellFormed r rep (alloc.vec.Vec.deref ts)) :
     AutomataBuilder.CompileTapesFold.ProductFill ρ tapes products asg P G :=
-  fun R => (hgroup R).trans (hcorr R)
+  fun R => (hgroup R).trans (hcorr hwf R)
 
 /-- **Residue 1, product level**: `build_transitions_for_product`'s group satisfies
 `ProductFill`, modulo the two combo-step residues (`ComboStepTotal`, `ComboStep`), the per-combo
@@ -648,7 +666,8 @@ theorem productFill_of_loop3_fresh
     (hrm : ∀ ts ∈ l, RemapTermsBounded r (alloc.vec.Vec.deref ts))
     (hrw : ∀ ts ∈ l, WritesOk pre pwm r pw (alloc.vec.Vec.deref ts))
     (hcap : l.length ≤ Std.Usize.max)
-    (hcorr : ComboRulesMatch r rep pw ρ tapes products asg P l) :
+    (hcorr : ComboRulesMatch r rep pw ρ tapes products asg P l)
+    (hwf : ∀ ts ∈ l, ComboWellFormed r rep (alloc.vec.Vec.deref ts)) :
     ∃ (g' : Group) (u' : alloc.vec.Vec MTP) (failure' : Option CTErr),
       automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop3 iter r pre
           pwm rep v b s
@@ -660,6 +679,7 @@ theorem productFill_of_loop3_fresh
         AutomataBuilder.CompileTapesFold.ProductFill ρ tapes products asg P g') := by
   obtain ⟨g', u', f', hloop, -, hrules⟩ :=
     loop3_fresh_rules htrie htot hstep l iter hiter hrm hrw hcap
-  exact ⟨g', u', f', hloop, fun hf => productFill_of_comboRulesMatch (hrules hf) hcorr⟩
+  exact ⟨g', u', f', hloop,
+    fun hf => productFill_of_comboRulesMatch (hrules hf) hcorr hwf⟩
 
 end AutomataBuilder.CompileTapesCombos
