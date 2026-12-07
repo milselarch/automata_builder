@@ -164,22 +164,26 @@ def toSRule (r : Remap) (t : Transition) : Option SRule :=
 (one entry of the transitions map `build_transitions_for_product` fills). -/
 def transitionOf (r : Remap) (tapes : TapeOrder) (P : MProduct) (a : Pos → StatePath) :
     Transition :=
-  { terms := P.terms.map (fun t => (t.offset, (t.tape, idOf r (a t.offset)))),
+  { terms := (offsetsOf P).map (fun o => (o, ((0 : TapeNo), idOf r (a o)))),
     output := idOf r (applyWritesToPath tapes (a 0) P.writes) }
 
-/-- Translating the terms of `transitionOf` gives the terms of the rule. -/
+/-- Translating the terms of `transitionOf` gives the terms of the rule.  (`transitionOf`
+lists **one term per offset**, which is what `_remap_position_state_paths` emits: one remapped
+`Term` per enumerated state path of each offset.  The tape slot of such a term is `0`, since the
+code's single-tape term carries no tape number — the path it names already holds every tape's
+state.) -/
 theorem toSTerms_transitionOf (r : Remap) (a : Pos → StatePath) :
-    ∀ (terms : List MTerm),
-      (∀ t ∈ terms, revLookup r (idOf r (a t.offset)) = some (a t.offset)) →
-      toSTerms r (terms.map (fun t => (t.offset, (t.tape, idOf r (a t.offset))))) =
-        some (terms.map (fun t => { offset := t.offset, path := a t.offset })) := by
+    ∀ (terms : List Pos),
+      (∀ o ∈ terms, revLookup r (idOf r (a o)) = some (a o)) →
+      toSTerms r (terms.map (fun o => (o, ((0 : TapeNo), idOf r (a o))))) =
+        some (terms.map (fun o => { offset := o, path := a o })) := by
   intro terms
   induction terms with
   | nil => intro _; rfl
   | cons t ts ih =>
     intro h
-    have ht : revLookup r (idOf r (a t.offset)) = some (a t.offset) := h t (by simp)
-    have hts : ∀ u ∈ ts, revLookup r (idOf r (a u.offset)) = some (a u.offset) :=
+    have ht : revLookup r (idOf r (a t)) = some (a t) := h t (by simp)
+    have hts : ∀ u ∈ ts, revLookup r (idOf r (a u)) = some (a u) :=
       fun u hu => h u (by simp [hu])
     simp only [List.map_cons, toSTerms, ht, ih hts]
     rfl
@@ -190,14 +194,22 @@ transition built for `(P, a)` is exactly the rule `ruleFor` builds (and, when `a
 reads the encoded paths of `C`, the rule `compiledRule` of §4). -/
 theorem toSRule_transitionOf (r : Remap) (tapes : TapeOrder) (P : MProduct)
     (a : Pos → StatePath)
-    (hterms : ∀ t ∈ P.terms, revLookup r (idOf r (a t.offset)) = some (a t.offset))
+    (hterms : ∀ o ∈ offsetsOf P, revLookup r (idOf r (a o)) = some (a o))
     (hout : revLookup r (idOf r (applyWritesToPath tapes (a 0) P.writes)) =
       some (applyWritesToPath tapes (a 0) P.writes)) :
     toSRule r (transitionOf r tapes P a) =
-      some { terms := P.terms.map (fun t => { offset := t.offset, path := a t.offset }),
+      some { terms := ruleTermsOf P a,
              out := applyWritesToPath tapes (a 0) P.writes } := by
-  simp only [toSRule, transitionOf, toSTerms_transitionOf r a P.terms hterms, hout,
-    Option.map_some]
+  simp only [toSRule, transitionOf, toSTerms_transitionOf r a (offsetsOf P) hterms, hout,
+    Option.map_some, ruleTermsOf]
+
+/-- Resolvability stated per product term implies it at every offset of the product. -/
+theorem resolves_offsets_of_resolves_terms {r : Remap} {P : MProduct} {a : Pos → StatePath}
+    (h : ∀ t ∈ P.terms, revLookup r (idOf r (a t.offset)) = some (a t.offset)) :
+    ∀ o ∈ offsetsOf P, revLookup r (idOf r (a o)) = some (a o) := by
+  intro o ho
+  obtain ⟨t, ht, rfl⟩ := mem_offsetsOf.mp ho
+  exact h t ht
 
 /-- The translation is `compiledRule` whenever the assignment reads the encoded
 paths of `C` at the product's offsets (and at offset `0`). -/
@@ -211,7 +223,7 @@ theorem toSRule_transitionOf_eq_compiledRule {tapes : TapeOrder} (hnodup : tapes
     (hout : revLookup r (idOf r (applyWritesToPath tapes (a 0) P.writes)) =
       some (applyWritesToPath tapes (a 0) P.writes)) :
     toSRule r (transitionOf r tapes P a) = some (compiledRule tapes C P p) := by
-  rw [toSRule_transitionOf r tapes P a hterms hout]
+  rw [toSRule_transitionOf r tapes P a (resolves_offsets_of_resolves_terms hterms) hout]
   have h := ruleFor_eq_compiledRule hnodup htapes hmatch h0 ha
   -- `ruleFor` returns the same rule, provided the test succeeds (it does, by `h`)
   simp only [ruleFor] at h
