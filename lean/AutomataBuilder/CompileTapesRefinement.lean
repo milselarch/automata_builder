@@ -31,8 +31,10 @@ with `0` and every statement below goes through `toSRule`, which is insensitive 
 import AutomataBuilder.SingleTapeCompilationModelCode
 import AutomataBuilder.CompileTapesBridge
 import AutomataBuilder.GetStatesForTapeSpecs
+import AutomataBuilder.RemapTermsSpecs
 
 set_option linter.unusedSimpArgs false
+set_option maxHeartbeats 2000000
 
 open Aeneas Aeneas.Std automata_builder
 open AutomataBuilder.SingleTapeCompilation
@@ -229,7 +231,41 @@ def MapWF (g : Group) : Prop :=
   ∀ (k : TermVec) (v : Std.Usize), (k, v) ∈ g.transitions_map.entries →
     ∃ t : ATr, g.transitions.val[v.val]? = some t ∧ t.input_terms.val = k.val
 
-/-- **Residue 1b (i): the combo step terminates with a value.** -/
+abbrev MTPT := automata.multi_tape_product_trie.MultiTapeProductTrie
+
+/-- The one non-structural recursion on the combo step's path: the trie's
+`load_matching_products` returns a value for every product.  (This is
+`ProductWritesSpecs.LoadProductsTotal`; it lives here so that `ComboStepTotal` can state its own
+hypothesis without a module cycle.) -/
+def LoadProductsTotal (pre : MTPT) : Prop :=
+  ∀ (product : MTP),
+    ∃ mps, automata.multi_tape_product_trie.MultiTapeProductTrie.load_matching_products
+      pre product = Result.ok mps
+
+/-- The intermediate vector of `remap_single_tape_terms` fits: the concatenation of the
+remapped products' terms does not exceed a `Vec`'s capacity.  This is the one capacity bound
+of the combo step that cannot be read off a `Slice` (the merge's length is the *sum* of the
+state-path lengths), so it is carried as a hypothesis, exactly like the two `Vec::push`
+bounds below. -/
+def RemapTermsBounded (r : automata.multi_tape_builder.MultiTapeStatePathRemap)
+    (terms : TermSlice) : Prop :=
+  ∀ ps, AutomataBuilder.RemapTermsSpecs.remapTermsRes r terms.val = .Ok ps →
+    (AutomataBuilder.RemapTermsSpecs.mergeTerms ps).length ≤ Std.Usize.max
+
+/-- **Residue 1b (i): the combo step terminates with a value.**
+
+Unlike the first version of this statement, it carries the three hypotheses the code really
+needs -- and *must* carry, because two of the operations on this path are partial:
+
+* `MapWF g` -- the group's index map is consistent with its transition list, so the
+  `Vec::index` on the deduplication branch of `add_transition` is in bounds
+  (`Vec::index` fails with `arrayOutOfBounds`);
+* `g`'s transition vector is not full, so `add_transition`'s `Vec::push` succeeds
+  (`maximumSizeExceeded`);
+* `u`'s vector is not full, so the `unrepresentable_products.push` succeeds.
+
+The conclusion also records the *growth* of the two vectors (at most one element each), which
+is what lets `loop3_rules_spec` carry the capacity bound through the fold. -/
 def ComboStepTotal
     (r : automata.multi_tape_builder.MultiTapeStatePathRemap)
     (rep : automata.multi_tape_builder.RepresentabilityIndex)
@@ -237,11 +273,18 @@ def ComboStepTotal
     (pwm : automata.product_writes_map.ProductWritesMap)
     (v : alloc.vec.Vec automata.terms_multitape.MultiTapeTerm) (b : Bool) (s : String)
     (pw : alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global) : Prop :=
+  LoadProductsTotal pre →
   ∀ (ts : TermSlice) (g : Group) (u : alloc.vec.Vec MTP),
+    MapWF g →
+    g.transitions.val.length + 1 ≤ Std.Usize.max →
+    u.val.length + 1 ≤ Std.Usize.max →
+    RemapTermsBounded r ts →
     ∃ (res : core.result.Result Unit CTErr) (g' : Group) (u' : alloc.vec.Vec MTP),
       automata.multi_tape_builder.MultiTapeBuilder._transition_for_combo r rep pre pwm g u pw
           ts { _terms := v, _optimized := b, _annotation := s }
-        = Result.ok (res, g', u')
+        = Result.ok (res, g', u') ∧
+      g'.transitions.val.length ≤ g.transitions.val.length + 1 ∧
+      u'.val.length ≤ u.val.length + 1
 
 /-- **Residue 1b (ii): what the combo step does to the group**, sound form. -/
 def ComboStep
@@ -281,17 +324,23 @@ theorem loop3_rules_spec
     {v : alloc.vec.Vec automata.terms_multitape.MultiTapeTerm} {b : Bool} {s : String}
     {pw : alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global}
     {app : TermSlice → List ATr} {ρ : Remap}
+    (htrie : LoadProductsTotal pre)
     (htot : ComboStepTotal r rep pre pwm v b s pw)
     (hstep : ComboStep r rep pre pwm v b s pw app ρ) :
     ∀ (l : List TermVec) (iter : alloc.vec.into_iter.IntoIter TermVec),
       iter.val = l →
+      (∀ ts ∈ l, RemapTermsBounded r (alloc.vec.Vec.deref ts)) →
       ∀ (g : Group) (u : alloc.vec.Vec MTP) (failure : Option CTErr),
         MapWF g →
+        g.transitions.val.length + l.length ≤ Std.Usize.max →
+        u.val.length + l.length ≤ Std.Usize.max →
         ∃ (g' : Group) (u' : alloc.vec.Vec MTP) (failure' : Option CTErr),
           automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop3
               iter r pre pwm rep v b s g pw u failure
             = Result.ok (g', u', failure') ∧
           MapWF g' ∧
+          g'.transitions.val.length ≤ g.transitions.val.length + l.length ∧
+          u'.val.length ≤ u.val.length + l.length ∧
           (failure = none → failure' = none →
             ∀ R : SRule, R ∈ groupRules ρ g' ↔
               R ∈ groupRules ρ g ∨
@@ -300,32 +349,47 @@ theorem loop3_rules_spec
   intro l
   induction l with
   | nil =>
-    intro iter h g u failure hwf
+    intro iter h hrm g u failure hwf hg hu
     have hnext := AutomataBuilder.GetStatesForTapeSpecs.vecIter_next_nil iter h
-    refine ⟨g, u, failure, ?_, hwf, ?_, ?_⟩
+    refine ⟨g, u, failure, ?_, hwf, ?_, ?_, ?_, ?_⟩
     · rw [automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop3.eq_1,
         hnext]
       simp
+    · simp
+    · simp
     · intro _ _ R
       simp
     · intro e he
       exact he
   | cons ts rest ih =>
-    intro iter h g u failure hwf
+    intro iter h hrm g u failure hwf hg hu
     obtain ⟨iter', hnext, hval⟩ :=
       AutomataBuilder.GetStatesForTapeSpecs.vecIter_next_cons iter ts rest h
     rw [automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop3.eq_1,
       hnext]
+    have hg' : g.transitions.val.length + (rest.length + 1) ≤ Std.Usize.max := by
+      simpa using hg
+    have hu' : u.val.length + (rest.length + 1) ≤ Std.Usize.max := by
+      simpa using hu
     cases failure with
     | none =>
       simp only [core.option.Option.is_none, Option.isNone_none, if_true]
-      obtain ⟨r1, g1, u1, hres⟩ := htot (alloc.vec.Vec.deref ts) g u
+      obtain ⟨r1, g1, u1, hres, hg1, hu1⟩ :=
+        htot htrie (alloc.vec.Vec.deref ts) g u hwf (by omega) (by omega)
+          (hrm ts (List.mem_cons_self ..))
       have hwf1 := (hstep (alloc.vec.Vec.deref ts) g u r1 g1 u1 hwf hres).1
+      have hg1' : g1.transitions.val.length + rest.length ≤ Std.Usize.max := by omega
+      have hu1' : u1.val.length + rest.length ≤ Std.Usize.max := by omega
       simp only [hres, Aeneas.Std.bind_ok, uncurry_apply_pair]
       cases r1 with
       | Ok u0 =>
-        obtain ⟨g2, u2, f2, hloop, hwf2, himp, hsome⟩ := ih iter' hval g1 u1 none hwf1
-        refine ⟨g2, u2, f2, hloop, hwf2, ?_, ?_⟩
+        obtain ⟨g2, u2, f2, hloop, hwf2, hg2, hu2, himp, hsome⟩ :=
+          ih iter' hval
+            (fun ts' hts' => hrm ts' (List.mem_cons_of_mem _ hts'))
+            g1 u1 none hwf1 hg1' hu1'
+        refine ⟨g2, u2, f2, hloop, hwf2, ?_, ?_, ?_, ?_⟩
+        · simp only [List.length_cons]; omega
+        · simp only [List.length_cons]; omega
         · intro _ hf R
           have hstep' := (hstep (alloc.vec.Vec.deref ts) g u (core.result.Result.Ok u0) g1 u1
             hwf hres).2.1 rfl R
@@ -347,10 +411,14 @@ theorem loop3_rules_spec
         · intro e he
           simp at he
       | Err err =>
-        obtain ⟨g2, u2, f2, hloop, hwf2, himp, hsome⟩ :=
-          ih iter' hval g1 u1 (some err) hwf1
+        obtain ⟨g2, u2, f2, hloop, hwf2, hg2, hu2, himp, hsome⟩ :=
+          ih iter' hval
+            (fun ts' hts' => hrm ts' (List.mem_cons_of_mem _ hts'))
+            g1 u1 (some err) hwf1 hg1' hu1'
         have hf2 : f2 = some err := hsome err rfl
-        refine ⟨g2, u2, f2, hloop, hwf2, ?_, ?_⟩
+        refine ⟨g2, u2, f2, hloop, hwf2, ?_, ?_, ?_, ?_⟩
+        · simp only [List.length_cons]; omega
+        · simp only [List.length_cons]; omega
         · intro _ hf R
           rw [hf2] at hf
           exact absurd hf (by simp)
@@ -362,8 +430,13 @@ theorem loop3_rules_spec
         exact Bool.false_ne_true
       simp only [Aeneas.Std.bind_ok, uncurry_apply_pair]
       rw [if_neg hne]
-      obtain ⟨g2, u2, f2, hloop, hwf2, himp, hsome⟩ := ih iter' hval g u (some e0) hwf
-      refine ⟨g2, u2, f2, hloop, hwf2, ?_, ?_⟩
+      obtain ⟨g2, u2, f2, hloop, hwf2, hg2, hu2, himp, hsome⟩ :=
+        ih iter' hval
+          (fun ts' hts' => hrm ts' (List.mem_cons_of_mem _ hts'))
+          g u (some e0) hwf (by omega) (by omega)
+      refine ⟨g2, u2, f2, hloop, hwf2, ?_, ?_, ?_, ?_⟩
+      · simp only [List.length_cons]; omega
+      · simp only [List.length_cons]; omega
       · intro hf R
         simp at hf
       · intro e he
