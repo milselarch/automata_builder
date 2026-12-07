@@ -60,6 +60,46 @@ REWRITES = [
         "`BTreeSet::Iter` does not override `all`; the model is in `FunsExternal.lean`",
     ),
     (
+        # `let (a, b) := x.state` (a Rust tuple destructuring of a pair-valued field) is emitted
+        # as a `match` on the pair; Lean's `simp`/`dsimp` will not iota-reduce it (`made no
+        # progress`), so every proof about the enclosing function has to fight it.  Splitting it
+        # into the two field projections is definitionally equal and reducible by zeta.
+        "tuple-pattern `let` on a `.state` field",
+        re.compile(
+            r"(?m)^(\s*)let \(([A-Za-z][A-Za-z0-9_']*), ([A-Za-z][A-Za-z0-9_']*)\)"
+            r" := ([A-Za-z_][A-Za-z0-9_'.]*\.state)$"),
+        r"\1let \2 := \4.1\n\1let \3 := \4.2",
+        "a tuple-pattern `let` is not reducible by `simp only []`",
+    ),
+    (
+        # the same with the first component ignored (`let (_, i) := x.state`); note that the
+        # Aeneas `do` elaborator rejects `let _ := …`, so the ignored projection is dropped
+        "tuple-pattern `let` with an ignored component",
+        re.compile(
+            r"(?m)^(\s*)let \(_, ([A-Za-z][A-Za-z0-9_']*)\)"
+            r" := ([A-Za-z_][A-Za-z0-9_'.]*\.state)$"),
+        r"\1let \2 := \3.2",
+        "a tuple-pattern `let` is not reducible by `simp only []`",
+    ),
+    (
+        # … and with the second component ignored (`let (i, _) := x.state`)
+        "tuple-pattern `let` with an ignored second component",
+        re.compile(
+            r"(?m)^(\s*)let \(([A-Za-z][A-Za-z0-9_']*), _\)"
+            r" := ([A-Za-z_][A-Za-z0-9_'.]*\.state)$"),
+        r"\1let \2 := \3.1",
+        "a tuple-pattern `let` is not reducible by `simp only []`",
+    ),
+    (
+        # `RepresentabilityIndex::is_representable_loop1` destructures its table entry
+        # (`p : (Vec<MultiTapeTerm>, Vec<BTreeSet<MultiTapeState>>)`); same problem as above,
+        # and the entry is only ever available as a variable.
+        "`is_representable_loop1`'s entry destructuring",
+        re.compile(r"(?m)^(\s*)let \(product_terms, fsm_states\) := p$"),
+        r"\1let product_terms := p.1\n\1let fsm_states := p.2",
+        "a tuple-pattern `let` is not reducible by `simp only []`",
+    ),
+    (
         "BTreeSet::Iter::any",
         re.compile(
             r"core\.iter\.traits\.iterator\.Iterator\.any\.default\s*\n?\s*"
@@ -68,6 +108,18 @@ REWRITES = [
         "alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.any",
         "`BTreeSet::Iter` does not override `any`; the model is in `FunsExternal.lean`",
     ),
+]
+
+
+# `@[reducible]`-ness of generated *type* abbreviations.  Aeneas emits closure types as
+# `@[reducible] def X := <product>`; the ones listed here come out as a plain `def`, which
+# makes every term of that type (e.g. the environment argument of an in-crate `find` call
+# site) ill-typed at `instances` transparency - `simp`/`dsimp` then fail with "made no
+# progress" and a bogus type mismatch, while the declarations themselves still elaborate.
+# Marking the abbreviation reducible is semantically void and restores the elaboration.
+REDUCIBLE_TYPES = [
+    ("automata.multi_tape_product_trie.terms_satisfiable_with.closure",
+     "the environment of `terms_satisfiable_with`'s `find` closure"),
 ]
 
 
@@ -108,6 +160,33 @@ def extract(text: str, name: str, reason: str) -> tuple[str, str | None]:
     return text[:start] + text[end.end():], axiom
 
 
+def patch_reducible(out_dir: str) -> list[tuple[str, int]]:
+    """Mark the generated type abbreviations of `REDUCIBLE_TYPES` as `@[reducible]`."""
+    path = os.path.join(out_dir, "Types.lean")
+    if not os.path.exists(path):
+        print(f"warning: {path} not found (nothing to mark reducible)", file=sys.stderr)
+        return []
+    text = open(path, encoding="utf-8").read()
+    out: list[tuple[str, int]] = []
+    for name, _why in REDUCIBLE_TYPES:
+        head = re.compile(r"(?m)^(def|impl_def)(\s*)" + re.escape(name) + r"(\s*):")
+        m = head.search(text)
+        if m is None:
+            print(f"warning: `{name}` is no longer emitted by Aeneas "
+                  f"(nothing to mark reducible)", file=sys.stderr)
+            out.append((name, 0))
+            continue
+        already = re.search(r"(?m)^@\[(?:[^\]\n]*,)?\s*reducible\s*(?:,[^\]\n]*)?\]\n\Z",
+                            text[:m.start()])
+        if already is not None:
+            out.append((name, 0))
+            continue
+        text = text[:m.start()] + "@[reducible]\n" + text[m.start():]
+        out.append((name, 1))
+    open(path, "w", encoding="utf-8").write(text)
+    return out
+
+
 def main() -> int:
     out_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
         os.path.dirname(os.path.abspath(__file__)), "..", "lean", "AutomataBuilder")
@@ -138,10 +217,13 @@ def main() -> int:
         text, n = pattern.subn(replacement, text)
         rewritten.append((name, n))
     open(path, "w", encoding="utf-8").write(text)
+    reducible = patch_reducible(out_dir)
     print(f"patched {len(applied)}/{len(PATCHES)} mutually recursive declarations "
           f"in {path}")
     for name, n in rewritten:
         print(f"  rewrote {n} call site(s) of {name}")
+    for name, n in reducible:
+        print(f"  made {n} definition(s) of `{name}` reducible")
     for name, _ in applied:
         print(f"  axiom {name}")
     return 0
