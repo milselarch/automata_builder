@@ -450,4 +450,48 @@ theorem comboStepTotal
     simp only [fromResidual_eq, Aeneas.Std.bind_ok]
     exact ⟨_, _, _, rfl, by simp, by simp⟩
 
+/-! ## §2b Value forms of the three push loops (partial correctness + the totality above)
+
+These are what the emitted transition's `input_terms` is, i.e. what the `app` of residue 1b.ii
+has to name. -/
+
+/-- `dspec` plus a value is a value satisfying the post-condition. -/
+theorem dspec_ok_value {α : Type _} {m : Result α} {p : α → Prop}
+    (h : Std.WP.dspec m p) (hok : ∃ v, m = Result.ok v) : ∃ v, m = Result.ok v ∧ p v := by
+  obtain ⟨v, hv⟩ := hok
+  refine ⟨v, hv, ?_⟩
+  rw [hv] at h
+  simpa using (Std.WP.dspec_ok v).mp h
+
+/-- **Loop 0**, value form: the clones of the remaining terms at output position `0`. -/
+theorem transitionForComboLoop0_eq (it : core.slice.iter.Iter automata.terms.Term)
+    (acc : TermVec)
+    (hb : acc.val.length + (AutomataBuilder.LoopSpecs.remaining it).length ≤ Std.Usize.max) :
+    ∃ v, automata.multi_tape_builder.MultiTapeBuilder._transition_for_combo_loop0 it acc
+        = Result.ok v ∧
+      v.val = acc.val ++ AutomataBuilder.ComboStepSpecs.atOutputPos
+        (AutomataBuilder.LoopSpecs.remaining it) :=
+  dspec_ok_value (AutomataBuilder.ComboStepSpecs.transitionForComboLoop0_spec it acc hb)
+    (AutomataBuilder.ComboTotalSpecs.transitionForComboLoop0_total it acc hb)
+
+/-- **Loop 1**, value form: the clones of all remaining terms. -/
+theorem transitionForComboLoop1_eq (it : core.slice.iter.Iter automata.terms.Term)
+    (acc : TermVec)
+    (hb : acc.val.length + (AutomataBuilder.LoopSpecs.remaining it).length ≤ Std.Usize.max) :
+    ∃ v, automata.multi_tape_builder.MultiTapeBuilder._transition_for_combo_loop1 it acc
+        = Result.ok v ∧
+      v.val = acc.val ++ AutomataBuilder.LoopSpecs.remaining it :=
+  dspec_ok_value (AutomataBuilder.ComboStepSpecs.transitionForComboLoop1_spec it acc hb)
+    (AutomataBuilder.ComboTotalSpecs.transitionForComboLoop1_total it acc hb)
+
+/-- **Loop 2**, value form: the clones of all remaining terms. -/
+theorem transitionForComboLoop2_eq (it : core.slice.iter.Iter automata.terms.Term)
+    (acc : TermVec)
+    (hb : acc.val.length + (AutomataBuilder.LoopSpecs.remaining it).length ≤ Std.Usize.max) :
+    ∃ v, automata.multi_tape_builder.MultiTapeBuilder._transition_for_combo_loop2 it acc
+        = Result.ok v ∧
+      v.val = acc.val ++ AutomataBuilder.LoopSpecs.remaining it :=
+  dspec_ok_value (AutomataBuilder.ComboStepSpecs.transitionForComboLoop2_spec it acc hb)
+    (AutomataBuilder.ComboTotalSpecs.transitionForComboLoop2_total it acc hb)
+
 end AutomataBuilder.ComboStepTotalSpecs
