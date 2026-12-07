@@ -215,12 +215,99 @@ def stStep (pick : Pick) (S : SingleTapeConfig) (inRange : Pos → Prop) [Decida
       | none => S p
     else S p
 
+/-! ## §2b The offsets of a product, and the input terms of its rule
+
+`build_transitions_for_product` groups the product's terms by offset
+(`offset_tape_states_map: BTreeMap<i64, MultiTapeStatesMap>`) and then, for each offset,
+remaps every enumerated state *path* into a single single-tape `Term`
+(`_remap_position_state_paths`).  The transition it emits therefore carries **one input term
+per offset**, not one per product term: two product terms at the same offset (two tapes read at
+the scan position) are already both encoded in that one path, and the path is what the term
+holds (`state = remap path`).  The offsets come out in ascending order, because the map is a
+`BTreeMap` and the loop iterates it.
+
+(An earlier version of this module put one `STerm` per *product term* in `compiledRule`, which
+duplicates the entry at a repeated offset; the worked example of §6 — a product with two terms
+at offset `0` whose compiled rule reads the path `[1, 2]` **once** — is the local witness that
+the one-term-per-offset shape is the intended one.) -/
+
+/-- The distinct offsets of a product's input terms, **in ascending order** — the order in
+which `build_transitions_for_product` emits them. -/
+def offsetsOf (P : MProduct) : List Pos :=
+  (P.terms.map (fun t => t.offset)).eraseDups.mergeSort (fun a b => a ≤ b)
+
+/-- Membership in the offset list. -/
+theorem mem_offsetsOf {P : MProduct} {o : Pos} :
+    o ∈ offsetsOf P ↔ ∃ t ∈ P.terms, t.offset = o := by
+  simp only [offsetsOf, List.mem_mergeSort, List.mem_eraseDups, List.mem_map]
+
+/-- The offset of a product term is one of the product's offsets. -/
+theorem offsetsOf_mem {P : MProduct} {term : MTerm} (ht : term ∈ P.terms) :
+    term.offset ∈ offsetsOf P :=
+  mem_offsetsOf.mpr ⟨term, ht, rfl⟩
+
+theorem nodup_eraseDups_aux {α : Type _} [BEq α] [LawfulBEq α] :
+    ∀ (n : Nat) (l : List α), l.length ≤ n → l.eraseDups.Nodup := by
+  intro n
+  induction n with
+  | zero =>
+    intro l hl
+    have : l = [] := List.eq_nil_of_length_eq_zero (by simpa using hl)
+    simp [this]
+  | succ n ih =>
+    intro l hl
+    cases l with
+    | nil => simp
+    | cons a as =>
+      rw [List.eraseDups_cons]
+      have hfil : (as.filter (fun b => !b == a)).length ≤ n := by
+        have h1 := List.length_filter_le (fun b => !b == a) as
+        simp only [List.length_cons] at hl
+        omega
+      refine List.nodup_cons.mpr ⟨?_, ih _ hfil⟩
+      intro hmem
+      rw [List.mem_eraseDups] at hmem
+      obtain ⟨-, ha⟩ := List.mem_filter.mp hmem
+      simpa using ha
+
+theorem nodup_eraseDups {α : Type _} [BEq α] [LawfulBEq α] (l : List α) : l.eraseDups.Nodup :=
+  nodup_eraseDups_aux l.length l (Nat.le_refl _)
+
+/-- The offset list has no repetitions (a `BTreeMap`'s key list). -/
+theorem offsetsOf_nodup (P : MProduct) : (offsetsOf P).Nodup := by
+  simp only [offsetsOf]
+  exact (List.mergeSort_perm _ _).nodup_iff.mpr (nodup_eraseDups _)
+
+/-- The input terms of the rule the compiler emits for the product `P`: **one `STerm` per
+offset**, holding the state path `f` assigns to that offset. -/
+def ruleTermsOf (P : MProduct) (f : Pos → StatePath) : List STerm :=
+  (offsetsOf P).map (fun o => { offset := o, path := f o })
+
+/-- `ruleTermsOf` only reads `f` at the product's offsets. -/
+theorem ruleTermsOf_congr {P : MProduct} {f g : Pos → StatePath}
+    (h : ∀ o, o ∈ offsetsOf P → f o = g o) :
+    ruleTermsOf P f = ruleTermsOf P g := by
+  simp only [ruleTermsOf]
+  exact List.map_congr_left (fun a ha => by rw [h a ha])
+
+/-- Membership in a rule's input terms, for the one-term-per-offset shape. -/
+theorem mem_ruleTermsOf {P : MProduct} {f : Pos → StatePath} {t : STerm} :
+    t ∈ ruleTermsOf P f ↔ t.offset ∈ offsetsOf P ∧ f t.offset = t.path := by
+  simp only [ruleTermsOf, List.mem_map]
+  constructor
+  · rintro ⟨o, ho, rfl⟩; exact ⟨ho, rfl⟩
+  · rintro ⟨ho, hf⟩
+    refine ⟨t.offset, ho, ?_⟩
+    cases t with
+    | mk off path => simp_all
+
 /-! ## §3 The correspondence hypothesis and the simulation theorems -/
 
-/-- `R` reads the state paths that `C` has at the offsets of `P`'s terms. -/
+/-- `R` reads the state paths that `C` has at the offsets of `P`'s terms (one term per
+offset — see §2b). -/
 def ReadsProduct (tapes : TapeOrder) (C : MultiTapeConfig) (R : SRule) (P : MProduct)
     (p : Pos) : Prop :=
-  R.terms = P.terms.map (fun t => { offset := t.offset, path := encodePath tapes C (p + t.offset) })
+  R.terms = ruleTermsOf P (fun o => encodePath tapes C (p + o))
 
 /-- `R` writes the encoded post-step path of `C` at `p`. -/
 def WritesStep (tapes : TapeOrder) (C : MultiTapeConfig) (products : List MProduct)
@@ -371,7 +458,7 @@ it reads the encoded state paths at the offsets of `P`'s input terms and writes
 `outPath` (this is what `build_transitions_for_product` in
 `src/automata/multi_tape_builder.rs` has to produce). -/
 def compiledRule (tapes : TapeOrder) (C : MultiTapeConfig) (P : MProduct) (p : Pos) : SRule :=
-  { terms := P.terms.map (fun t => { offset := t.offset, path := encodePath tapes C (p + t.offset) }),
+  { terms := ruleTermsOf P (fun o => encodePath tapes C (p + o)),
     out := outPath tapes C P p }
 
 /-- `compiledRule` reads exactly the product's input terms (definitional). -/
@@ -382,8 +469,9 @@ theorem compiledRule_reads (tapes : TapeOrder) (C : MultiTapeConfig) (P : MProdu
 theorem compiledRule_matches {tapes : TapeOrder} {C : MultiTapeConfig} {P : MProduct} {p : Pos}
     (_h : mtMatch C P p) : stMatch (encode tapes C) (compiledRule tapes C P p) p := by
   intro term hterm
-  simp only [compiledRule, List.mem_map] at hterm
-  obtain ⟨t, -, rfl⟩ := hterm
+  simp only [compiledRule, ruleTermsOf, List.mem_map] at hterm
+  obtain ⟨o, -, hto⟩ := hterm
+  cases hto
   simp [encode, encodePath]
 
 /-- **A compiled rule is a function of the state paths it reads.** Two
@@ -398,21 +486,13 @@ theorem compiledRule_congr {tapes : TapeOrder} (hnodup : tapes.Nodup)
     compiledRule tapes C₁ P p = compiledRule tapes C₂ P p := by
   have hout : outPath tapes C₁ P p = outPath tapes C₂ P p := by
     rw [outPath_eq_applyWritesToPath hnodup, outPath_eq_applyWritesToPath hnodup, h0]
-  have hterms' : P.terms.map (fun t => ({ offset := t.offset, path := encodePath tapes C₁ (p + t.offset) } : STerm))
-      = P.terms.map (fun t => ({ offset := t.offset, path := encodePath tapes C₂ (p + t.offset) } : STerm)) := by
-    apply List.map_congr_left
-    intro t hmem
-    rw [hterms t hmem]
+  have hterms' : ruleTermsOf P (fun o => encodePath tapes C₁ (p + o))
+      = ruleTermsOf P (fun o => encodePath tapes C₂ (p + o)) := by
+    refine ruleTermsOf_congr (fun o ho => ?_)
+    obtain ⟨t, ht, rfl⟩ := mem_offsetsOf.mp ho
+    exact hterms t ht
   simp only [compiledRule]
   rw [hterms', hout]
-
-/-- The distinct offsets of a product's input terms. -/
-def offsetsOf (P : MProduct) : List Pos := (P.terms.map (fun t => t.offset)).eraseDups
-
-theorem offsetsOf_mem {P : MProduct} {term : MTerm} (ht : term ∈ P.terms) :
-    term.offset ∈ offsetsOf P := by
-  simp only [offsetsOf, List.mem_eraseDups, List.mem_map]
-  exact ⟨term, ht, rfl⟩
 
 /-- The rule that a table entry is built from: given an assignment of a state path
 to every offset of the product's terms, the entry exists iff the assignment is
@@ -420,8 +500,7 @@ consistent with the product's input terms, and it writes `applyWritesToPath`.
 This is the shape of every rule that `build_transitions_for_product` emits. -/
 def ruleFor (tapes : TapeOrder) (P : MProduct) (a : Pos → StatePath) : Option SRule :=
   if P.terms.all (fun t => decide (lookupPath tapes (a t.offset) t.tape = t.state)) then
-    some { terms := P.terms.map (fun t => { offset := t.offset, path := a t.offset }),
-           out := applyWritesToPath tapes (a 0) P.writes }
+    some { terms := ruleTermsOf P a, out := applyWritesToPath tapes (a 0) P.writes }
   else none
 
 /-- **A table entry is the rule of the matching product.** If the assignment gives
@@ -443,11 +522,8 @@ theorem ruleFor_eq_compiledRule {tapes : TapeOrder} (hnodup : tapes.Nodup)
     rw [decide_eq_true_eq, ha t.offset (offsetsOf_mem ht),
       lookupPath_encodePath hnodup C (p + t.offset) t.tape (htapes t ht)]
     exact hmatch t ht
-  have hterms : P.terms.map (fun t => ({ offset := t.offset, path := a t.offset } : STerm))
-      = P.terms.map (fun t => ({ offset := t.offset, path := encodePath tapes C (p + t.offset) } : STerm)) := by
-    apply List.map_congr_left
-    intro t ht
-    rw [ha t.offset (offsetsOf_mem ht)]
+  have hterms : ruleTermsOf P a = ruleTermsOf P (fun o => encodePath tapes C (p + o)) :=
+    ruleTermsOf_congr ha
   have hout : applyWritesToPath tapes (a 0) P.writes = outPath tapes C P p := by
     rw [h0, ← outPath_eq_applyWritesToPath hnodup]
   simp only [ruleFor, htest, if_true]
@@ -490,7 +566,7 @@ theorem mtMatch_of_ruleFor {tapes : TapeOrder} (hnodup : tapes.Nodup) {P : MProd
 paths. -/
 theorem terms_of_ruleFor {tapes : TapeOrder} {P : MProduct} {a : Pos → StatePath}
     {R : SRule} (hr : ruleFor tapes P a = some R) :
-    R.terms = P.terms.map (fun t => ({ offset := t.offset, path := a t.offset } : STerm)) := by
+    R.terms = ruleTermsOf P a := by
   unfold ruleFor at hr
   split at hr
   · simp only [Option.some.injEq] at hr
@@ -516,19 +592,16 @@ theorem shape_of_tableOfAssignments {tapes : TapeOrder} (hnodup : tapes.Nodup)
   simp only [List.mem_filterMap] at hR
   obtain ⟨a, -, hRa⟩ := hR
   have hterms := terms_of_ruleFor hRa
-  have hon : ∀ t ∈ P.terms, a t.offset = encodePath tapes C (p + t.offset) := by
-    intro t ht
-    have hmem : ({ offset := t.offset, path := a t.offset } : STerm) ∈ R.terms := by
-      rw [hterms]
-      exact List.mem_map_of_mem ht
-    have := (hm _ hmem).symm
-    simpa [encode, encodePath] using this
   -- `a` agrees with the encoding at every offset of the product
   have hall : ∀ o, o ∈ offsetsOf P → a o = encodePath tapes C (p + o) := by
     intro o ho
-    simp only [offsetsOf, List.mem_eraseDups, List.mem_map] at ho
-    obtain ⟨t, ht, rfl⟩ := ho
-    exact hon t ht
+    have hmem : ({ offset := o, path := a o } : STerm) ∈ R.terms := by
+      rw [hterms, ruleTermsOf]
+      exact List.mem_map_of_mem ho
+    have := (hm _ hmem).symm
+    simpa [encode, encodePath] using this
+  have hon : ∀ t ∈ P.terms, a t.offset = encodePath tapes C (p + t.offset) :=
+    fun t ht => hall t.offset (offsetsOf_mem ht)
   have hcompiled : ruleFor tapes P a = some (compiledRule tapes C P p) :=
     ruleFor_eq_compiledRule hnodup (htapes P hP) (mtMatch_of_ruleFor hnodup (htapes P hP) hRa hon)
       (by simpa using hall 0 (hzero P hP)) hall
@@ -839,9 +912,11 @@ theorem productTableOk_of_emitsTableOf {tapes : TapeOrder} (hnodup : tapes.Nodup
 /-- Two tapes, one multi-tape product: at offset `0` tape `0` must hold `1` and
 tape `1` must hold `2`, and the product writes `3` to tape `0` and `4` to tape
 `1`. -/
-def exampleProducts : List MProduct :=
-  [{ terms := [{ offset := 0, tape := 0, state := 1 }, { offset := 0, tape := 1, state := 2 }],
-     writes := [(0, 3), (1, 4)] }]
+def exampleProduct : MProduct :=
+  { terms := [{ offset := 0, tape := 0, state := 1 }, { offset := 0, tape := 1, state := 2 }],
+    writes := [(0, 3), (1, 4)] }
+
+def exampleProducts : List MProduct := [exampleProduct]
 
 /-- The "compiled" single-tape table for `exampleProducts`: one rule reading the
 path `[1, 2]` at offset `0` and writing `[3, 4]`. -/
@@ -852,6 +927,53 @@ def exampleRules : List SRule := [exampleRule]
 
 /-- A configuration which matches the product at every position. -/
 def exampleConfig : MultiTapeConfig := fun t _ => if t = 0 then 1 else 2
+
+/-- **The worked example is exactly what `ruleFor` builds.**  The product constrains *two*
+tapes at offset `0`, and the rule `ruleFor` emits has **one** single-tape term there — the state
+path `[1, 2]`, which already carries both tapes' states.  (Before the §2b change `ruleFor`
+emitted that term twice, once per product term, which is not what
+`_remap_position_state_paths`/`build_transitions_for_product` produce.) -/
+theorem exampleRule_eq_ruleFor :
+    ruleFor [0, 1] exampleProduct (fun _ => [1, 2]) = some exampleRule := by
+  have htest : exampleProduct.terms.all
+      (fun t => decide (lookupPath [0, 1] ((fun _ => [1, 2]) t.offset) t.tape = t.state))
+        = true := by
+    simp [exampleProduct, lookupPath]
+  have h1 : (exampleProduct.terms.map (fun t => t.offset) : List Pos) = [0, 0] := by
+    simp [exampleProduct]
+  have hoff : offsetsOf exampleProduct = [0] := by
+    simp only [offsetsOf, h1]
+    rw [show ([0, 0] : List Pos).eraseDups = [0] from by
+      rw [List.eraseDups_cons]; simp]
+    exact List.mergeSort_singleton 0
+  have hout : applyWritesToPath [0, 1] ((fun _ => [1, 2]) 0) exampleProduct.writes = [3, 4] := by
+    simp [applyWritesToPath, writeOf, exampleProduct]
+  simp only [ruleFor, if_pos htest, exampleRule, ruleTermsOf, hoff, hout, List.map_cons,
+    List.map_nil]
+
+/-- The same, in the form §4 uses: the compiled rule of the example configuration *is*
+`exampleRule`, so `ruleFor` and `compiledRule` agree on the example (as
+`ruleFor_eq_compiledRule` says they must). -/
+theorem exampleRule_eq_compiledRule (p : Pos) :
+    compiledRule [0, 1] exampleConfig exampleProduct p = exampleRule := by
+  have htest : exampleProduct.terms.all
+      (fun t => decide (lookupPath [0, 1]
+        ((fun o => encodePath [0, 1] exampleConfig (p + o)) t.offset) t.tape = t.state))
+        = true := by
+    simp [exampleProduct, lookupPath, encodePath, exampleConfig]
+  have hpath : (fun o : Pos => encodePath [0, 1] exampleConfig (p + o)) = (fun _ => [1, 2]) := by
+    funext o
+    simp [encodePath, exampleConfig]
+  have h1 : (exampleProduct.terms.map (fun t => t.offset) : List Pos) = [0, 0] := by
+    simp [exampleProduct]
+  have hoff : offsetsOf exampleProduct = [0] := by
+    simp only [offsetsOf, h1]
+    rw [show ([0, 0] : List Pos).eraseDups = [0] from by
+      rw [List.eraseDups_cons]; simp]
+    exact List.mergeSort_singleton 0
+  have hout : outPath [0, 1] exampleConfig exampleProduct p = [3, 4] := by
+    simp [outPath, encodePath, exampleConfig, exampleProduct, writeOf]
+  simp [compiledRule, exampleRule, ruleTermsOf, hout, hoff, encodePath, exampleConfig]
 
 /-- The rule of the worked example reads the encoded configuration. -/
 theorem exampleRule_matches (p : Pos) :
@@ -865,7 +987,7 @@ theorem exampleRule_matches (p : Pos) :
 theorem exampleRule_writes (p : Pos) :
     WritesStep [0, 1] exampleConfig exampleProducts exampleRule p := by
   simp [WritesStep, encodePath, stepState, writeAt, writeOf, orElseOpt, mtMatch,
-    exampleProducts, exampleConfig, exampleRule]
+    exampleProducts, exampleProduct, exampleConfig, exampleRule]
 
 /-- The correspondence hypothesis holds for the worked example. -/
 theorem exampleEncodes : Encodes [0, 1] exampleConfig exampleProducts exampleRules

@@ -165,9 +165,9 @@ theorem compiled_automaton_correct
 theorem ruleFor_of_consistent {tapes : TapeOrder} {P : MProduct} {a : Pos → StatePath}
     (h : P.terms.all (fun t => decide (lookupPath tapes (a t.offset) t.tape = t.state)) = true) :
     ruleFor tapes P a =
-      some { terms := P.terms.map (fun t => { offset := t.offset, path := a t.offset }),
+      some { terms := ruleTermsOf P a,
              out := applyWritesToPath tapes (a 0) P.writes } := by
-  simp [ruleFor, h]
+  simp [ruleFor, ruleTermsOf, h]
 
 /-- **`CompiledRulesMatch` reduces to the iteration.** If the compiled transitions
 are the transitions of the (product, assignment) pairs — which is what the loops of
@@ -197,7 +197,8 @@ theorem compiledRulesMatch_of_transitions {tapes : TapeOrder} (r : Remap)
     obtain ⟨hPP, haA⟩ := (hpairs P a).mp hPA
     obtain ⟨ht, ho⟩ := hres P a hPP haA
     rw [← htrEq] at hsome
-    have hto := toSRule_transitionOf r tapes P a ht ho
+    have hto := toSRule_transitionOf r tapes P a
+      (resolves_offsets_of_resolves_terms ht) ho
     rw [hto] at hsome
     simp only [Option.some.injEq] at hsome
     subst hsome
@@ -213,7 +214,8 @@ theorem compiledRulesMatch_of_transitions {tapes : TapeOrder} (r : Remap)
     simp only [Option.some.injEq] at hr
     subst hr
     refine List.mem_filterMap.mpr
-      ⟨transitionOf r tapes P a, ?_, toSRule_transitionOf r tapes P a ht ho⟩
+      ⟨transitionOf r tapes P a, ?_,
+        toSRule_transitionOf r tapes P a (resolves_offsets_of_resolves_terms ht) ho⟩
     exact List.mem_map.mpr ⟨(P, a), (hpairs P a).mpr ⟨hPP, haA⟩, rfl⟩
 
 
@@ -240,7 +242,8 @@ theorem compiledRulesMatch_of_iterated {tapes : TapeOrder} (r : Remap)
     obtain ⟨hP, ha, hcons⟩ := mem_iteratedPairs.mp hpa
     obtain ⟨ht, ho⟩ := resolves_of_remapCovers hcov hP ha
     rw [← htrEq] at hsome
-    have hto := toSRule_transitionOf r tapes P a ht ho
+    have hto := toSRule_transitionOf r tapes P a
+      (resolves_offsets_of_resolves_terms ht) ho
     rw [hto] at hsome
     simp only [Option.some.injEq] at hsome
     subst hsome
@@ -256,7 +259,8 @@ theorem compiledRulesMatch_of_iterated {tapes : TapeOrder} (r : Remap)
     simp only [Option.some.injEq] at hr
     subst hr
     refine List.mem_filterMap.mpr
-      ⟨transitionOf r tapes P a, ?_, toSRule_transitionOf r tapes P a ht ho⟩
+      ⟨transitionOf r tapes P a, ?_,
+        toSRule_transitionOf r tapes P a (resolves_offsets_of_resolves_terms ht) ho⟩
     exact List.mem_map.mpr
       ⟨(P, a), mem_iteratedPairs.mpr ⟨hP, ha, consistent_of_ruleFor hshape⟩, rfl⟩
 
