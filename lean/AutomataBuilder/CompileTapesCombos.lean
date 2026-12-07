@@ -16,6 +16,14 @@ say anything about `specific_combos`:
 and the trivial-but-required facts about the group the product starts from
 (`AutomataTransitionsGroup::spawn_new none`: empty index map, empty transition list), which
 is what `loop3_rules_spec` needs to start its fold.
+
+§6 then *applies* the fold: `loop3_fresh_rules` specialises `loop3_rules_spec` to
+`build_transitions_for_product`'s own call (fresh group, fresh accumulator), which removes the
+three side conditions the fold has (group `MapWF` and two capacities) and leaves the group's
+rules as the `app`-fold over `specific_combos`.  §7 names what is still missing:
+`ComboRulesMatch`, the semantic statement that a combo *denotes* the assignment `a` for which
+`ruleFor tapes P a` is the model's rule (the code emits one term per offset; the model emits one
+per product term, so this predicate is also where the duplicate-offset question is settled).
 -/
 import AutomataBuilder.CompileTapesFold
 import AutomataBuilder.ComboStepSpec
