@@ -558,16 +558,44 @@ def core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.next
     Source: '/rustc/library/core/src/iter/adapters/rev.rs', lines 87:4-89:38
     Name pattern: [core::iter::adapters::rev::{core::iter::traits::iterator::Iterator<core::iter::adapters::rev::Rev<@I>, @Clause0_Clause0_Item>}::find]
     Visibility: public -/
+/- Hand-written model (the axiom it replaces was uninterpreted).  Rust's
+`impl Iterator for Rev<I>` overrides `find` with `self.iter.rfind(predicate)`, i.e. "keep
+the last remaining element satisfying the predicate".  `Rev::next` (Aeneas
+`Aeneas/Std/Core/Iter.lean`) delegates to `next_back`, so the modelled scan walks the
+remaining elements (`slice.val.drop i`) and keeps the last match.
+
+The scan is written as a *structurally recursive* list fold (peeling from the front,
+overwriting the accumulator on every match) so that the loop can be reasoned about by
+list induction; the real iterator applies the predicate from the back.  Neither
+difference is observable at the single call site
+(`multi_tape_product_trie::terms_satisfiable_with`): the closure captures by copy
+(`call_mut` returns its argument unchanged), and the returned `Rev` is discarded
+(`let (existing, _) ←`).  The returned iterator is therefore the input iterator. -/
+def core.iter.adapters.rev.Rev.revFindAux {T : Type _} {P : Type _}
+  (predInst : core.ops.function.FnMut P T Bool) (p : P) (last : Option T) :
+  List T → Result (Option T × P)
+  | [] => Result.ok (last, p)
+  | x :: xs => Aeneas.Std.bind (predInst.call_mut p x) fun bp =>
+      core.iter.adapters.rev.Rev.revFindAux predInst bp.2
+        (if bp.1 then some x else last) xs
+
 @[rust_fun
   "core::iter::adapters::rev::{core::iter::traits::iterator::Iterator<core::iter::adapters::rev::Rev<@I>, @Clause0_Clause0_Item>}::find"]
-axiom core.iter.adapters.rev.Rev.Insts.CoreIterTraitsIteratorIterator.find
-  {I : Type _} {P : Type _} {Clause0_Clause0_Item : Type _}
+def core.iter.adapters.rev.Rev.Insts.CoreIterTraitsIteratorIterator.find
+  {T : Type _} {P : Type _}
   (traitsdouble_endedDoubleEndedIteratorInst :
-  core.iter.traits.double_ended.DoubleEndedIterator I Clause0_Clause0_Item)
+  core.iter.traits.double_ended.DoubleEndedIterator (core.slice.iter.Iter T) T)
   (opsfunctionFnMutPTupleShared0Clause0_Clause0_ItemBoolInst :
-  core.ops.function.FnMut P Clause0_Clause0_Item Bool) :
-  core.iter.adapters.rev.Rev I → P → Result ((Option Clause0_Clause0_Item)
-    × (core.iter.adapters.rev.Rev I))
+  core.ops.function.FnMut P T Bool) :
+  core.iter.adapters.rev.Rev (core.slice.iter.Iter T) → P →
+    Result ((Option T) × (core.iter.adapters.rev.Rev
+    (core.slice.iter.Iter T))) :=
+  fun self p => do
+    let (o, _) ←
+      core.iter.adapters.rev.Rev.revFindAux
+        opsfunctionFnMutPTupleShared0Clause0_Clause0_ItemBoolInst p none
+        (self.iter.slice.val.drop self.iter.i)
+    Result.ok (o, self)
 
 /-- [core::iter::adapters::rev::{impl core::iter::traits::iterator::Iterator<Clause0_Clause0_Item> for core::iter::adapters::rev::Rev<I>}::fold]:
     Source: '/rustc/library/core/src/iter/adapters/rev.rs', lines 79:4-81:41

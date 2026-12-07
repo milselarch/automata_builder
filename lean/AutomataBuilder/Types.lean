@@ -973,6 +973,7 @@ structure automata.tape_overlaps_fsm.TapeOverlapsFSM where
 
 /-- [automata_builder::automata::multi_tape_product_trie::terms_satisfiable_with::{closure}]
     Source: 'src/automata/multi_tape_product_trie.rs', lines 39:18-39:94 -/
+@[reducible]
 def automata.multi_tape_product_trie.terms_satisfiable_with.closure :=
   automata.terms_multitape.MultiTapeTerm × Std.U16
 

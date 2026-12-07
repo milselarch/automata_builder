@@ -1747,7 +1747,8 @@ def
   (self : automata.terms_multitape.MultiTapeTerm) («name» : Str) :
   Result String
   := do
-  let (tape_no, cell_state) := self.state
+  let tape_no := self.state.1
+  let cell_state := self.state.2
   let a ←
     core.fmt.rt.Argument.new_display (Shared0T.Insts.CoreFmtDisplay
       Str.Insts.CoreFmtDisplay) «name»
@@ -2874,7 +2875,7 @@ def
   Result (Bool ×
     automata.multi_tape_automata.MultiTapeAutomata.reverse_state_eq_map.closure)
   := do
-  let (_, i) := tupled_args.state
+  let i := tupled_args.state.2
   ok (i = automata.rule_generator.VOID_STATE, ())
 
 /-- [automata_builder::automata::multi_tape_automata::{automata_builder::automata::multi_tape_automata::MultiTapeAutomata}::reverse_state_eq_map::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeTerm,), bool> for automata_builder::automata::multi_tape_automata::{automata_builder::automata::multi_tape_automata::MultiTapeAutomata}::reverse_state_eq_map::{closure}<'_0>}::call_once]:
@@ -3442,7 +3443,7 @@ def automata.multi_tape_automata.MultiTapeAutomata.get_rule_range
     Visibility: public -/
 def automata.terms_multitape.MultiTapeTerm.get_tape_no
   (self : automata.terms_multitape.MultiTapeTerm) : Result Std.U16 := do
-  let (tape_no, _) := self.state
+  let tape_no := self.state.1
   ok tape_no
 
 /-- [automata_builder::automata::rule_generator_multitape::{impl core::convert::From<automata_builder::automata::rule_generator::TapeError> for automata_builder::automata::rule_generator_multitape::AutomataError}::from]:
@@ -4866,7 +4867,8 @@ def automata.multi_tape_automata.MultiTapeAutomata.product_satisfies_loop
   match o with
   | none => ok true
   | some term =>
-    let (tape_no, tape_cell_state) := term.state
+    let tape_no := term.state.1
+    let tape_cell_state := term.state.2
     let term_position ← position + term.position
     let o1 ←
       automata.rule_generator_multitape.BiDirectionalMultiTape.get_tape
@@ -10347,7 +10349,8 @@ def
   Result (automata.terms_multitape.MultiTapeState ×
     automata.multi_tape_builder.MultiTapeStatePathRemap.remap_from_product_to_term.closure_1)
   := do
-  let (i, i1) := tupled_args.state
+  let i := tupled_args.state.1
+  let i1 := tupled_args.state.2
   let mts ← automata.terms_multitape.MultiTapeState.new i i1
   ok (mts, ())
 
@@ -11114,7 +11117,8 @@ def automata.multi_tape_product_trie.terms_satisfiable_with_loop
   match o with
   | none => ok true
   | some other_term =>
-    let (other_tape_no, other_cell_state) := other_term.state
+    let other_tape_no := other_term.state.1
+    let other_cell_state := other_term.state.2
     let i ← core.slice.Slice.iter self_terms
     let r ←
       core.iter.traits.iterator.Iterator.rev.trait_default
@@ -11133,7 +11137,7 @@ def automata.multi_tape_product_trie.terms_satisfiable_with_loop
       automata.multi_tape_product_trie.terms_satisfiable_with_loop iter1
         self_terms
     | some existing_term =>
-      let (_, i1) := existing_term.state
+      let i1 := existing_term.state.2
       if i1 != other_cell_state
       then ok false
       else
@@ -11166,7 +11170,8 @@ def automata.multi_tape_builder.RepresentabilityIndex.is_representable_loop0
   match o with
   | none => ok product_states
   | some term =>
-    let (i, i1) := term.state
+    let i := term.state.1
+    let i1 := term.state.2
     let mts ← automata.terms_multitape.MultiTapeState.new i i1
     let (_, product_states1) ←
       alloc.collections.btree.set.BTreeSet.insert
@@ -11230,7 +11235,8 @@ def automata.multi_tape_builder.RepresentabilityIndex.is_representable_loop1
   match o with
   | none => ok representable
   | some p =>
-    let (product_terms, fsm_states) := p
+    let product_terms := p.1
+    let fsm_states := p.2
     if representable
     then
       automata.multi_tape_builder.RepresentabilityIndex.is_representable_loop1
@@ -13148,7 +13154,7 @@ def
   Result (Std.U16 ×
     automata.product_writes_map.ProductWritesMap.get_same_tape_states_transitioned_to.closure_1)
   := do
-  let (i, _) := tupled_args.state
+  let i := tupled_args.state.1
   ok (i, ())
 
 /-- [automata_builder::automata::product_writes_map::{automata_builder::automata::product_writes_map::ProductWritesMap}::get_same_tape_states_transitioned_to::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeTerm,), u16> for automata_builder::automata::product_writes_map::{automata_builder::automata::product_writes_map::ProductWritesMap}::get_same_tape_states_transitioned_to::{closure#1}<'_0>}::call_once]:
@@ -13201,7 +13207,8 @@ def
   Result (Bool ×
     automata.product_writes_map.ProductWritesMap.get_same_tape_states_transitioned_to.closure)
   := do
-  let (tape_no, tape_cell_state) := tupled_args.state
+  let tape_no := tupled_args.state.1
+  let tape_cell_state := tupled_args.state.2
   let mts ←
     automata.terms_multitape.MultiTapeState.new tape_no tape_cell_state
   let b ← automata.tape_overlaps.TapeOverlaps.contains c mts
@@ -13553,7 +13560,7 @@ def
   | some term =>
     if product_covers_combo
     then
-      let (i, _) := term.state
+      let i := term.state.1
       let b ←
         alloc.collections.btree.set.BTreeSet.contains
           alloc.alloc.Global.Insts.CoreAllocAllocatorClone
@@ -13786,7 +13793,8 @@ def
   Result (Bool ×
     automata.product_writes_map.ProductWritesMap.get_state_attributes.closure)
   := do
-  let (tape_no, tape_cell_state) := tupled_args.state
+  let tape_no := tupled_args.state.1
+  let tape_cell_state := tupled_args.state.2
   let mts ←
     automata.terms_multitape.MultiTapeState.new tape_no tape_cell_state
   let b ←
@@ -13891,7 +13899,8 @@ def
         iter1 i i1 writes_map writes_away_from_source_state
         is_idempotent_transition
     else
-      let (input_tape_no, input_tape_cell_state) := input_term.state
+      let input_tape_no := input_term.state.1
+      let input_tape_cell_state := input_term.state.2
       if input_tape_no != i
       then
         automata.product_writes_map.ProductWritesMap.get_state_attributes_loop0_loop1
@@ -13978,7 +13987,8 @@ def
         iter1 i i1 writes_map writes_away_from_source_state
         is_idempotent_transition
     else
-      let (input_tape_no, input_tape_cell_state) := input_term.state
+      let input_tape_no := input_term.state.1
+      let input_tape_cell_state := input_term.state.2
       if input_tape_no != i
       then
         automata.product_writes_map.ProductWritesMap.get_state_attributes_loop0_loop3
@@ -14056,7 +14066,7 @@ def automata.product_writes_map.ProductWritesMap.get_state_attributes_loop0
         let mtt ←
           alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
             automata.terms_multitape.MultiTapeTerm) v1 0#usize
-        let (_, i2) := mtt.state
+        let i2 := mtt.state.2
         if i2 != automata.rule_generator.VOID_STATE
         then ok ()
         else
@@ -14120,7 +14130,7 @@ def automata.product_writes_map.ProductWritesMap.get_state_attributes_loop0
           let mtt ←
             alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
               automata.terms_multitape.MultiTapeTerm) v2 0#usize
-          let (_, i3) := mtt.state
+          let i3 := mtt.state.2
           if i3 != automata.rule_generator.VOID_STATE
           then ok ()
           else
@@ -14196,7 +14206,8 @@ def automata.product_writes_map.ProductWritesMap.get_states_set_loop0_loop0
   match o with
   | none => ok states_set
   | some term =>
-    let (tape_no, tape_cell_state) := term.state
+    let tape_no := term.state.1
+    let tape_cell_state := term.state.2
     let mts ←
       automata.terms_multitape.MultiTapeState.new tape_no tape_cell_state
     let (_, states_set1) ←
@@ -14363,7 +14374,8 @@ def
         has_transition_to_unsatisfiability has_input_terms_along_output_offset
         satisfiable_from_elsewhere
     else
-      let (input_tape_no, input_tape_cell_state) := input_term.state
+      let input_tape_no := input_term.state.1
+      let input_tape_cell_state := input_term.state.2
       let input_state ←
         automata.terms_multitape.MultiTapeState.new input_tape_no
           input_tape_cell_state
@@ -14999,7 +15011,8 @@ def automata.terms_multitape.MultiTapeState.from_term
   (term : automata.terms_multitape.MultiTapeTerm) :
   Result automata.terms_multitape.MultiTapeState
   := do
-  let (tape_no, tape_cell_state) := term.state
+  let tape_no := term.state.1
+  let tape_cell_state := term.state.2
   automata.terms_multitape.MultiTapeState.new tape_no tape_cell_state
 
 /-- [automata_builder::automata::tape_overlaps::{automata_builder::automata::tape_overlaps::TapeOverlaps}::can_overlap_exist]:
@@ -15055,9 +15068,11 @@ def automata.tape_overlaps.is_product_satisfiable_loop
   | some pair =>
     let term_a ← Slice.index_usize pair 0#usize
     let term_b ← Slice.index_usize pair 1#usize
-    let (i, i1) := term_a.state
+    let i := term_a.state.1
+    let i1 := term_a.state.2
     let state_a ← automata.terms_multitape.MultiTapeState.new i i1
-    let (i2, i3) := term_b.state
+    let i2 := term_b.state.1
+    let i3 := term_b.state.2
     let state_b ← automata.terms_multitape.MultiTapeState.new i2 i3
     let relative_offset ← term_b.position - term_a.position
     let b ←
@@ -17302,7 +17317,8 @@ def
   match o with
   | none => ok input_state_to_prod
   | some term =>
-    let (tape_no, tape_cell_state) := term.state
+    let tape_no := term.state.1
+    let tape_cell_state := term.state.2
     let state ←
       automata.terms_multitape.MultiTapeState.new tape_no tape_cell_state
     let (e, entry_back) ←
@@ -17446,7 +17462,8 @@ def
   match o with
   | none => ok (self, overlaps, overlaps_updated)
   | some input_term =>
-    let (i, i1) := input_term.state
+    let i := input_term.state.1
+    let i1 := input_term.state.2
     let input_state ← automata.terms_multitape.MultiTapeState.new i i1
     let term_offset_from_input ← -. input_term.position
     let (b, overlaps1) ←
@@ -20821,7 +20838,8 @@ def automata.product_writes_map.ProductWritesMap.insert_neutral_product_loop
       automata.product_writes_map.ProductWritesMap.insert_neutral_product_loop
         iter1 self product
     else
-      let (tape_no, tape_cell_state) := term.state
+      let tape_no := term.state.1
+      let tape_cell_state := term.state.2
       let mtp ←
         automata.terms_multitape.MultiTapeProduct.Insts.Automata_builderAutomataTerms_multitapeAbstractMultiTapeExpressionMultiTapeProductMultiTapeExpression.copy
           product
@@ -22548,7 +22566,8 @@ def
         { _terms := v, _optimized := b, _annotation := s } source_product
     if b1
     then
-      let (tape_no, cell_state) := flat_term.state
+      let tape_no := flat_term.state.1
+      let cell_state := flat_term.state.2
       let (e, entry_back) ←
         alloc.collections.btree.map.BTreeMap.entry
           alloc.alloc.Global.Insts.CoreAllocAllocatorClone core.cmp.OrdI64
@@ -23638,7 +23657,8 @@ def
   match o with
   | none => ok multi_tape_states_map
   | some product_term =>
-    let (tape_no, tape_cell_state) := product_term.state
+    let tape_no := product_term.state.1
+    let tape_cell_state := product_term.state.2
     let multi_tape_states_map1 ←
       automata.tape_overlaps.MultiTapeStatesMap.insert multi_tape_states_map
         tape_no tape_cell_state
@@ -24939,7 +24959,8 @@ def
   match o with
   | none => ok offset_tape_states_map
   | some product_term =>
-    let (tape_no, cell_state) := product_term.state
+    let tape_no := product_term.state.1
+    let cell_state := product_term.state.2
     let (e, entry_back) ←
       alloc.collections.btree.map.BTreeMap.entry
         alloc.alloc.Global.Insts.CoreAllocAllocatorClone core.cmp.OrdI64
@@ -25433,7 +25454,8 @@ def automata.terms_multitape.MultiTapeProduct.is_satisfiable_with_loop0
   match o with
   | none => ok allocations
   | some term =>
-    let (tape_no, cell_state) := term.state
+    let tape_no := term.state.1
+    let cell_state := term.state.2
     let (_, allocations1) ←
       std.collections.hash.map.HashMap.insert (Pair.Insts.CoreCmpEq
         core.cmp.EqI64 core.cmp.EqU16) (Pair.Insts.CoreHashHash
@@ -25458,7 +25480,8 @@ def automata.terms_multitape.MultiTapeProduct.is_satisfiable_with_loop1
   match o with
   | none => ok true
   | some other_term =>
-    let (tape_no, cell_state) := other_term.state
+    let tape_no := other_term.state.1
+    let cell_state := other_term.state.2
     let o1 ←
       std.collections.hash.map.HashMap.get (Pair.Insts.CoreCmpEq core.cmp.EqI64
         core.cmp.EqU16) (Pair.Insts.CoreHashHash I64.Insts.CoreHashHash
@@ -28170,7 +28193,7 @@ def
   Result (Bool ×
     automata.multi_tape_transition.MultiTapeTransitionsGroup.add_transition.closure)
   := do
-  let (_, cell_state) := tupled_args.state
+  let cell_state := tupled_args.state.2
   ok (cell_state = automata.rule_generator.VOID_STATE, ())
 
 /-- [automata_builder::automata::multi_tape_transition::{automata_builder::automata::multi_tape_transition::MultiTapeTransitionsGroup}::add_transition::{impl core::ops::function::FnOnce<(&'_0 automata_builder::automata::terms_multitape::MultiTapeTerm,), bool> for automata_builder::automata::multi_tape_transition::{automata_builder::automata::multi_tape_transition::MultiTapeTransitionsGroup}::add_transition::{closure}<'_0>}::call_once]:
@@ -29195,7 +29218,8 @@ def
   match o with
   | none => ok touches_state
   | some term =>
-    let (tape_no, tape_cell_state) := term.state
+    let tape_no := term.state.1
+    let tape_cell_state := term.state.2
     let mts ←
       automata.terms_multitape.MultiTapeState.new tape_no tape_cell_state
     let b ←
@@ -38286,7 +38310,7 @@ def automata.terms_multitape.MultiTapeTerm.get_state
     Visibility: public -/
 def automata.terms_multitape.MultiTapeTerm.get_tape_cell_state
   (self : automata.terms_multitape.MultiTapeTerm) : Result Std.U32 := do
-  let (_, cell_state) := self.state
+  let cell_state := self.state.2
   ok cell_state
 
 /-- [automata_builder::automata::terms_multitape::{automata_builder::automata::terms_multitape::MultiTapeTerm}::shift]:
