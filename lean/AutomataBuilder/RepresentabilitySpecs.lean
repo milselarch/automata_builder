@@ -20,14 +20,23 @@ The module proves the value forms of the pieces, bottom-up:
 | `is_representable_loop1_loop0_total`, `is_representable_loop1_total` | the table walk |
 | `is_representable_total` | the whole check returns a `Bool` |
 
-Two generated-code shapes had to be patched in `Funs.lean` first (both are deterministic
-rewrites in `scripts/patch_generated_lean.py`, and both are definitionally equal to the
-original text):
+Three generated-code shapes had to be patched first (all deterministic, all recorded in
+`scripts/patch_generated_lean.py`, and all definitionally equal to the original text):
 
 * `Rev::find` was an axiom; `FunsExternal.lean` now models it (see the doc comment there);
-* the tuple-pattern `let`s on `.state` fields (`let (a, b) := term.state`) are emitted as a
-  `match` on the pair, which neither `simp` nor `dsimp` will iota-reduce inside these
-  `Result`-typed goals; they are split into the two field projections.
+* the tuple-pattern `let`s (`let (a, b) := term.state`, `let (product_terms, fsm_states) := p`)
+  are emitted as a `match` on the pair, which neither `simp` nor `dsimp` will iota-reduce
+  inside these `Result`-typed goals; they are split into the two field projections;
+* `terms_satisfiable_with.closure` is emitted as a plain `def`, unlike every other closure
+  type in `Types.lean`.  A term of a non-reducible abbreviation is ill-typed at `instances`
+  transparency, so *any* `simp`/`rw` on a goal containing the `find` call site failed with a
+  bogus type mismatch.  It is marked `@[reducible]` (`REDUCIBLE_TYPES`).
+
+Not yet done (the next step of route B): the *value* of `is_representable` is only known to
+exist, not characterized.  `loop1`/`loop1_loop0`'s accumulator is "already true, or one of the
+table entries is satisfiable and its fsm-state set contains the product's state set"; stating
+that needs `is_subset`'s semantic value, i.e. a `CmpEq MTSOrd`-style bridge for
+`MultiTapeState` (the `setInsertBy`/`_subsetGo` scans compare through `MTSOrd.cmp`).
 -/
 import AutomataBuilder.IteratorSpecs
 import AutomataBuilder.LoopSpecsProof
