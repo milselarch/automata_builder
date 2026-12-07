@@ -252,12 +252,22 @@ def RemapTermsBounded (r : automata.multi_tape_builder.MultiTapeStatePathRemap)
   ∀ ps, AutomataBuilder.RemapTermsSpecs.remapTermsRes r terms.val = .Ok ps →
     (AutomataBuilder.RemapTermsSpecs.mergeTerms ps).length ≤ Std.Usize.max
 
-/-- The matching-writes step of a combo succeeds: the product trie answers without a conflicting
-write.  `_apply_matching_product_writes`'s *value* is the one leaf of the combo step that is still
-a residue (the trie), and it decides whether the step emits anything at all, so this is a
-hypothesis of the residue — exactly like the capacity bounds below.  It is stated over any
-product whose fields are the ones `remap_single_tape_terms` produced, so that no `Vec` capacity
-proof has to be invented at this level. -/
+/-- The matching-writes step of a combo succeeds **and adds nothing** to the write map.
+
+`_apply_matching_product_writes`'s *value* is the one leaf of the combo step that is still a
+residue (the trie), and it decides both whether the step emits anything at all *and* which
+output state the emitted transition gets: the code reassigns the input state path through the
+write map the trie step returns (`current_product_writes1`), and `ComboAppSpecs.app` can only
+name that state when the map is the one the step was handed.  So the residue has two halves:
+
+* no conflicting write (`res = Ok ()`), and
+* the matching products' writes are already the product's own writes (`cpw = pw`) — the
+  *coherence* of the trie: a preexisting product that matches this combination must write what
+  this product writes.  This is the same fact the model needs: the model's
+  `transitionOf` applies `P.writes` only.
+
+It is stated over any product whose fields are the ones `remap_single_tape_terms` produced, so
+that no `Vec` capacity proof has to be invented at this level. -/
 def WritesOk (pre : MTPT) (pwm : automata.product_writes_map.ProductWritesMap)
     (self : automata.multi_tape_builder.MultiTapeStatePathRemap)
     (pw : alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global)
@@ -271,7 +281,7 @@ def WritesOk (pre : MTPT) (pwm : automata.product_writes_map.ProductWritesMap)
       (cpw : alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global),
       automata.multi_tape_builder.MultiTapeBuilder._apply_matching_product_writes
           pre pwm val pw = Result.ok (res, cpw) →
-        res = core.result.Result.Ok ()
+        res = core.result.Result.Ok () ∧ cpw = pw
 
 /-- **Residue 1b (i): the combo step terminates with a value.**
 
@@ -307,7 +317,12 @@ def ComboStepTotal
       g'.transitions.val.length ≤ g.transitions.val.length + 1 ∧
       u'.val.length ≤ u.val.length + 1
 
-/-- **Residue 1b (ii): what the combo step does to the group**, sound form. -/
+/-- **Residue 1b (ii): what the combo step does to the group**, sound form.
+
+The hypotheses are exactly the ones `ComboStepTotal` carries for the same branch tree (the trie
+totality `LoadProductsTotal`, the two `Vec::push` capacities, the merge capacity), except that
+the *writes* leaf is replaced by `WritesOk` -- which is a statement about the same call, but with
+its value pinned (`ComboStepTotal` only needs its totality). -/
 def ComboStep
     (r : automata.multi_tape_builder.MultiTapeStatePathRemap)
     (rep : automata.multi_tape_builder.RepresentabilityIndex)
@@ -316,10 +331,14 @@ def ComboStep
     (v : alloc.vec.Vec automata.terms_multitape.MultiTapeTerm) (b : Bool) (s : String)
     (pw : alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global)
     (app : TermSlice → List ATr) (ρ : Remap) : Prop :=
+  LoadProductsTotal pre →
   ∀ (ts : TermSlice) (g : Group) (u : alloc.vec.Vec MTP)
     (res : core.result.Result Unit CTErr) (g' : Group) (u' : alloc.vec.Vec MTP),
     MapWF g →
+    g.transitions.val.length + 1 ≤ Std.Usize.max →
+    u.val.length + 1 ≤ Std.Usize.max →
     WritesOk pre pwm r pw ts →
+    RemapTermsBounded r ts →
     automata.multi_tape_builder.MultiTapeBuilder._transition_for_combo r rep pre pwm g u pw
         ts { _terms := v, _optimized := b, _annotation := s }
       = Result.ok (res, g', u') →
@@ -400,8 +419,9 @@ theorem loop3_rules_spec
       obtain ⟨r1, g1, u1, hres, hg1, hu1⟩ :=
         htot htrie (alloc.vec.Vec.deref ts) g u hwf (by omega) (by omega)
           (hrm ts (List.mem_cons_self ..))
-      have hwf1 := (hstep (alloc.vec.Vec.deref ts) g u r1 g1 u1 hwf
-        (hrw ts (List.mem_cons_self ..)) hres).1
+      have hwf1 := (hstep htrie (alloc.vec.Vec.deref ts) g u r1 g1 u1 hwf
+        (by omega) (by omega)
+        (hrw ts (List.mem_cons_self ..)) (hrm ts (List.mem_cons_self ..)) hres).1
       have hg1' : g1.transitions.val.length + rest.length ≤ Std.Usize.max := by omega
       have hu1' : u1.val.length + rest.length ≤ Std.Usize.max := by omega
       simp only [hres, Aeneas.Std.bind_ok, uncurry_apply_pair]
@@ -416,8 +436,9 @@ theorem loop3_rules_spec
         · simp only [List.length_cons]; omega
         · simp only [List.length_cons]; omega
         · intro _ hf R
-          have hstep' := (hstep (alloc.vec.Vec.deref ts) g u (core.result.Result.Ok u0) g1 u1
-            hwf (hrw ts (List.mem_cons_self ..)) hres).2.1 rfl R
+          have hstep' := (hstep htrie (alloc.vec.Vec.deref ts) g u (core.result.Result.Ok u0) g1 u1
+            hwf (by omega) (by omega)
+            (hrw ts (List.mem_cons_self ..)) (hrm ts (List.mem_cons_self ..)) hres).2.1 rfl R
           have hrec := himp rfl hf R
           have hD : (∃ t ∈ ts :: rest,
               R ∈ List.filterMap (toSRuleA ρ) (app (alloc.vec.Vec.deref t))) ↔

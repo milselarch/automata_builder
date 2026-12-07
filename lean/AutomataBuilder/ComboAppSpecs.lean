@@ -17,10 +17,11 @@ module defines, from the value forms proved in the leaves:
 | the annotation | `val._annotation` (`product_repr` is `""` and the clone is the identity) |
 
 One branch is **not** a pure function of `ts`: `_apply_matching_product_writes` (the product trie)
-can fail with a conflicting write, and in that case the step emits nothing.  Its value is still a
-residue, so `emitted` takes that branch's outcome as the `Bool` argument `w`; `ComboStep` then
-carries the hypothesis "the writes of this combo succeed" (`WritesOk`), exactly like the capacity
-hypotheses of `ComboStepTotal`.
+can fail with a conflicting write, and in that case the step emits nothing; it also *returns a
+write map*, which the code uses to reassign the input state path — so the emitted output state is
+only nameable when that map is the one the step was handed.  Both halves are the residue
+`CompileTapesRefinement.WritesOk`, and `emitted` takes the branch's outcome as its `Bool`
+argument `w` (`ComboStep` uses `w = true`).
 -/
 import AutomataBuilder.ComboStepTotalSpecs
 import AutomataBuilder.RepresentabilityValueSpecs
@@ -84,27 +85,11 @@ def emitted (w : Bool) (r : RemapC) (rep : RepIdx) (pw : WriteMap) (ts : TermSli
       | _ => []
     else []
 
-/-- The hypothesis "the matching-writes step of this combo does not fail" — the one branch of the
-step whose *value* is still a residue (the product trie).  It is stated over any product whose
-terms/flags/annotation are the ones `remap_single_tape_terms` produced, so that no `Vec` capacity
-proof has to be invented here. -/
-def WritesOk (pre : MTPT) (pwm : automata.product_writes_map.ProductWritesMap) (r : RemapC)
-    (rep : RepIdx) (pw : WriteMap) (ts : TermSlice) : Prop :=
-  match AutomataBuilder.RemapTermsSpecs.remapTermsRes r ts.val with
-  | .Err _ => True
-  | .Ok ps =>
-    isRepr rep (AutomataBuilder.RemapTermsSpecs.mergeTerms ps) = true →
-      ∀ (val : MTP), val._terms.val = AutomataBuilder.RemapTermsSpecs.mergeTerms ps →
-        val._optimized = AutomataBuilder.RemapTermsSpecs.mergeOpt ps → val._annotation = "" →
-        ∀ (res : core.result.Result Unit automata.multi_tape_builder.CompileTapesError)
-          (cpw : WriteMap),
-          automata.multi_tape_builder.MultiTapeBuilder._apply_matching_product_writes
-              pre pwm val pw = Result.ok (res, cpw) →
-            res = core.result.Result.Ok ()
-
-/-- **`app`**: what the step emits for a combo *whose writes succeed*.  `ComboStep` carries
-`WritesOk` for the combos it is applied to (and that hypothesis is where the trie's *value*
-residue is spent), so `emitted` is taken at `w = true`. -/
+/-- **`app`**: what the step emits for a combo *whose writes succeed and add nothing*.
+`CompileTapesRefinement.WritesOk` is the hypothesis `ComboStep` carries for the combos it is
+applied to (that is where the trie's *value* residue is spent — it gives `res = Ok ()` **and**
+the write map `pw` the code reassigns the state path with), so `emitted` is taken at
+`w = true`. -/
 def app (r : RemapC) (rep : RepIdx) (pw : WriteMap) (ts : TermSlice) : List ATr :=
   emitted true r rep pw ts
 
