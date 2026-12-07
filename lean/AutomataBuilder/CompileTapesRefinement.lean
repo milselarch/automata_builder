@@ -252,6 +252,27 @@ def RemapTermsBounded (r : automata.multi_tape_builder.MultiTapeStatePathRemap)
   ∀ ps, AutomataBuilder.RemapTermsSpecs.remapTermsRes r terms.val = .Ok ps →
     (AutomataBuilder.RemapTermsSpecs.mergeTerms ps).length ≤ Std.Usize.max
 
+/-- The matching-writes step of a combo succeeds: the product trie answers without a conflicting
+write.  `_apply_matching_product_writes`'s *value* is the one leaf of the combo step that is still
+a residue (the trie), and it decides whether the step emits anything at all, so this is a
+hypothesis of the residue — exactly like the capacity bounds below.  It is stated over any
+product whose fields are the ones `remap_single_tape_terms` produced, so that no `Vec` capacity
+proof has to be invented at this level. -/
+def WritesOk (pre : MTPT) (pwm : automata.product_writes_map.ProductWritesMap)
+    (self : automata.multi_tape_builder.MultiTapeStatePathRemap)
+    (pw : alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global)
+    (ts : TermSlice) : Prop :=
+  ∀ (ps : List MTP) (val : MTP),
+    AutomataBuilder.RemapTermsSpecs.remapTermsRes self ts.val = .Ok ps →
+    val._terms.val = AutomataBuilder.RemapTermsSpecs.mergeTerms ps →
+    val._optimized = AutomataBuilder.RemapTermsSpecs.mergeOpt ps →
+    val._annotation = "" →
+    ∀ (res : core.result.Result Unit CTErr)
+      (cpw : alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global),
+      automata.multi_tape_builder.MultiTapeBuilder._apply_matching_product_writes
+          pre pwm val pw = Result.ok (res, cpw) →
+        res = core.result.Result.Ok ()
+
 /-- **Residue 1b (i): the combo step terminates with a value.**
 
 Unlike the first version of this statement, it carries the three hypotheses the code really
@@ -298,6 +319,7 @@ def ComboStep
   ∀ (ts : TermSlice) (g : Group) (u : alloc.vec.Vec MTP)
     (res : core.result.Result Unit CTErr) (g' : Group) (u' : alloc.vec.Vec MTP),
     MapWF g →
+    WritesOk pre pwm r pw ts →
     automata.multi_tape_builder.MultiTapeBuilder._transition_for_combo r rep pre pwm g u pw
         ts { _terms := v, _optimized := b, _annotation := s }
       = Result.ok (res, g', u') →
@@ -330,6 +352,7 @@ theorem loop3_rules_spec
     ∀ (l : List TermVec) (iter : alloc.vec.into_iter.IntoIter TermVec),
       iter.val = l →
       (∀ ts ∈ l, RemapTermsBounded r (alloc.vec.Vec.deref ts)) →
+      (∀ ts ∈ l, WritesOk pre pwm r pw (alloc.vec.Vec.deref ts)) →
       ∀ (g : Group) (u : alloc.vec.Vec MTP) (failure : Option CTErr),
         MapWF g →
         g.transitions.val.length + l.length ≤ Std.Usize.max →
@@ -349,7 +372,7 @@ theorem loop3_rules_spec
   intro l
   induction l with
   | nil =>
-    intro iter h hrm g u failure hwf hg hu
+    intro iter h hrm hrw g u failure hwf hg hu
     have hnext := AutomataBuilder.GetStatesForTapeSpecs.vecIter_next_nil iter h
     refine ⟨g, u, failure, ?_, hwf, ?_, ?_, ?_, ?_⟩
     · rw [automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop3.eq_1,
@@ -362,7 +385,7 @@ theorem loop3_rules_spec
     · intro e he
       exact he
   | cons ts rest ih =>
-    intro iter h hrm g u failure hwf hg hu
+    intro iter h hrm hrw g u failure hwf hg hu
     obtain ⟨iter', hnext, hval⟩ :=
       AutomataBuilder.GetStatesForTapeSpecs.vecIter_next_cons iter ts rest h
     rw [automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop3.eq_1,
@@ -377,7 +400,8 @@ theorem loop3_rules_spec
       obtain ⟨r1, g1, u1, hres, hg1, hu1⟩ :=
         htot htrie (alloc.vec.Vec.deref ts) g u hwf (by omega) (by omega)
           (hrm ts (List.mem_cons_self ..))
-      have hwf1 := (hstep (alloc.vec.Vec.deref ts) g u r1 g1 u1 hwf hres).1
+      have hwf1 := (hstep (alloc.vec.Vec.deref ts) g u r1 g1 u1 hwf
+        (hrw ts (List.mem_cons_self ..)) hres).1
       have hg1' : g1.transitions.val.length + rest.length ≤ Std.Usize.max := by omega
       have hu1' : u1.val.length + rest.length ≤ Std.Usize.max := by omega
       simp only [hres, Aeneas.Std.bind_ok, uncurry_apply_pair]
@@ -386,13 +410,14 @@ theorem loop3_rules_spec
         obtain ⟨g2, u2, f2, hloop, hwf2, hg2, hu2, himp, hsome⟩ :=
           ih iter' hval
             (fun ts' hts' => hrm ts' (List.mem_cons_of_mem _ hts'))
+          (fun ts' hts' => hrw ts' (List.mem_cons_of_mem _ hts'))
             g1 u1 none hwf1 hg1' hu1'
         refine ⟨g2, u2, f2, hloop, hwf2, ?_, ?_, ?_, ?_⟩
         · simp only [List.length_cons]; omega
         · simp only [List.length_cons]; omega
         · intro _ hf R
           have hstep' := (hstep (alloc.vec.Vec.deref ts) g u (core.result.Result.Ok u0) g1 u1
-            hwf hres).2.1 rfl R
+            hwf (hrw ts (List.mem_cons_self ..)) hres).2.1 rfl R
           have hrec := himp rfl hf R
           have hD : (∃ t ∈ ts :: rest,
               R ∈ List.filterMap (toSRuleA ρ) (app (alloc.vec.Vec.deref t))) ↔
@@ -414,6 +439,7 @@ theorem loop3_rules_spec
         obtain ⟨g2, u2, f2, hloop, hwf2, hg2, hu2, himp, hsome⟩ :=
           ih iter' hval
             (fun ts' hts' => hrm ts' (List.mem_cons_of_mem _ hts'))
+          (fun ts' hts' => hrw ts' (List.mem_cons_of_mem _ hts'))
             g1 u1 (some err) hwf1 hg1' hu1'
         have hf2 : f2 = some err := hsome err rfl
         refine ⟨g2, u2, f2, hloop, hwf2, ?_, ?_, ?_, ?_⟩
@@ -433,6 +459,7 @@ theorem loop3_rules_spec
       obtain ⟨g2, u2, f2, hloop, hwf2, hg2, hu2, himp, hsome⟩ :=
         ih iter' hval
           (fun ts' hts' => hrm ts' (List.mem_cons_of_mem _ hts'))
+          (fun ts' hts' => hrw ts' (List.mem_cons_of_mem _ hts'))
           g u (some e0) hwf (by omega) (by omega)
       refine ⟨g2, u2, f2, hloop, hwf2, ?_, ?_, ?_, ?_⟩
       · simp only [List.length_cons]; omega
