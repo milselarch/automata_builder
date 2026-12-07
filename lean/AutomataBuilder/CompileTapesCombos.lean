@@ -603,7 +603,9 @@ it onto `unrepresentable_products`, which the caller turns into
 `all_unrepresentable_products`, so a *successful* compile supplies this).
 
 The model's side of item (i) is now faithful: `SingleTapeCompilation.ruleFor` /
-`compiledRule` emit **one input term per offset** (ascending), exactly like the transition the
+`compiledRule` emit **one input term per offset** (in first-occurrence order, the order the
+Aeneas model of `offset_tape_states_map` holds them — see `SingleTapeCompilation` §2b), like
+the transition the
 compiler builds (`SingleTapeCompilationRemap.transitionOf`), see
 `ruleTermsOf`/`offsetsOf` there and the acceptance test `exampleRule_eq_ruleFor`.
 

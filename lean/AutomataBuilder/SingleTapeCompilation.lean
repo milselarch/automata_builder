@@ -223,23 +223,31 @@ remaps every enumerated state *path* into a single single-tape `Term`
 (`_remap_position_state_paths`).  The transition it emits therefore carries **one input term
 per offset**, not one per product term: two product terms at the same offset (two tapes read at
 the scan position) are already both encoded in that one path, and the path is what the term
-holds (`state = remap path`).  The offsets come out in ascending order, because the map is a
-`BTreeMap` and the loop iterates it.
+holds (`state = remap path`).  The offsets come out in the order in which the offset map
+(`offset_tape_states_map: BTreeMap<i64, MultiTapeStatesMap>`) holds its keys, i.e. in
+**first-occurrence order of the product's terms**: in the Aeneas model a `BTreeMap` is an
+association list whose vacant-entry write-back *appends* the new key
+(`TransitionProductSpecs.insertAt`, proved from `BTreeEntrySpecs.entryBack_vacant`), and
+`BTreeMap::Iter` walks that list in list order (`ContainersAeneas.Iter.next_eq`).  (In the real
+`std` `BTreeMap` the iteration would be ascending; that abstraction choice is Aeneas's, and the
+model has to follow *it*, because the emitted transition's term list is compared entry by entry
+with `ruleTermsOf`.)
 
 (An earlier version of this module put one `STerm` per *product term* in `compiledRule`, which
 duplicates the entry at a repeated offset; the worked example of §6 — a product with two terms
 at offset `0` whose compiled rule reads the path `[1, 2]` **once** — is the local witness that
 the one-term-per-offset shape is the intended one.) -/
 
-/-- The distinct offsets of a product's input terms, **in ascending order** — the order in
-which `build_transitions_for_product` emits them. -/
+/-- The distinct offsets of a product's input terms, **in first-occurrence order** — the order
+in which the Aeneas model of `offset_tape_states_map` holds them, and hence the order in which
+`build_transitions_for_product` emits them (see §2b). -/
 def offsetsOf (P : MProduct) : List Pos :=
-  (P.terms.map (fun t => t.offset)).eraseDups.mergeSort (fun a b => a ≤ b)
+  (P.terms.map (fun t => t.offset)).eraseDups
 
 /-- Membership in the offset list. -/
 theorem mem_offsetsOf {P : MProduct} {o : Pos} :
     o ∈ offsetsOf P ↔ ∃ t ∈ P.terms, t.offset = o := by
-  simp only [offsetsOf, List.mem_mergeSort, List.mem_eraseDups, List.mem_map]
+  simp only [offsetsOf, List.mem_eraseDups, List.mem_map]
 
 /-- The offset of a product term is one of the product's offsets. -/
 theorem offsetsOf_mem {P : MProduct} {term : MTerm} (ht : term ∈ P.terms) :
@@ -276,7 +284,7 @@ theorem nodup_eraseDups {α : Type _} [BEq α] [LawfulBEq α] (l : List α) : l.
 /-- The offset list has no repetitions (a `BTreeMap`'s key list). -/
 theorem offsetsOf_nodup (P : MProduct) : (offsetsOf P).Nodup := by
   simp only [offsetsOf]
-  exact (List.mergeSort_perm _ _).nodup_iff.mpr (nodup_eraseDups _)
+  exact nodup_eraseDups _
 
 /-- The input terms of the rule the compiler emits for the product `P`: **one `STerm` per
 offset**, holding the state path `f` assigns to that offset. -/
@@ -943,9 +951,7 @@ theorem exampleRule_eq_ruleFor :
     simp [exampleProduct]
   have hoff : offsetsOf exampleProduct = [0] := by
     simp only [offsetsOf, h1]
-    rw [show ([0, 0] : List Pos).eraseDups = [0] from by
-      rw [List.eraseDups_cons]; simp]
-    exact List.mergeSort_singleton 0
+    rw [List.eraseDups_cons]; simp
   have hout : applyWritesToPath [0, 1] ((fun _ => [1, 2]) 0) exampleProduct.writes = [3, 4] := by
     simp [applyWritesToPath, writeOf, exampleProduct]
   simp only [ruleFor, if_pos htest, exampleRule, ruleTermsOf, hoff, hout, List.map_cons,
@@ -968,9 +974,7 @@ theorem exampleRule_eq_compiledRule (p : Pos) :
     simp [exampleProduct]
   have hoff : offsetsOf exampleProduct = [0] := by
     simp only [offsetsOf, h1]
-    rw [show ([0, 0] : List Pos).eraseDups = [0] from by
-      rw [List.eraseDups_cons]; simp]
-    exact List.mergeSort_singleton 0
+    rw [List.eraseDups_cons]; simp
   have hout : outPath [0, 1] exampleConfig exampleProduct p = [3, 4] := by
     simp [outPath, encodePath, exampleConfig, exampleProduct, writeOf]
   simp [compiledRule, exampleRule, ruleTermsOf, hout, hoff, encodePath, exampleConfig]
