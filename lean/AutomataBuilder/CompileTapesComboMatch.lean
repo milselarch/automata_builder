@@ -42,7 +42,7 @@ the other half to a single, named statement about the code's own enumeration.
 §5  The remaining residue, named: `ComboEnumeration r rep pw ρ tapes products asg P l` for
     `l = specific_combos.val`, and `comboRulesMatch_of_enumeration` closing
     `ComboRulesMatch` from it.  What is left is *the enumeration*: loop0's offset map is
-    `offsetsOf P` (ascending, deduplicated), loop1's whitelist per offset, loop2's
+    `offsetsOf P` (distinct, first-occurrence order), loop1's whitelist per offset, loop2's
     `entryTerms` (`addTermsV`), `cartesian_product_eq`, and the remap-side facts residue 2
     supplies (`rev_lookup` of the term states, `remap` of the reassigned path, `cpw = pw`).
 -/
@@ -348,8 +348,8 @@ theorem isRepr_of_comboWellFormed {r : RemapC} {rep : RepIdx} {ts : TermSlice}
 
 `_transition_for_combo` requires exactly one input term at position `0` (`loop0`, and the
 `Invalid` error otherwise), and reads its state to find the output path.  For a combo whose
-terms are one per offset of `P` — with the offsets deduplicated and ascending (`offsetsOf`,
-`offsetsOf_nodup`) — that term exists and is unique: it is the term at offset `0`. -/
+terms are one per offset of `P` — with the offsets distinct (`offsetsOf`, `offsetsOf_nodup`) —
+that term exists and is unique: it is the term at offset `0`. -/
 
 /-- `atOutputPos` on a combo, written in the enumeration's coordinates. -/
 theorem atOutputPos_comboTerms_map (ps : List (Std.I64 × Std.U32)) :
