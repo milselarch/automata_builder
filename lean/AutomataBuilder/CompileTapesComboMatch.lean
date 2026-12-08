@@ -584,7 +584,18 @@ That is the predicate below.  Every combo-side fact it asks for is either a valu
 `a` (its terms are one per offset, holding the ids of `a`'s paths; its output state is the id
 of the path `P`'s writes produce) or a branch fact of the step (`remap_single_tape_terms`,
 representability, the output-position singleton, `rev_lookup`, `remap`); `app_filterMap_eq`
-(§3) is what turns them into `EmitsRuleOf`. -/
+(§3) is what turns them into `EmitsRuleOf`.
+
+Two of the per-combo hypotheses have since been reduced to statements about the *whitelist*
+rather than the remap, and are proved in that form elsewhere:
+
+* `href` — the output path's id.  `RemapInvariants` §15 (`Covers`: the remap stores the paths it
+  is built from) + §16 (`href_of_genList`) turn it into "the reassigned path is a `genList` path
+  of its binding", whose inputs are `OutputPathGlue` §8–§9's `WritesWhitelisted` (the write map's
+  states are whitelisted) and `StatesClosed`/`OverlapClosed` (the overlap relation is closed under
+  the products' writes, at offset `0`);
+* `hqwf`/`hremap0` — `CompileTapesEnumeration` §2c (`hqwf_remap_of_comboPairs`): the forward
+  `remap` equation of the ids the enumeration hands over. -/
 def ComboEnumeration (r : RemapC) (rep : RepIdx) (pw : WriteMap) (ρ : Remap)
     (tapes : TapeOrder) (products : List MProduct) (asg : Assignments)
     (P : MProduct) (l : List TermVec) : Prop :=
