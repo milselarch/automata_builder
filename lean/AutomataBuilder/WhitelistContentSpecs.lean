@@ -38,6 +38,7 @@ import AutomataBuilder.TransitionProductSpecs
 import AutomataBuilder.TransitionProductKeys
 import AutomataBuilder.CompileTapesRefinement
 import AutomataBuilder.RemapInvariants
+import AutomataBuilder.TapeOverlapsSpecs
 
 set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 1000000
@@ -1234,5 +1235,134 @@ theorem href_of_build_global_state_path_remap_keys (hnext : IndexMapIterNextSpec
               r.tape_state_path_remap.entries) :=
   href_of_build_global_state_path_remap hnext pwm pw hb hne overlaps ast tns htns
     (statesClosed_of_get_states_for_tape tn hast hkey) hov r hidx
+
+
+/-! ## §10 The keys of the overlap relation
+
+The two container-level facts §9 left open are about `overlaps.overlaps.entries`, and both are
+built out of **rows**: a state is a *key* of the overlap relation when it has one.  Every
+`insert_direct_overlap` step grows the key set by at most its two arguments
+(`TapeOverlapsSpecs.tapeOverlaps_touch_{absent,new_offset,present}` give the write-backs
+exactly, as a `++ [(state, …)]` or a `set` at the state's own index).  This section is that
+container layer, so the closure proof (`StatesClosed`'s key form, `OverlapClosed`) never has to
+talk about `lookupBy` scans directly. -/
+
+abbrev TO := automata.tape_overlaps.TapeOverlaps
+abbrev TOMap := alloc.collections.btree.map.BTreeMap MTState OffMap alloc.alloc.Global
+
+/-- A state is a key of an overlap binding list when the scan finds a row for it. -/
+noncomputable def KeysMem (es : List (MTState × OffMap)) (s : MTState) : Prop :=
+  ∃ m : OffMap, lookupBy AutomataBuilder.KeyEqSpecs.mtStateBEq s es = some m
+
+/-- The same, on the container. -/
+noncomputable def KeyMem (self : TO) (s : MTState) : Prop := KeysMem self.overlaps.entries s
+
+/-- The key list of an overlap binding list. -/
+def keysOf (es : List (MTState × OffMap)) : List MTState := es.map (fun p => p.1)
+
+/-- `KeysMem` is membership in the key list (the scan finds *some* row whenever the key occurs). -/
+theorem keysMem_iff_mem (es : List (MTState × OffMap)) (s : MTState) :
+    KeysMem es s ↔ s ∈ keysOf es := by
+  constructor
+  · rintro ⟨m, hm⟩
+    exact List.mem_map.mpr
+      ⟨(s, m), mem_of_lookupBy _ AutomataBuilder.KeyEqSpecs.mtStateBEq_iff s hm, rfl⟩
+  · intro h
+    unfold keysOf at h
+    induction es with
+    | nil => exact absurd h List.not_mem_nil
+    | cons kv rest ih =>
+      obtain ⟨k', v'⟩ := kv
+      have h' : s = k' ∨ s ∈ rest.map (fun p => p.1) := by
+        simpa only [List.map_cons, List.mem_cons] using h
+      rcases h' with heq | h'
+      · rw [heq]
+        refine ⟨v', ?_⟩
+        show (if AutomataBuilder.KeyEqSpecs.mtStateBEq k' k' then some v'
+          else lookupBy AutomataBuilder.KeyEqSpecs.mtStateBEq k' rest) = some v'
+        rw [if_pos ((AutomataBuilder.KeyEqSpecs.mtStateBEq_iff k' k').mpr rfl)]
+      · obtain ⟨m, hm⟩ := ih h'
+        by_cases hc : AutomataBuilder.KeyEqSpecs.mtStateBEq k' s = true
+        · refine ⟨v', ?_⟩
+          show (if AutomataBuilder.KeyEqSpecs.mtStateBEq k' s then some v'
+            else lookupBy AutomataBuilder.KeyEqSpecs.mtStateBEq s rest) = some v'
+          rw [if_pos hc]
+        · refine ⟨m, ?_⟩
+          show (if AutomataBuilder.KeyEqSpecs.mtStateBEq k' s then some v'
+            else lookupBy AutomataBuilder.KeyEqSpecs.mtStateBEq s rest) = some m
+          rw [if_neg hc]
+          exact hm
+
+/-- Appending one row adds its key. -/
+theorem keysMem_append_singleton (es : List (MTState × OffMap)) (k : MTState) (m : OffMap)
+    (s : MTState) :
+    KeysMem (es ++ [(k, m)]) s ↔ KeysMem es s ∨ s = k := by
+  cases hl : lookupBy AutomataBuilder.KeyEqSpecs.mtStateBEq s es with
+  | some m' =>
+    have h1 : lookupBy AutomataBuilder.KeyEqSpecs.mtStateBEq s (es ++ [(k, m)]) = some m' :=
+      lookupBy_append_of_some _ _ hl [(k, m)]
+    exact ⟨fun _ => Or.inl ⟨m', hl⟩, fun _ => ⟨m', h1⟩⟩
+  | none =>
+    have h1 : lookupBy AutomataBuilder.KeyEqSpecs.mtStateBEq s (es ++ [(k, m)])
+        = lookupBy AutomataBuilder.KeyEqSpecs.mtStateBEq s [(k, m)] :=
+      lookupBy_append_none _ _ hl [(k, m)]
+    have h2 : lookupBy AutomataBuilder.KeyEqSpecs.mtStateBEq s [(k, m)]
+        = (if AutomataBuilder.KeyEqSpecs.mtStateBEq k s = true then some m
+            else (none : Option OffMap)) := rfl
+    constructor
+    · rintro ⟨m', hm'⟩
+      rw [h1, h2] at hm'
+      by_cases hc : AutomataBuilder.KeyEqSpecs.mtStateBEq k s = true
+      · exact Or.inr ((AutomataBuilder.KeyEqSpecs.mtStateBEq_iff k s).mp hc).symm
+      · rw [if_neg hc] at hm'
+        exact absurd hm' (by simp)
+    · rintro (⟨m', hm'⟩ | heq)
+      · rw [hl] at hm'
+        exact absurd hm' (by simp)
+      · refine ⟨m, ?_⟩
+        rw [h1, h2, if_pos ((AutomataBuilder.KeyEqSpecs.mtStateBEq_iff k s).mpr heq.symm)]
+
+/-- Writing a new row over a key's own slot keeps the key set: the slot already had that key. -/
+theorem keysMem_set (es : List (MTState × OffMap)) (k : MTState) (bm : OffMap) (i : Nat)
+    (w : OffMap) (h : entryIndexBy AutomataBuilder.KeyEqSpecs.mtStateBEq k es = some (bm, i))
+    (s : MTState) :
+    KeysMem (es.set i (k, w)) s ↔ KeysMem es s := by
+  by_cases hs : s = k
+  · rw [hs]
+    exact ⟨fun _ =>
+        ⟨bm, lookupBy_of_entryIndexBy_some _ AutomataBuilder.KeyEqSpecs.mtStateBEq_iff k h⟩,
+      fun _ => ⟨w, lookupBy_set_first_match _ AutomataBuilder.KeyEqSpecs.mtStateBEq_iff k h w⟩⟩
+  · have hother := lookupBy_set_other _ AutomataBuilder.KeyEqSpecs.mtStateBEq_iff k h s w hs
+    exact ⟨fun hh => hh.elim fun m hm => ⟨m, hother ▸ hm⟩,
+      fun hh => hh.elim fun m hm => ⟨m, hother.symm ▸ hm⟩⟩
+
+/-! ### The three `touch` write-backs at the key level -/
+
+/-- `touch` on an absent state: the write-back appends the state's row. -/
+theorem keyMem_touchBack_absent (self : TO) (state : MTState) (offset : Std.I64) (bs : MTSSet)
+    (h : entryIndexBy AutomataBuilder.KeyEqSpecs.mtStateBEq state self.overlaps.entries = none)
+    (s : MTState) :
+    KeyMem (⟨{ entries := self.overlaps.entries ++
+        [(state, ({ entries := [(offset, bs)] } : OffMap))] }⟩ : TO) s ↔
+      KeyMem self s ∨ s = state :=
+  keysMem_append_singleton self.overlaps.entries state _ s
+
+/-- `touch` on a present state with an absent offset: the write-back replaces that state's row. -/
+theorem keyMem_touchBack_new_offset (self : TO) (state : MTState) (offset : Std.I64) (bm : OffMap)
+    (i : Nat) (bs : MTSSet)
+    (h : entryIndexBy AutomataBuilder.KeyEqSpecs.mtStateBEq state self.overlaps.entries
+      = some (bm, i)) (s : MTState) :
+    KeyMem (⟨(⟨self.overlaps.entries.set i (state,
+        (⟨bm.entries ++ [(offset, bs)]⟩ : OffMap))⟩ : TOMap)⟩ : TO) s ↔ KeyMem self s :=
+  keysMem_set self.overlaps.entries state bm i _ h s
+
+/-- `touch` on a present slot: the write-back replaces that slot's set in place. -/
+theorem keyMem_touchBack_present (self : TO) (state : MTState) (bm : OffMap) (i : Nat)
+    (bs : MTSSet) (j : Nat)
+    (h : entryIndexBy AutomataBuilder.KeyEqSpecs.mtStateBEq state self.overlaps.entries
+      = some (bm, i)) (bs' : MTSSet) (s : MTState) :
+    KeyMem (⟨(⟨self.overlaps.entries.set i (state,
+        (⟨bm.entries.set j (0#i64, bs')⟩ : OffMap))⟩ : TOMap)⟩ : TO) s ↔ KeyMem self s :=
+  keysMem_set self.overlaps.entries state bm i _ h s
 
 end AutomataBuilder.WhitelistContentSpecs
