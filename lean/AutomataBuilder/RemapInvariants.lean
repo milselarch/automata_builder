@@ -31,7 +31,11 @@ them until now:
 * §12 a *stored* path's `remapRes` is its id, plus the finding that the **reassigned** (output) path
   is not among the paths `build_remap_states` inserts — `href` is an extra obligation;
 * §13 the initial remap (`new`) is `WF`: the empty-bundle check, modulo the caller's knowledge that
-  `Vec::from`'s conversion succeeds (it is an axiom of `FunsExternal`).
+  `Vec::from`'s conversion succeeds (it is an axiom of `FunsExternal`);
+* §14 the **assembly**: `WF` of `build_remap_states_loop`'s output, and of the whole
+  `build_remap_state_paths`-then-loop part of `build_remap_states`, with the generated paths'
+  non-emptiness (`genList_length_eq`), tape order (`genList_tape_no_eq`) and validity
+  (`validTapeNo`) read straight off the enumeration.
 
 The non-emptiness/tape-order hypotheses of §7 are the *generated* paths' own properties:
 `GenListPaths.genList_length_eq` (a path of a non-empty tape list is non-empty) and
@@ -40,6 +44,7 @@ The non-emptiness/tape-order hypotheses of §7 are the *generated* paths' own pr
 import AutomataBuilder.OutputPathGlue
 import AutomataBuilder.InsertOverlapPathSpecs
 import AutomataBuilder.GenListPaths
+import AutomataBuilder.BuildRemapStatePathsLoop
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -672,5 +677,142 @@ theorem wf_remapOf (v : alloc.vec.Vec Std.U16) (start : Std.U32) (hstart : start
   · intro kv hkv
     simp only [remapOf, him, List.not_mem_nil] at hkv
 
+
+/-! ## §14 The assembly: `WF` of the remap loop's output
+
+§10 turns a `RemapFold` into `WF` of its endpoint; `InsertOverlapPathSpecs` gives the fold
+`build_remap_states_loop` computes.  What is left is bookkeeping: the loop's side conditions are
+the *generated* paths' own properties (`genList_tape_no_eq`, `genList_length_eq`) and
+`validTapeNo`, which a generated path satisfies because its tape numbers are the tape list.
+The two theorems below are the middle of `build_remap_states` (everything after `new`); the one
+thing they cannot supply is that `new` succeeds (`Vec::from` is an axiom of `FunsExternal`). -/
+
+abbrev MTSSet := alloc.collections.btree.set.BTreeSet MTState alloc.alloc.Global
+
+theorem validTapeNo_eq_true {v : alloc.vec.Vec Std.U16} {s : MTState}
+    (h : s.tape_no ∈ v.val) : validTapeNo v s = true := by
+  simp only [validTapeNo, List.any_eq_true]
+  exact ⟨s.tape_no, h, by simp⟩
+
+/-- Every state of a generated path carries one of the path generator's tape numbers. -/
+theorem genList_validTapeNo (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (v : alloc.vec.Vec Std.U16) {l : List MTState}
+    (hl : l ∈ AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast v.val []) :
+    ∀ s ∈ l, validTapeNo v s = true := by
+  intro s hs
+  have h := AutomataBuilder.GenListPaths.genList_tape_no_eq mtsm overlaps ast v.val [] hl
+  simp only [List.map_nil, List.nil_append] at h
+  exact validTapeNo_eq_true (h ▸ List.mem_map_of_mem (f := fun s : MTState => s.tape_no) hs)
+
+abbrev MPaths := alloc.vec.Vec MPV
+
+theorem intoIter_spec (v : MPaths) :
+    Std.WP.dspec (alloc.vec.IntoIteratorVec.into_iter v)
+      (fun ii : alloc.vec.into_iter.IntoIter MPV => ii.val = v.val) := by
+  rw [show alloc.vec.IntoIteratorVec.into_iter v =
+    Result.ok (⟨v.slice⟩ : alloc.vec.into_iter.IntoIter MPV) from rfl]
+  exact Iff.mpr (Std.WP.dspec_ok (⟨v.slice⟩ : alloc.vec.into_iter.IntoIter MPV)) rfl
+
+theorem wf_build_remap_states_loop (iter : alloc.vec.into_iter.IntoIter MPV) (remap : MP)
+    (hwf : WF remap)
+    (hall : ∀ path ∈ iter.val, ∀ s ∈ path.val, validTapeNo remap.tape_nos s = true)
+    (hcounter : ∀ m : MP, ∃ c : Std.U32,
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end m = Result.ok c)
+    (hne : ∀ p ∈ iter.val, p.val ≠ [])
+    (htape : ∀ p ∈ iter.val, p.val.map (fun s => s.tape_no) = remap.tape_nos.val)
+    (hbound : remap.tape_state_path_remap.entries.length + iter.val.length + 2 ≤ Std.U32.max) :
+    Std.WP.dspec
+      (automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter remap)
+      (fun m' => WF m') :=
+  Std.WP.dspec_mono
+    (AutomataBuilder.InsertOverlapPathSpecs.build_remap_states_loop_spec iter remap hall hcounter)
+    (fun m' h => wf_remapFold remap iter.val m' h hwf (fun p hp => ⟨hne p hp, htape p hp⟩) hbound)
+
+theorem wf_build_remap_states_from_paths (tape_nos : Slice Std.U16)
+    (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (remap : MP) (sp : MPaths) (hwf : WF remap) (hv : remap.tape_nos.val = tape_nos.val)
+    (htape_nos : tape_nos.val ≠ [])
+    (hsp : sp.val.map (fun x => x.val) =
+      AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tape_nos.val [])
+    (hcounter : ∀ m : MP, ∃ c : Std.U32,
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end m = Result.ok c)
+    (hbound : remap.tape_state_path_remap.entries.length
+      + (AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tape_nos.val []).length
+      + 2 ≤ Std.U32.max) :
+    Std.WP.dspec
+      (do let iter ← alloc.vec.IntoIteratorVec.into_iter sp
+          automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter remap)
+      (fun m' => WF m') := by
+  have hlen : sp.val.length =
+      (AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tape_nos.val []).length := by
+    have h2 : (sp.val.map (fun x => x.val)).length = sp.val.length := by
+      rw [List.length_map]
+    rw [hsp] at h2
+    omega
+  refine Std.WP.dspec_bind (intoIter_spec sp) ?_
+  intro iter hiter
+  refine Std.WP.dspec_mono
+    (wf_build_remap_states_loop iter remap hwf ?_ hcounter ?_ ?_ ?_) ?_
+  · intro path hpath s hs
+    rw [hiter] at hpath
+    have hpv : path.val ∈ sp.val.map (fun x => x.val) := by
+      rw [List.mem_map]
+      exact ⟨path, hpath, rfl⟩
+    rw [hsp] at hpv
+    have := genList_validTapeNo mtsm overlaps ast remap.tape_nos (hv ▸ hpv) s hs
+    exact this
+  · intro p hp
+    rw [hiter] at hp
+    have hpv : p.val ∈ sp.val.map (fun x => x.val) := by
+      rw [List.mem_map]
+      exact ⟨p, hp, rfl⟩
+    rw [hsp] at hpv
+    have hlen' := AutomataBuilder.GenListPaths.genList_length_eq mtsm overlaps ast tape_nos.val [] hpv
+    simp only [List.length_nil, Nat.zero_add] at hlen'
+    intro h
+    exact htape_nos (List.eq_nil_of_length_eq_zero (by rw [← hlen', h]; rfl))
+  · intro p hp
+    rw [hiter] at hp
+    have hpv : p.val ∈ sp.val.map (fun x => x.val) := by
+      rw [List.mem_map]
+      exact ⟨p, hp, rfl⟩
+    rw [hsp] at hpv
+    rw [AutomataBuilder.GenListPaths.genList_tape_no_eq mtsm overlaps ast tape_nos.val [] hpv]
+    simp only [List.map_nil, List.nil_append, hv]
+  · rw [hiter]
+    omega
+  · intro m' hm'
+    exact hm'
+
+/-- `build_remap_state_paths` followed by the loop: everything `build_remap_states` does after
+`new`.  The caller supplies the state set the path enumeration starts from (`hast`, the empty-prefix
+branch of `_build_remap_state_paths`). -/
+theorem wf_build_remap_states_paths (tape_nos : Slice Std.U16)
+    (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (remap : MP) (hwf : WF remap) (hv : remap.tape_nos.val = tape_nos.val)
+    (htape_nos : tape_nos.val ≠ [])
+    (hcounter : ∀ m : MP, ∃ c : Std.U32,
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end m = Result.ok c)
+    (hast : ∀ tn : Std.U16, tape_nos.val[0]? = some tn →
+      automata.tape_overlaps.TapeOverlaps.get_states_for_tape overlaps tn = Result.ok ast)
+    (hlen : (AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast
+      tape_nos.val []).length ≤ Std.Usize.max)
+    (hbound : remap.tape_state_path_remap.entries.length
+      + (AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tape_nos.val []).length
+      + 2 ≤ Std.U32.max) :
+    Std.WP.dspec
+      (do let v ← automata.multi_tape_builder.MultiTapeBuilder.build_remap_state_paths
+            tape_nos mtsm overlaps
+          let iter ← alloc.vec.IntoIteratorVec.into_iter v
+          automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter remap)
+      (fun m' => WF m') :=
+  Std.WP.dspec_bind
+    (AutomataBuilder.BuildRemapStatePathsSpecs.build_remap_state_paths_dspec tape_nos mtsm overlaps
+      ast hast hlen)
+    (fun sp hsp => wf_build_remap_states_from_paths tape_nos mtsm overlaps ast remap sp hwf hv
+      htape_nos hsp hcounter hbound)
 
 end AutomataBuilder.RemapInvariants
