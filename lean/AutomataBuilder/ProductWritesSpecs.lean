@@ -161,6 +161,67 @@ theorem productWritesMap_get_total (self : PWM) (product : MTP) :
       (fun a b => mtp_eq_total a b) (fun k => ⟨k, rfl⟩))
     self.prod_to_state_map.prod_to_state_map.entries
 
+/-! ## §2b What a successful lookup is a binding of
+
+`ProductWritesSpecs`' residue table needed one more link (session 25): the combo's write table
+`pw` is a *binding* of the `ProductWritesMap` the caller read it out of.  The container half of
+that link is unconditional — an `indexmap` scan that answers `some v` found `v` in the binding
+list — so only the caller's own `get` stays as a hypothesis (`WritesBound`,
+`CompileTapesRefinement`). -/
+
+/-- An `indexmap` scan that returns `some v` found that value in the binding list. -/
+theorem mem_of_getGo {K V Q : Type _} (inst : equivalent.Equivalent Q K) (q : Q)
+    (h : ∀ (q : Q) (k : K), ∃ b, inst.equivalent q k = Result.ok b) :
+    ∀ (es : List (K × V)) (v : V),
+      indexmap.map.IndexMap._getGo inst q es = Result.ok (some v) → ∃ k, (k, v) ∈ es := by
+  intro es
+  induction es with
+  | nil =>
+    intro v hv
+    simp [indexmap.map.IndexMap._getGo] at hv
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro v hv
+    obtain ⟨b, hb⟩ := h q k'
+    rw [show indexmap.map.IndexMap._getGo inst q ((k', v') :: rest)
+        = Aeneas.Std.bind (inst.equivalent q k') (fun b =>
+            if b then Result.ok (some v')
+            else indexmap.map.IndexMap._getGo inst q rest) from rfl, hb,
+      Aeneas.Std.bind_ok] at hv
+    cases b with
+    | true =>
+      have hvv : v' = v := by
+        have h1 : some v' = some v := Result.ok_injective hv
+        simpa using h1
+      subst hvv
+      exact ⟨k', List.mem_cons_self⟩
+    | false =>
+      obtain ⟨k'', hk''⟩ := ih v hv
+      exact ⟨k'', List.mem_cons_of_mem _ hk''⟩
+
+/-- **The container half of `WritesBound`**: a successful `ProductWritesMap::get` names one of the
+map's bindings (the stored key, which is the query up to the `indexmap` equivalence). -/
+theorem mem_entries_of_get (self : PWM) (product : MTP) (pw : WriteMap) :
+    automata.product_writes_map.ProductWritesMap.get self product = Result.ok (some pw) →
+      ∃ k : MTP, (k, pw) ∈ self.prod_to_state_map.prod_to_state_map.entries := by
+  intro h
+  rw [show automata.product_writes_map.ProductWritesMap.get self product
+      = indexmap.map.IndexMap._getGo
+          (equivalent.Equivalent.Blanket automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq
+            (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeProduct)) product
+          self.prod_to_state_map.prod_to_state_map.entries from rfl] at h
+  exact mem_of_getGo _ product
+    (equivalent_total automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq
+      (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeProduct)
+      (fun a b => mtp_eq_total a b) (fun k => ⟨k, rfl⟩))
+    self.prod_to_state_map.prod_to_state_map.entries pw h
+
+/-- **`WritesBound` from the caller's `get`** (the form `WritesOk`'s residue table records). -/
+theorem writesBound_of_get (self : PWM) (product : MTP) (pw : WriteMap) :
+    automata.product_writes_map.ProductWritesMap.get self product = Result.ok (some pw) →
+      AutomataBuilder.CompileTapesRefinement.WritesBound self pw :=
+  mem_entries_of_get self product pw
+
 /-! ## §3 One write merge -/
 
 /-- The `Option::map` closure of `merge_write_into` returns its argument. -/

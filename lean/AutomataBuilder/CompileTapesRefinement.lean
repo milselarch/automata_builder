@@ -348,6 +348,23 @@ def ComboStep
         R ∈ groupRules ρ g ∨ R ∈ (app ts).filterMap (toSRuleA ρ)) ∧
     (res ≠ core.result.Result.Ok () → g' = g)
 
+/-- **The combo's write table is a binding of the product writes map.**
+
+`WritesOk` pins the *value* of the matching-writes step (`cpw = pw`) but says nothing about where
+`pw` came from: it is the value `build_transitions_for_product` read out of the map
+(`ProductWritesMap::get product_writes_map source_multi_tape_product`) *before* it computed the
+combos.  This is that provenance, in the form the whitelist needs it: the combo's write table is
+one of the map's bindings, so every entry-level statement about the map (`WhitelistContentSpecs`'
+`writesWhitelisted_build_global_state_path_remap`, which quantifies over the map's bindings)
+applies to it.
+
+The `get` -> `entries` half is a theorem about the container
+(`ProductWritesSpecs.mem_entries_of_get`, `writesBound_of_get`); what remains is the caller's own
+equation (that `pw` is the value its `get` returned), which is what this proposition records. -/
+def WritesBound (pwm : automata.product_writes_map.ProductWritesMap)
+    (pw : alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global) : Prop :=
+  ∃ k : MTP, (k, pw) ∈ pwm.prod_to_state_map.prod_to_state_map.entries
+
 theorem groupRules_eq_filterMap (ρ : Remap) (g : Group) :
     groupRules ρ g = g.transitions.val.filterMap (toSRuleA ρ) := by
   simp only [groupRules, groupTransitions, List.filterMap_map]
