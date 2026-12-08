@@ -113,4 +113,94 @@ theorem genList_cellStates_inj (mtsm : automata.tape_overlaps.MultiTapeStatesMap
   simp only [List.map_nil, List.nil_append] at e₁ e₂
   exact states_eq_of_componentwise (l₂ := l₂) (by rw [e₁, e₂]) hcell
 
+/-! ## §2 Membership, read from the front
+
+`genList` recurses on the tape list, appending one state per tape to the prefix `pfx`
+(`genList mtsm overlaps ast (tn :: tns) pfx = (cellStates mtsm tn).flatMap fun cs =>
+if allowed overlaps ast pfx ⟨tn, cs⟩ then genList mtsm overlaps ast tns (pfx ++ [⟨tn, cs⟩]) else []`).
+Since `allowed` reads only the *last* state of the prefix, the walk is preserved by any per-state
+rewrite of the path — in particular by the reassignment `reassignState` the output path applies
+(`OutputPathGlue` §8).  That is what `GenPathFrom` states: the same walk, with the path consumed
+from the front (`rest` is what is left after the prefix), so the induction step rewrites the head
+and keeps the two `allowed` sides in step.
+
+`mem_genList_iff` pins `genList`'s membership to that walk. -/
+
+/-- The state-path walk of `genList`, read from the front: from the prefix `pfx`, the tapes `tns`
+consume the states `rest`, each carrying its tape's number and a whitelisted cell state
+(`cellStates`) and each accepted by `allowed`. -/
+noncomputable def GenPathFrom (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet) :
+    List Std.U16 → List MTState → List MTState → Prop
+  | [], _, rest => rest = []
+  | _ :: _, _, [] => False
+  | tn :: tns, pfx, s :: rest =>
+    s.tape_no = tn ∧ s.tape_cell_state ∈ cellStates mtsm tn ∧
+      allowed overlaps ast pfx s = true ∧
+      GenPathFrom mtsm overlaps ast tns (pfx ++ [s]) rest
+
+theorem GenPathFrom.nil_iff (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (pfx rest : List MTState) :
+    GenPathFrom mtsm overlaps ast [] pfx rest ↔ rest = [] :=
+  Iff.rfl
+
+theorem GenPathFrom.cons_iff (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (tn : Std.U16) (tns : List Std.U16) (pfx : List MTState) (s : MTState) (rest : List MTState) :
+    GenPathFrom mtsm overlaps ast (tn :: tns) pfx (s :: rest) ↔
+      s.tape_no = tn ∧ s.tape_cell_state ∈ cellStates mtsm tn ∧
+        allowed overlaps ast pfx s = true ∧
+        GenPathFrom mtsm overlaps ast tns (pfx ++ [s]) rest :=
+  Iff.rfl
+
+theorem GenPathFrom.nil_left (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (tn : Std.U16) (tns : List Std.U16) (pfx : List MTState) :
+    ¬ GenPathFrom mtsm overlaps ast (tn :: tns) pfx [] :=
+  id
+
+/-- **`genList`'s membership, read from the front**: a generated path is the prefix followed by a
+state list whose walk `GenPathFrom` accepts. -/
+theorem mem_genList_iff (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet) :
+    ∀ (tns : List Std.U16) (pfx : List MTState) {l : List MTState},
+      l ∈ genList mtsm overlaps ast tns pfx ↔
+        ∃ rest, GenPathFrom mtsm overlaps ast tns pfx rest ∧ l = pfx ++ rest := by
+  intro tns
+  induction tns with
+  | nil =>
+    intro pfx l
+    simp only [genList, List.mem_singleton, GenPathFrom, List.nil_append]
+    constructor
+    · intro h; exact ⟨[], rfl, by simp [h]⟩
+    · rintro ⟨rest, hrest, hl⟩
+      subst hrest
+      simpa using hl
+  | cons tn tns ih =>
+    intro pfx l
+    rw [genList, List.mem_flatMap]
+    constructor
+    · rintro ⟨cs, hcs, hl⟩
+      by_cases ha : allowed overlaps ast pfx ⟨tn, cs⟩ = true
+      · rw [if_pos ha] at hl
+        obtain ⟨rest, hrest, hval⟩ := (ih (pfx ++ [⟨tn, cs⟩]) (l := l)).mp hl
+        exact ⟨⟨tn, cs⟩ :: rest, ⟨rfl, hcs, ha, hrest⟩, by rw [hval]; simp⟩
+      · rw [if_neg ha] at hl
+        exact absurd hl (by simp)
+    · rintro ⟨rest', hrest', hl⟩
+      match rest' with
+      | [] => exact absurd hrest' (GenPathFrom.nil_left _ _ _ tn tns pfx)
+      | s :: rest =>
+        obtain ⟨h1, h2, h3, h4⟩ := hrest'
+        have hs : (⟨tn, s.tape_cell_state⟩ : MTState) = s := by
+          obtain ⟨tn', cs'⟩ := s
+          simp only at h1 ⊢
+          rw [h1]
+        refine ⟨s.tape_cell_state, ?_, ?_⟩
+        · exact h2
+        · rw [if_pos (by rw [hs]; exact h3), hs]
+          exact (ih (pfx ++ [s]) (l := l)).mpr ⟨rest, h4, by rw [hl]; simp⟩
+
+
 end AutomataBuilder.GenListPaths
