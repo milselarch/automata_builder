@@ -121,6 +121,43 @@ theorem ne_of_any_eq_false {T : Type _} (eq : T → T → Bool)
   rw [h2] at h1
   exact absurd h1 (by simp)
 
+/-- `setInsertBy`'s result contains exactly the old elements and the new one. -/
+theorem setInsertBy_mem_iff {T : Type _} (eq : T → T → Bool)
+    (heq : ∀ a b : T, eq a b = true ↔ a = b) (t : T) :
+    ∀ (l : List T) (y : T), y ∈ (setInsertBy eq t l).2 ↔ y = t ∨ y ∈ l := by
+  intro l
+  induction l with
+  | nil => intro y; simp [setInsertBy]
+  | cons t' rest ih =>
+    intro y
+    by_cases hc : eq t t' = true
+    · have htt : t = t' := heq t t' |>.mp hc
+      rw [show t' = t from htt.symm]
+      have hct : eq t t = true := heq t t |>.mpr rfl
+      simp only [setInsertBy, hct, if_true, List.mem_cons]
+      tauto
+    · have hcf : eq t t' = false := by
+        cases h : eq t t' with
+        | false => rfl
+        | true => exact absurd h hc
+      have hnt : t ≠ t' := fun he => hc (heq t t' |>.mpr he)
+      simp only [setInsertBy, hcf, Bool.false_eq_true, if_false, List.mem_cons, ih y]
+      tauto
+
+/-- `insertAll`'s result contains exactly the accumulator's elements and the list's. -/
+theorem insertAll_mem_iff {T : Type _} (eq : T → T → Bool)
+    (heq : ∀ a b : T, eq a b = true ↔ a = b) :
+    ∀ (acc l : List T) (y : T), y ∈ insertAll eq acc l ↔ y ∈ acc ∨ y ∈ l := by
+  intro acc l
+  induction l generalizing acc with
+  | nil => intro y; simp [insertAll]
+  | cons x rest ih =>
+    intro y
+    simp only [insertAll, ih (setInsertBy eq x acc).2, setInsertBy_mem_iff eq heq x acc y,
+      List.mem_cons]
+    tauto
+
+
 /-- `setInsertBy` preserves `Nodup`. -/
 theorem setInsertBy_nodup {T : Type _} (eq : T → T → Bool)
     (heq : ∀ a b : T, eq a b = true ↔ a = b) (t : T) :
