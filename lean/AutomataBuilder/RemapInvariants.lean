@@ -551,4 +551,86 @@ theorem revLookupRes_of_remapRes {r : MP} (h : WF r) {sp : MPV} {i : Std.U32}
   simp only [AutomataBuilder.ComboLeafSpecs.revLookupRes, hneH, hneV, if_false, hw, hwp, hsp]
 
 
+
+/-! ## §12 `remap` on a *stored* path, and what `href` costs
+
+`emitsRuleOf_of_shape`'s `href` (`ComboLeafSpecs.remapRes r (reassignedPath sp pw) = .Ok u`) is
+the output path's id.  The direction needed here is "stored ⟹ `remap` succeeds with the stored id",
+which is the converse of `RemapCodeGlue.remapRes_witness`; the only content is that the scan's
+answer is the entry it finds, i.e. that no *earlier* entry has the same code path — which is
+`Indexed.paths_nodup` read through `pathOfVec`.
+
+**Where the hypothesis comes from — and why it is not free.**  `build_remap_states` inserts exactly
+the paths `build_remap_state_paths` returned (`Funs.build_remap_states`: the loop over
+`build_remap_state_paths(tape_nos, multi_tape_states_map, tape_overlaps)`), i.e. the offset-`0`
+overlap paths `genList mtsm overlaps ast tape_nos.val []`.  The *reassigned* (output) path is never
+inserted: nothing in `multi_tape_builder.rs` feeds `reassign_state_path`'s result back into the
+remap.  So "the output path is stored" is **not** a consequence of the remap's invariants — it is an
+extra obligation on `compile_tapes`' construction, and the natural place to prove it is the
+whitelist: `build_global_state_path_remap` fills `multi_tape_states_map` with *both* the products'
+output writes (`build_global_state_path_remap_loop0_loop0`) and their input terms
+(`…_loop1`), so every state of the output path is in the map; what is missing is the overlap
+condition `genList`'s `allowed` asks for.  That is the same "whitelist ↔ product terms" bridge that
+residue 3 (`htest`) and `hwf` need, so `href` should be stated there, per combo, as
+`(reassignedPath sp pw, u) ∈ r.tape_state_path_remap.entries`. -/
+
+/-- Under `Indexed`, two entries with the same *model* path are the same entry. -/
+theorem entries_eq_of_pathOfVec_eq {r : MP} (hidx : Indexed r) {kv kv' : MPV × Std.U32}
+    (hk : kv ∈ r.tape_state_path_remap.entries)
+    (hk' : kv' ∈ r.tape_state_path_remap.entries)
+    (h : pathOfVec kv.1 = pathOfVec kv'.1) : kv = kv' := by
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hk
+  obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hk'
+  have hi' : i < r.tape_state_path_remap.entries.length :=
+    (List.getElem?_eq_some_iff.mp hi).1
+  have hj' : j < r.tape_state_path_remap.entries.length :=
+    (List.getElem?_eq_some_iff.mp hj).1
+  have e1 : (storedPaths r)[i]? = some (pathOfVec kv.1) := by
+    simp only [storedPaths, List.getElem?_map, hi, Option.map_some]
+  have e2 : (storedPaths r)[j]? = some (pathOfVec kv'.1) := by
+    simp only [storedPaths, List.getElem?_map, hj, Option.map_some]
+  have heq : (storedPaths r)[i]? = (storedPaths r)[j]? := by rw [e1, e2, h]
+  have hij : i = j :=
+    (List.Nodup.getElem?_inj (xs := storedPaths r) (by simpa [storedPaths] using hi')
+      hidx.paths_nodup).mp heq
+  subst hij
+  rw [hi] at hj
+  exact Option.some.inj hj
+
+/-- **A stored path's `remap` is its id.** -/
+theorem remapRes_of_mem {r : MP} (hidx : Indexed r) {kv : MPV × Std.U32}
+    (hkv : kv ∈ r.tape_state_path_remap.entries)
+    (hH : AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref kv.1) = false)
+    (hV : AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref kv.1) = false) :
+    AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref kv.1) = .Ok kv.2 := by
+  have hspv : (alloc.vec.Vec.deref kv.1).val = kv.1.val :=
+    AutomataBuilder.RemapCodeGlue.deref_val kv.1
+  have hrefl : AutomataBuilder.ComboLeafSpecs.PathKeyEq (alloc.vec.Vec.deref kv.1) kv.1 = true := by
+    simp only [AutomataBuilder.ComboLeafSpecs.PathKeyEq, hspv,
+      AutomataBuilder.KeyEqSpecs.eqList_mtState_iff]
+  have hne : lookupEq AutomataBuilder.ComboLeafSpecs.PathKeyEq (alloc.vec.Vec.deref kv.1)
+      r.tape_state_path_remap.entries ≠ none := by
+    intro hnone
+    have hfalse := (AutomataBuilder.RemapCodeGlue.lookupEq_none_iff _ _ _).mp hnone kv hkv
+    rw [hrefl] at hfalse
+    exact absurd hfalse (by simp)
+  obtain ⟨w, hw⟩ : ∃ w, lookupEq AutomataBuilder.ComboLeafSpecs.PathKeyEq
+      (alloc.vec.Vec.deref kv.1) r.tape_state_path_remap.entries = some w := by
+    cases h : lookupEq AutomataBuilder.ComboLeafSpecs.PathKeyEq (alloc.vec.Vec.deref kv.1)
+      r.tape_state_path_remap.entries with
+    | none => exact absurd h hne
+    | some w => exact ⟨w, rfl⟩
+  obtain ⟨kv', hkv', he, hv⟩ :=
+    AutomataBuilder.RemapCodeGlue.lookupEq_some_witness _ _ hw
+  have hpaths : kv'.1 = kv.1 := by
+    have h1 : (alloc.vec.Vec.deref kv.1).val = kv'.1.val :=
+      (AutomataBuilder.KeyEqSpecs.eqList_mtState_iff).mp he
+    exact alloc.vec.Vec.ext kv'.1 kv.1 (by rw [← h1, hspv])
+  have hsame : kv' = kv :=
+    entries_eq_of_pathOfVec_eq hidx hkv' hkv (by simp only [pathOfVec, hpaths])
+  have hwv : w = kv.2 := by rw [← hv, hsame]
+  simp only [AutomataBuilder.ComboLeafSpecs.remapRes]
+  rw [if_neg (by rw [hH]; simp), if_neg (by rw [hV]; simp), hw, hwv]
+
+
 end AutomataBuilder.RemapInvariants
