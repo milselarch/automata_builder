@@ -1,0 +1,645 @@
+/-
+The whitelist's **content**: what `build_global_state_path_remap` inserts into its
+`MultiTapeStatesMap`, and why every product's write table therefore writes whitelisted cell
+states (`OutputPathGlue.WritesWhitelisted`).
+
+`build_global_state_path_remap` (`Funs.lean`) is three loops:
+
+* `_loop0` walks the products of the `ProductWritesMap`;
+* `_loop0_loop0` inserts each product's *output writes* (its `BTreeMap U16 U32`) into the states
+  map, and
+* `_loop0_loop1` inserts each product's *input terms* (`product._terms`).
+
+§1 collects the scan facts (`lookupBy` ignores what follows a hit, skips a match-free prefix, and
+reports the freshly written value at a first match), §2–§3 are the *content* statement of a
+single insert (`MultiTapeStatesMap::insert` only ever *adds* cell states, per tape), and §4–§6
+lift it to the three loops and to the phase of `build_global_state_path_remap` up to
+`get_tape_nos`, in the form the remap's `href` wants (`OutputPathGlue.WritesWhitelisted`).
+
+What is a hypothesis, and why:
+
+* `IndexMapIterNextSpec` — `indexmap.map.iter.Iter::next` is an `axiom` in `FunsExternal.lean`
+  (the crate's iterator adaptors are not modelled), so *which* binding the iterator hands out is
+  not derivable.  The statement is the obvious one (the head of `entries`, the tail remaining).
+-/
+import AutomataBuilder.OutputPathGlue
+import AutomataBuilder.TransitionProductSpecs
+import AutomataBuilder.TransitionProductKeys
+
+set_option linter.unusedSimpArgs false
+set_option maxHeartbeats 1000000
+
+open Aeneas Aeneas.Std automata_builder
+open AutomataBuilder.MapSpecs
+open AutomataBuilder.BTreeEntrySpecs
+open AutomataBuilder.LoopSpecs
+
+namespace AutomataBuilder.WhitelistContentSpecs
+
+abbrev MTState := automata.terms_multitape.MultiTapeState
+abbrev MTSM := automata.tape_overlaps.MultiTapeStatesMap
+abbrev CellSet := alloc.collections.btree.set.BTreeSet Std.U32 alloc.alloc.Global
+abbrev WL := List (Std.U16 × CellSet)
+abbrev MTSSet := AutomataBuilder.BuildRemapStatePathsSpecs.MTSSet
+abbrev MTerm := automata.terms_multitape.MultiTapeTerm
+abbrev MTP := automata.terms_multitape.MultiTapeProduct
+abbrev WriteMap := alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global
+abbrev PWM := automata.product_writes_map.ProductWritesMap
+abbrev ProdIter := indexmap.map.iter.Iter MTP WriteMap
+abbrev WriteIter := alloc.collections.btree.map.Iter Std.U16 Std.U32
+
+/-- `eqU16` is equality of the key values. -/
+theorem eqU16_true_iff (a b : Std.U16) : eqU16 a b = true ↔ a = b := by
+  rw [AutomataBuilder.MapSpecs.eqU16, decide_eq_true_eq]
+  exact ⟨fun h => Aeneas.Std.UScalar.val_eq_imp a b h, fun h => by rw [h]⟩
+
+/-! ## §1 The scans: appends, irrelevance, and a `set` at a first match -/
+
+/-- A scan that has found its key is not affected by what follows. -/
+theorem lookupBy_append_of_some {K V : Type _} (eq : K → K → Bool) (k : K) :
+    ∀ {es : List (K × V)} {v : V}, lookupBy eq k es = some v →
+      ∀ rest : List (K × V), lookupBy eq k (es ++ rest) = some v := by
+  intro es
+  induction es with
+  | nil => intro v h; cases h
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro v h s
+    have h' : (if eq k' k then some v' else lookupBy eq k rest) = some v := h
+    show (if eq k' k then some v' else lookupBy eq k (rest ++ s)) = some v
+    by_cases hc : eq k' k = true
+    · rw [if_pos hc] at h' ⊢
+      exact h'
+    · rw [if_neg hc] at h' ⊢
+      exact ih h' s
+
+/-- A scan over a key-free list is `none`. -/
+theorem lookupBy_none_of_absent {K V : Type _} (eq : K → K → Bool) (k : K) :
+    ∀ es : List (K × V), (∀ p ∈ es, eq p.1 k = false) → lookupBy eq k es = none := by
+  intro es
+  induction es with
+  | nil => intro _; rfl
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro h
+    have hc : eq k' k = false := h (k', v') (by simp)
+    show (if eq k' k then some v' else lookupBy eq k rest) = none
+    rw [if_neg (by rw [hc]; simp)]
+    exact ih (fun p hp => h p (List.mem_cons_of_mem _ hp))
+
+/-- A `none` scan ignores what follows. -/
+theorem lookupBy_append_none {K V : Type _} (eq : K → K → Bool) (k : K) :
+    ∀ {es : List (K × V)}, lookupBy eq k es = none →
+      ∀ rest : List (K × V), lookupBy eq k (es ++ rest) = lookupBy eq k rest := by
+  intro es
+  induction es with
+  | nil => intro _ rest; rfl
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro h s
+    have h' : (if eq k' k then some v' else lookupBy eq k rest) = none := h
+    show (if eq k' k then some v' else lookupBy eq k (rest ++ s)) = lookupBy eq k s
+    by_cases hc : eq k' k = true
+    · rw [if_pos hc] at h' ⊢
+      cases h'
+    · rw [if_neg hc] at h' ⊢
+      exact ih h' s
+
+/-- A prefix without matches is skipped. -/
+theorem lookupBy_append_no_match {K V : Type _} (eq : K → K → Bool) (k : K) :
+    ∀ (pre : List (K × V)), (∀ p ∈ pre, eq p.1 k = false) →
+      ∀ rest : List (K × V), lookupBy eq k (pre ++ rest) = lookupBy eq k rest := by
+  intro pre
+  induction pre with
+  | nil => intro _ rest; rfl
+  | cons kv pre ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro h rest
+    have hc : eq k' k = false := h (k', v') (by simp)
+    show (if eq k' k then some v' else lookupBy eq k (pre ++ rest)) = lookupBy eq k rest
+    rw [if_neg (by rw [hc]; simp)]
+    exact ih (fun p hp => h p (List.mem_cons_of_mem _ hp)) rest
+
+/-- Replacing a binding by one whose key does not match leaves the scan alone. -/
+theorem lookupBy_append_cons_congr {K V : Type _} (eq : K → K → Bool) (k : K) :
+    ∀ (pre : List (K × V)) (k₁ k₂ : K) (s₁ s₂ : V) (post : List (K × V)),
+      eq k₁ k = false → eq k₂ k = false →
+      lookupBy eq k (pre ++ (k₁, s₁) :: post) = lookupBy eq k (pre ++ (k₂, s₂) :: post) := by
+  intro pre
+  induction pre with
+  | nil =>
+    intro k₁ k₂ s₁ s₂ post h1 h2
+    show (if eq k₁ k then some s₁ else lookupBy eq k post) =
+      (if eq k₂ k then some s₂ else lookupBy eq k post)
+    rw [if_neg (by rw [h1]; simp), if_neg (by rw [h2]; simp)]
+  | cons kv pre ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro k₁ k₂ s₁ s₂ post h1 h2
+    show (if eq k' k then some v' else lookupBy eq k (pre ++ (k₁, s₁) :: post)) =
+      (if eq k' k then some v' else lookupBy eq k (pre ++ (k₂, s₂) :: post))
+    by_cases hc : eq k' k = true
+    · rw [if_pos hc, if_pos hc]
+    · rw [if_neg hc, if_neg hc]
+      exact ih k₁ k₂ s₁ s₂ post h1 h2
+
+/-- What a scan finds is one of the bindings. -/
+theorem mem_of_lookupBy {K V : Type _} (eq : K → K → Bool)
+    (heq : ∀ a b : K, eq a b = true ↔ a = b) (k : K) :
+    ∀ {es : List (K × V)} {v : V}, lookupBy eq k es = some v → (k, v) ∈ es := by
+  intro es
+  induction es with
+  | nil => intro v h; cases h
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro v h
+    have h' : (if eq k' k then some v' else lookupBy eq k rest) = some v := h
+    by_cases hc : eq k' k = true
+    · rw [if_pos hc] at h'
+      have hkv : k' = k := (heq k' k).mp hc
+      have hvv : v' = v := by simpa using h'
+      subst hkv
+      rw [hvv]
+      exact List.mem_cons_self
+    · rw [if_neg hc] at h'
+      exact List.mem_cons_of_mem _ (ih h')
+
+/-- Writing over the slot at index `pre.length`. -/
+theorem set_append_cons {α : Type _} :
+    ∀ (pre : List α) (x y : α) (post : List α),
+      (pre ++ x :: post).set pre.length y = pre ++ y :: post := by
+  intro pre
+  induction pre with
+  | nil => intro x y post; rfl
+  | cons a pre ih =>
+    intro x y post
+    simp only [List.cons_append, List.length_cons, List.set_cons_succ]
+    rw [ih]
+
+/-- A successful `entryIndexBy` scan decomposes its list at the reported index, which is the
+key's first occurrence. -/
+theorem entryIndexBy_some_decomp {K V : Type _} (eq : K → K → Bool)
+    (heq : ∀ a b : K, eq a b = true ↔ a = b) (k : K) :
+    ∀ {es : List (K × V)} {v : V} {i : Nat}, entryIndexBy eq k es = some (v, i) →
+      ∃ pre post : List (K × V),
+        es = pre ++ (k, v) :: post ∧ pre.length = i ∧ ∀ p ∈ pre, p.1 ≠ k := by
+  intro es
+  induction es with
+  | nil => intro v i h; simp [entryIndexBy] at h
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro v i h
+    simp only [entryIndexBy] at h
+    by_cases hc : eq k k' = true
+    · rw [if_pos hc] at h
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨hv, hi⟩ := h
+      have hkk : k = k' := (heq k k').mp hc
+      subst hv
+      subst hi
+      subst hkk
+      exact ⟨[], rest, rfl, rfl, by simp⟩
+    · rw [if_neg hc] at h
+      cases hrec : entryIndexBy eq k rest with
+      | none => rw [hrec] at h; simp at h
+      | some q =>
+        rw [hrec] at h
+        simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+        obtain ⟨hv, hi⟩ := h
+        have hrec' : entryIndexBy eq k rest = some (v, q.2) := by rw [hrec, ← hv]
+        obtain ⟨pre, post, hsplit, hlen, hpre⟩ := ih hrec'
+        refine ⟨(k', v') :: pre, post, ?_, ?_, ?_⟩
+        · rw [hsplit]; simp
+        · simp only [List.length_cons]
+          rw [hlen]
+          omega
+        · intro p hp
+          rcases List.mem_cons.mp hp with rfl | hp'
+          · intro hkk
+            exact hc ((heq k k').mpr hkk.symm)
+          · exact hpre p hp'
+
+/-- The value an `entryIndexBy` scan reports is the value `lookupBy` reports. -/
+theorem lookupBy_of_entryIndexBy_some {K V : Type _} (eq : K → K → Bool)
+    (heq : ∀ a b : K, eq a b = true ↔ a = b) (k : K) :
+    ∀ {es : List (K × V)} {v : V} {i : Nat}, entryIndexBy eq k es = some (v, i) →
+      lookupBy eq k es = some v := by
+  intro es v i h
+  obtain ⟨pre, post, hsplit, hlen, hpre⟩ := entryIndexBy_some_decomp eq heq k h
+  rw [hsplit, lookupBy_append_no_match eq k pre
+    (fun p hp => by
+      have h1 : p.1 ≠ k := hpre p hp
+      cases he : eq p.1 k with
+      | false => rfl
+      | true => exact absurd ((heq p.1 k).mp he) h1)
+    ((k, v) :: post)]
+  simp only [lookupBy, heq k k, reduceIte]
+
+/-- `entryIndexBy`'s `none` is `lookupBy`'s `none`. -/
+theorem lookupBy_none_of_entryIndexBy_none {K V : Type _} (eq : K → K → Bool)
+    (heq : ∀ a b : K, eq a b = true ↔ a = b) (k : K) :
+    ∀ {es : List (K × V)}, entryIndexBy eq k es = none → lookupBy eq k es = none := by
+  intro es h
+  refine lookupBy_none_of_absent eq k es ?_
+  intro p hp
+  have h1 : p.1 ≠ k := AutomataBuilder.TransitionProductKeys.entryIndexBy_absent_of_none
+    eq heq k h p hp
+  cases he : eq p.1 k with
+  | false => rfl
+  | true => exact absurd ((heq p.1 k).mp he) h1
+
+/-- Writing a fresh value over the first occurrence: the scan reports the new value. -/
+theorem lookupBy_set_first_match {K V : Type _} (eq : K → K → Bool)
+    (heq : ∀ a b : K, eq a b = true ↔ a = b) (k : K) :
+    ∀ {es : List (K × V)} {v : V} {i : Nat}, entryIndexBy eq k es = some (v, i) →
+      ∀ w : V, lookupBy eq k (es.set i (k, w)) = some w := by
+  intro es v i h w
+  obtain ⟨pre, post, hsplit, hlen, hpre⟩ := entryIndexBy_some_decomp eq heq k h
+  rw [hsplit, ← hlen, set_append_cons, lookupBy_append_no_match eq k pre
+    (fun p hp => by
+      have h1 : p.1 ≠ k := hpre p hp
+      cases he : eq p.1 k with
+      | false => rfl
+      | true => exact absurd ((heq p.1 k).mp he) h1)
+    ((k, w) :: post)]
+  simp only [lookupBy, heq k k, reduceIte]
+
+/-- Writing at a first match of *another* key leaves this key's scan alone. -/
+theorem lookupBy_set_other {K V : Type _} (eq : K → K → Bool)
+    (heq : ∀ a b : K, eq a b = true ↔ a = b) (k : K) :
+    ∀ {es : List (K × V)} {v : V} {i : Nat}, entryIndexBy eq k es = some (v, i) →
+      ∀ (k₂ : K) (w : V), k₂ ≠ k →
+        lookupBy eq k₂ (es.set i (k, w)) = lookupBy eq k₂ es := by
+  intro es v i h k₂ w hne
+  obtain ⟨pre, post, hsplit, hlen, hpre⟩ := entryIndexBy_some_decomp eq heq k h
+  have h₁ : eq k k₂ = false := by
+    cases he : eq k k₂ with
+    | false => rfl
+    | true => exact absurd ((heq k k₂).mp he).symm hne
+  rw [hsplit, ← hlen, set_append_cons]
+  exact lookupBy_append_cons_congr eq k₂ pre k k w v post h₁ h₁
+
+/-! ## §2 Membership in the set inserted into -/
+
+/-- Membership after the set insert: the element is added, nothing is dropped. -/
+theorem mem_setInsertBy_of_mem {α : Type _} (eq : α → α → Bool) (x c : α) :
+    ∀ {l : List α}, c ∈ l → c ∈ (setInsertBy eq x l).2 := by
+  intro l h
+  induction l with
+  | nil => exact absurd h (by simp)
+  | cons a rest ih =>
+    simp only [setInsertBy]
+    by_cases hc : eq x a = true
+    · rw [if_pos hc]
+      exact h
+    · rw [if_neg hc]
+      show c ∈ a :: (setInsertBy eq x rest).2
+      rcases List.mem_cons.mp h with rfl | h'
+      · exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (ih h')
+
+/-- The inserted element is a member. -/
+theorem mem_setInsertBy_self {α : Type _} (eq : α → α → Bool)
+    (heq : ∀ a b : α, eq a b = true ↔ a = b) (x : α) :
+    ∀ l : List α, x ∈ (setInsertBy eq x l).2 := by
+  intro l
+  induction l with
+  | nil => simp [setInsertBy]
+  | cons a rest ih =>
+    simp only [setInsertBy]
+    by_cases hc : eq x a = true
+    · rw [if_pos hc]
+      have hxa : x = a := (heq x a).mp hc
+      rw [hxa]
+      exact List.mem_cons_self
+    · rw [if_neg hc]
+      exact List.mem_cons_of_mem _ ih
+
+/-- Membership after the set insert, both directions. -/
+theorem mem_setInsertBy_iff {α : Type _} (eq : α → α → Bool)
+    (heq : ∀ a b : α, eq a b = true ↔ a = b) (x c : α) (l : List α) :
+    c ∈ (setInsertBy eq x l).2 ↔ c = x ∨ c ∈ l := by
+  constructor
+  · intro h
+    induction l with
+    | nil =>
+      simp only [setInsertBy, List.mem_singleton] at h
+      exact Or.inl h
+    | cons a rest ih =>
+      simp only [setInsertBy] at h
+      by_cases hc : eq x a = true
+      · rw [if_pos hc] at h
+        have hxa : x = a := (heq x a).mp hc
+        rcases List.mem_cons.mp h with hca | h'
+        · exact Or.inl (hca.trans hxa.symm)
+        · exact Or.inr (List.mem_cons_of_mem _ h')
+      · rw [if_neg hc] at h
+        show c = x ∨ c ∈ a :: rest
+        have h' : c ∈ a :: (setInsertBy eq x rest).2 := h
+        rcases List.mem_cons.mp h' with hca | h''
+        · exact Or.inr (by rw [hca]; exact List.mem_cons_self)
+        · rcases ih h'' with hcx | h'''
+          · exact Or.inl hcx
+          · exact Or.inr (List.mem_cons_of_mem _ h''')
+  · intro h
+    rcases h with hcx | h
+    · rw [hcx]
+      exact mem_setInsertBy_self eq heq x l
+    · exact mem_setInsertBy_of_mem eq x c h
+
+/-! ## §3 The content of one `insertStates` -/
+
+/-- The states whitelisted for a tape, as an equation. -/
+theorem cellStates_eq (m : MTSM) (tn : Std.U16) :
+    AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m tn =
+      (match lookupBy eqU16 tn m.whitelist.entries with
+       | none => []
+       | some s => s.elems) := rfl
+
+/-- **The inserted cell is whitelisted for its tape.** -/
+theorem mem_cellStates_insertStates_self (m : MTSM) (tn : Std.U16) (c : Std.U32) :
+    c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates
+      (AutomataBuilder.TransitionProductSpecs.insertStates m tn c) tn := by
+  cases hk : entryIndexBy eqU16 tn m.whitelist.entries with
+  | none =>
+    have hnone : lookupBy eqU16 tn m.whitelist.entries = none :=
+      lookupBy_none_of_entryIndexBy_none eqU16 eqU16_true_iff tn hk
+    have hstep : lookupBy eqU16 tn
+        (m.whitelist.entries ++
+          [(tn, { elems := (setInsertBy eqU32 c []).2 })]) =
+        some { elems := (setInsertBy eqU32 c []).2 } := by
+      rw [lookupBy_append_none eqU16 tn hnone]
+      simp only [lookupBy, eqU16_true_iff tn tn, reduceIte]
+    simp only [cellStates_eq, AutomataBuilder.TransitionProductSpecs.insertStates, hk, hstep]
+    exact mem_setInsertBy_self eqU32 AutomataBuilder.RemapCodeGlue.eqU32_true_iff c []
+  | some p =>
+    obtain ⟨bs, i⟩ := p
+    have hstep : lookupBy eqU16 tn
+        (m.whitelist.entries.set i
+          (tn, { elems := (setInsertBy eqU32 c bs.elems).2 })) =
+        some { elems := (setInsertBy eqU32 c bs.elems).2 } :=
+      lookupBy_set_first_match eqU16 eqU16_true_iff tn hk _
+    simp only [cellStates_eq, AutomataBuilder.TransitionProductSpecs.insertStates, hk, hstep]
+    exact mem_setInsertBy_self eqU32 AutomataBuilder.RemapCodeGlue.eqU32_true_iff c bs.elems
+
+/-- **An insert into another tape does not disturb this tape's states.** -/
+theorem mem_cellStates_insertStates_of_ne (m : MTSM) (tn tn' : Std.U16) (c v : Std.U32)
+    (hne : tn ≠ tn')
+    (h : v ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m tn) :
+    v ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates
+      (AutomataBuilder.TransitionProductSpecs.insertStates m tn' c) tn := by
+  cases hs : lookupBy eqU16 tn m.whitelist.entries with
+  | none => simp only [cellStates_eq, hs, List.not_mem_nil] at h
+  | some s =>
+    have hv : v ∈ s.elems := by simpa only [cellStates_eq, hs] using h
+    cases hk : entryIndexBy eqU16 tn' m.whitelist.entries with
+    | none =>
+      have hstep : lookupBy eqU16 tn
+          (m.whitelist.entries ++
+            [(tn', { elems := (setInsertBy eqU32 c []).2 })]) = some s :=
+        lookupBy_append_of_some eqU16 tn hs _
+      simp only [cellStates_eq, AutomataBuilder.TransitionProductSpecs.insertStates, hk, hstep]
+      exact hv
+    | some p =>
+      obtain ⟨bs, i⟩ := p
+      have hstep : lookupBy eqU16 tn
+          (m.whitelist.entries.set i
+            (tn', { elems := (setInsertBy eqU32 c bs.elems).2 })) = some s := by
+        rw [lookupBy_set_other eqU16 eqU16_true_iff tn' hk tn _ hne]
+        exact hs
+      simp only [cellStates_eq, AutomataBuilder.TransitionProductSpecs.insertStates, hk, hstep]
+      exact hv
+
+/-- **Inserting a cell never drops a whitelisted state.** -/
+theorem mem_cellStates_insertStates (m : MTSM) (tn tn' : Std.U16) (c v : Std.U32)
+    (h : v ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m tn) :
+    v ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates
+      (AutomataBuilder.TransitionProductSpecs.insertStates m tn' c) tn := by
+  by_cases hne : tn = tn'
+  · subst hne
+    cases hs : lookupBy eqU16 tn m.whitelist.entries with
+    | none => simp only [cellStates_eq, hs, List.not_mem_nil] at h
+    | some s =>
+      have hv : v ∈ s.elems := by simpa only [cellStates_eq, hs] using h
+      cases hk : entryIndexBy eqU16 tn m.whitelist.entries with
+      | none =>
+        have hcontra : lookupBy eqU16 tn m.whitelist.entries = none :=
+          lookupBy_none_of_entryIndexBy_none eqU16 eqU16_true_iff tn hk
+        rw [hs] at hcontra; simp at hcontra
+      | some p =>
+        obtain ⟨bs, i⟩ := p
+        have hbs : bs = s := by
+          have h1 : lookupBy eqU16 tn m.whitelist.entries = some bs :=
+            lookupBy_of_entryIndexBy_some eqU16 eqU16_true_iff tn hk
+          rw [hs] at h1
+          exact (Option.some.inj h1).symm
+        subst hbs
+        have hstep : lookupBy eqU16 tn
+            (m.whitelist.entries.set i
+              (tn, { elems := (setInsertBy eqU32 c bs.elems).2 })) =
+            some { elems := (setInsertBy eqU32 c bs.elems).2 } :=
+          lookupBy_set_first_match eqU16 eqU16_true_iff tn hk _
+        simp only [cellStates_eq, AutomataBuilder.TransitionProductSpecs.insertStates, hk, hstep]
+        exact mem_setInsertBy_of_mem eqU32 c v hv
+  · exact mem_cellStates_insertStates_of_ne m tn tn' c v hne h
+
+/-! ## §4 The loops: the write-table loop, the terms loop, and their product fold -/
+
+/-- A write table whose entries are whitelisted satisfies `WritesWhitelisted`. -/
+theorem writesWhitelisted_of_entries {m : MTSM} {pw : WriteMap}
+    (h : ∀ p ∈ pw.entries,
+      p.2 ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m p.1) :
+    AutomataBuilder.OutputPathGlue.WritesWhitelisted m pw := by
+  intro tn v hv
+  have hmem : (tn, v) ∈ pw.entries := mem_of_lookupBy eqU16 eqU16_true_iff tn hv
+  exact h (tn, v) hmem
+
+/-- **`loop0_loop0`**: every write of the remaining write table is whitelisted, and the states
+already whitelisted stay so. -/
+theorem content_build_global_state_path_remap_loop0_loop0 :
+    ∀ (iter : WriteIter) (m : MTSM), Std.WP.dspec
+      (automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0_loop0
+        iter m)
+      (fun m' =>
+        (∀ (tn : Std.U16) (c : Std.U32), (tn, c) ∈ iter.entries →
+          c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m' tn) ∧
+        (∀ (tn : Std.U16) (c : Std.U32),
+          c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m tn →
+          c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m' tn)) := by
+  dspec_induction
+    automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0_loop0
+  intros f hf iter m
+  simp only
+    [alloc.collections.btree.map.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next]
+  split
+  · rename_i hnil
+    simp [hnil]
+  · rename_i es hd tl hsome
+    simp only [hsome]
+    obtain ⟨tn, cell⟩ := hd
+    simp [AutomataBuilder.TransitionProductSpecs.insertStates_eq]
+    refine Std.WP.dspec_mono
+      (hf { entries := tl } (AutomataBuilder.TransitionProductSpecs.insertStates m tn cell)) ?_
+    intro m' hm'
+    obtain ⟨h1, h2⟩ := hm'
+    constructor
+    · intro tn' c hc
+      rcases hc with ⟨htn, hc⟩ | hc'
+      · rw [htn, hc]
+        exact h2 tn cell (mem_cellStates_insertStates_self m tn cell)
+      · exact h1 tn' c hc'
+    · intro tn' c hc
+      exact h2 tn' c (mem_cellStates_insertStates m tn' tn cell c hc)
+
+/-- The slice iterator's `next` on a non-exhausted iterator. -/
+theorem sliceNext_eq_some {T : Type _} (it : core.slice.iter.Iter T)
+    (h : it.i < it.slice.len) :
+    core.slice.iter.IteratorSliceIter.next it =
+      Result.ok (some it.slice[it.i], { slice := it.slice, i := it.i + 1 }) := by
+  simp only [core.slice.iter.IteratorSliceIter.next]
+  rw [dif_pos h]
+
+/-- The slice iterator's `next` on an exhausted iterator. -/
+theorem sliceNext_eq_none {T : Type _} (it : core.slice.iter.Iter T)
+    (h : ¬ it.i < it.slice.len) :
+    core.slice.iter.IteratorSliceIter.next it = Result.ok (none, it) := by
+  simp only [core.slice.iter.IteratorSliceIter.next]
+  rw [dif_neg h]
+
+/-- **`loop0_loop1`**: every state of the remaining terms of the product is whitelisted, and the
+states already whitelisted stay so. -/
+theorem content_build_global_state_path_remap_loop0_loop1 :
+    ∀ (iter : core.slice.iter.Iter MTerm) (m : MTSM), Std.WP.dspec
+      (automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0_loop1
+        iter m)
+      (fun m' =>
+        (∀ p ∈ (remaining iter).map (fun t => t.state),
+          p.2 ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m' p.1) ∧
+        (∀ (tn : Std.U16) (c : Std.U32),
+          c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m tn →
+          c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m' tn)) := by
+  dspec_induction
+    automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0_loop1
+  intros f hf iter m
+  by_cases hlt : iter.i < iter.slice.len
+  · simp only [sliceNext_eq_some iter hlt]
+    have hpos := remaining_length_pos iter hlt
+    simp only [remaining_cons iter hlt]
+    obtain ⟨pos, ⟨tape_no, cell⟩, opt, dbg⟩ : MTerm := iter.slice[iter.i]
+    simp [AutomataBuilder.TransitionProductSpecs.insertStates_eq]
+    refine Std.WP.dspec_mono
+      (hf { slice := iter.slice, i := iter.i + 1 }
+        (AutomataBuilder.TransitionProductSpecs.insertStates m tape_no cell)) ?_
+    intro m' hm'
+    obtain ⟨h1, h2⟩ := hm'
+    have h1' : ∀ a ∈ remaining { slice := iter.slice, i := iter.i + 1 },
+        a.state.2 ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m' a.state.1 := by
+      intro a ha
+      exact h1 a.state (List.mem_map.mpr ⟨a, ha, rfl⟩)
+    exact ⟨h2 tape_no cell (mem_cellStates_insertStates_self m tape_no cell), h1',
+      fun tn' c hc => h2 tn' c (mem_cellStates_insertStates m tn' tape_no cell c hc)⟩
+  · simp only [sliceNext_eq_none iter hlt]
+    have hnil : remaining iter = [] := remaining_eq_nil_of_ge hlt
+    simp [hnil]
+
+/-! ## §5 The product fold: every write table of the map is whitelisted -/
+
+/-- **Residual**: `indexmap`'s `Iter::next` hands out the bindings of the map in order.
+`FunsExternal.lean` keeps this `next` as an `axiom` (the crate's iterator adaptors are not
+modelled), so which binding the loop sees is not derivable; this is the obvious statement. -/
+def IndexMapIterNextSpec : Prop :=
+  ∀ (it : ProdIter) (es : List (MTP × WriteMap)),
+    it.entries = es →
+      ∃ it' : ProdIter,
+        indexmap.map.iter.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next it =
+          Result.ok ((match es with
+            | [] => none
+            | x :: _ => some x), it') ∧
+        it'.entries = es.tail
+
+/-- `ProductWritesMap::iter` hands out the map's bindings. -/
+theorem productWritesMap_iter_eq (pwm : PWM) :
+    automata.product_writes_map.ProductWritesMap.iter pwm =
+      Result.ok { entries := pwm.prod_to_state_map.prod_to_state_map.entries } := by
+  simp [automata.product_writes_map.ProductWritesMap.iter,
+    automata.product_writes_map.ProductToStateMap.iter, indexmap.map.IndexMap.iter]
+
+/-- `Slice::iter` starts at the front. -/
+theorem slice_iter_eq {T : Type _} (s : Slice T) :
+    core.slice.Slice.iter s = Result.ok { slice := s, i := 0#usize } := rfl
+
+/-- **`loop0`**: every write table of the remaining products is whitelisted, and the states
+already whitelisted stay so. -/
+theorem content_build_global_state_path_remap_loop0 (hnext : IndexMapIterNextSpec) :
+    ∀ (iter : ProdIter) (m : MTSM), Std.WP.dspec
+      (automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0 iter m)
+      (fun m' =>
+        (∀ p ∈ iter.entries,
+          ∀ (tn : Std.U16) (c : Std.U32), (tn, c) ∈ p.2.entries →
+            c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m' tn) ∧
+        (∀ (tn : Std.U16) (c : Std.U32),
+          c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m tn →
+          c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m' tn)) := by
+  dspec_induction
+    automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
+  intros f hf iter m
+  cases hentries : iter.entries with
+  | nil =>
+    obtain ⟨it', hnext_eq, hit'⟩ := hnext iter [] hentries
+    simp [hnext_eq, hentries]
+  | cons p ps =>
+    obtain ⟨product, writes⟩ := p
+    obtain ⟨it', hnext_eq, hit'⟩ := hnext iter ((product, writes) :: ps) hentries
+    simp only [hnext_eq, Aeneas.Std.bind_ok]
+    simp [productWritesMap_iter_eq, slice_iter_eq,
+      AutomataBuilder.ContainersAeneas.BTreeMap.iter_eq]
+    refine Std.WP.dspec_bind
+      (content_build_global_state_path_remap_loop0_loop0 { entries := writes.entries } m) ?_
+    intro m1 hm1
+    refine Std.WP.dspec_bind
+      (content_build_global_state_path_remap_loop0_loop1
+        { slice := product._terms.deref, i := 0 } m1) ?_
+    intro m2 hm2
+    refine Std.WP.dspec_mono (hf it' m2) ?_
+    intro m' hm'
+    obtain ⟨hm'1, hm'2⟩ := hm'
+    refine ⟨?_, ?_, ?_⟩
+    · intro tn c hc
+      exact hm'2 tn c (hm2.2 tn c (hm1.1 tn c hc))
+    · intro a b hab tn c hc
+      exact hm'1 (a, b) (hit' ▸ hab) tn c hc
+    · intro tn c hc
+      exact hm'2 tn c (hm2.2 tn c (hm1.2 tn c hc))
+
+/-! ## §6 The phase of `build_global_state_path_remap` up to `get_tape_nos` -/
+
+/-- `MultiTapeStatesMap::new` is the empty states map. -/
+theorem new_eq :
+    automata.tape_overlaps.MultiTapeStatesMap.new =
+      Result.ok AutomataBuilder.TransitionProductSpecs.emptyStates := by
+  simp [automata.tape_overlaps.MultiTapeStatesMap.new,
+    alloc.collections.btree.map.BTreeMapKVGlobal.new,
+    AutomataBuilder.TransitionProductSpecs.emptyStates, Aeneas.Std.bind_ok]
+
+/-- **The whitelist's content.**  `build_global_state_path_remap` fills the states map with the
+products' input and output terms before it generates the paths, so *every* write table it holds
+is whitelisted — which is `href`'s `WritesWhitelisted` hypothesis (`OutputPathGlue` §8). -/
+theorem writesWhitelisted_build_global_state_path_remap (hnext : IndexMapIterNextSpec)
+    (pwm : PWM) :
+    Std.WP.dspec
+      (do let mtsm ← automata.tape_overlaps.MultiTapeStatesMap.new
+          let iter ← automata.product_writes_map.ProductWritesMap.iter pwm
+          automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
+            iter mtsm)
+      (fun mtsm => ∀ p ∈ pwm.prod_to_state_map.prod_to_state_map.entries,
+        AutomataBuilder.OutputPathGlue.WritesWhitelisted mtsm p.2) := by
+  simp only [new_eq, productWritesMap_iter_eq, Aeneas.Std.bind_ok]
+  refine Std.WP.dspec_mono
+    (content_build_global_state_path_remap_loop0 hnext
+      { entries := pwm.prod_to_state_map.prod_to_state_map.entries }
+      AutomataBuilder.TransitionProductSpecs.emptyStates) ?_
+  intro m' hm'
+  obtain ⟨h1, h2⟩ := hm'
+  intro p hp
+  exact writesWhitelisted_of_entries (fun q hq => h1 p hp q.1 q.2 hq)
+
+end AutomataBuilder.WhitelistContentSpecs
