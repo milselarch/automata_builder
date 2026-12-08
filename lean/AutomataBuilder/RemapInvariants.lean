@@ -32,6 +32,9 @@ them until now:
   is not among the paths `build_remap_states` inserts — `href` is an extra obligation;
 * §13 the initial remap (`new`) is `WF`: the empty-bundle check, modulo the caller's knowledge that
   `Vec::from`'s conversion succeeds (it is an axiom of `FunsExternal`);
+* §15 `Covers`: the remap *stores* every path the loop was handed (halt/void paths go to their own
+  buckets), which is `href`'s storage half — `href_of_covers` reduces it to "the reassigned path
+  is one of the generated paths";
 * §14 the **assembly**: `WF` of `build_remap_states_loop`'s output, and of the whole
   `build_remap_state_paths`-then-loop part of `build_remap_states`, with the generated paths'
   non-emptiness (`genList_length_eq`), tape order (`genList_tape_no_eq`) and validity
@@ -814,5 +817,242 @@ theorem wf_build_remap_states_paths (tape_nos : Slice Std.U16)
       ast hast hlen)
     (fun sp hsp => wf_build_remap_states_from_paths tape_nos mtsm overlaps ast remap sp hwf hv
       htape_nos hsp hcounter hbound)
+
+/-! ## §15 The remap *stores* the paths it is built from (`Covers`)
+
+`WF` (§7/§10) says the forward container is *internally* consistent (ids in order, paths distinct,
+tape order); it says nothing about *which* paths are in it.  `href` (`CompileTapesComboMatch` §4d′,
+the output path's id) needs exactly that: the path `P`'s writes produce has to be *bound*, so that
+`remapRes` of it is its stored id (§12) and the pair is in the entries.
+
+That is `Covers`: every path the loop was handed ends up stored, unless it was classified as a halt
+or void path (those are recorded in `halt_state_paths`/`void_state_paths`, never bound).  The proof
+is the fold again (§10's shape), with one new observation: `stepRemap`'s normal branch is only taken
+when the path is *absent* (`containsEq … = false`), so its insert appends
+(`insertEq_snd_of_not_contains`) — the old bindings are never dropped, and the new path is in.
+
+The last theorem is the per-combo `href` reduction: `href` ⟺ the reassigned path is one of the
+paths the remap was built from.  What is left for residue 3 is therefore the *whitelist* half
+(the reassigned path is a `genList` path of its binding, i.e. `allowed` accepts it), not storage.
+-/
+
+theorem haltPath_eq_HaltB (p : MPV) :
+    haltPath p = AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref p) := by
+  simp only [haltPath, AutomataBuilder.ComboLeafSpecs.HaltB,
+    AutomataBuilder.RemapCodeGlue.deref_val]
+
+theorem voidPath_eq_VoidB (p : MPV) :
+    voidPath p = AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref p) := by
+  simp only [voidPath, AutomataBuilder.ComboLeafSpecs.VoidB,
+    AutomataBuilder.RemapCodeGlue.deref_val]
+
+/-- The normal branch stores the path it allocates the counter for (the branch is only taken when
+the path is not yet stored, so the insert appends). -/
+theorem mem_normalRemap_entries (r : MP) (path : MPV) (c : Std.U32)
+    (habs : containsEq pathEq path r.tape_state_path_remap.entries = false) :
+    (path, c) ∈ (normalRemap r path c).tape_state_path_remap.entries := by
+  simp only [normalRemap]
+  rw [insertEq_snd_of_not_contains pathEq path c habs]
+  exact List.mem_append_right _ List.mem_cons_self
+
+/-- A `containsEq` hit has a witness binding. -/
+theorem mem_of_containsEq {r : MP} {path : MPV}
+    (h : containsEq pathEq path r.tape_state_path_remap.entries = true) :
+    ∃ i : Std.U32, (path, i) ∈ r.tape_state_path_remap.entries := by
+  have hsome : (lookupEq pathEq path r.tape_state_path_remap.entries).isSome = true := h
+  obtain ⟨i, hi⟩ := Option.isSome_iff_exists.mp hsome
+  obtain ⟨kv, hkv, he, hv⟩ :=
+    AutomataBuilder.RemapCodeGlue.lookupEq_some_witness _ _ hi
+  have h1 : kv.1 = path := ((pathEq_iff path kv.1).mp he).symm
+  exact ⟨kv.2, by rw [← h1]; exact hkv⟩
+
+/-- One step: the path the step is given is stored afterwards, unless it is a halt/void path. -/
+theorem covered_stepRemap (m : MP) (p : MPV) (c : Std.U32) :
+    haltPath p = true ∨ voidPath p = true ∨
+      ∃ i : Std.U32, (p, i) ∈ (stepRemap m p c).tape_state_path_remap.entries := by
+  by_cases hb : containsEq pathEq p m.tape_state_path_remap.entries = true
+  · obtain ⟨i, hi⟩ := mem_of_containsEq (r := m) hb
+    rw [stepRemap, ite_eq_left hb]
+    exact Or.inr (Or.inr ⟨i, hi⟩)
+  · have habs : containsEq pathEq p m.tape_state_path_remap.entries = false := by simpa using hb
+    rw [stepRemap, ite_eq_right hb]
+    by_cases hH : haltPath p = true
+    · exact Or.inl hH
+    · have hH' : haltPath p = false := by simpa using hH
+      by_cases hV : voidPath p = true
+      · exact Or.inr (Or.inl hV)
+      · have hV' : voidPath p = false := by simpa using hV
+        rw [show applyClassify m p c = normalRemap m p c from
+          congrArg Prod.snd (classify_apply_normal m p c hH' hV')]
+        exact Or.inr (Or.inr ⟨c, mem_normalRemap_entries m p c habs⟩)
+
+/-- One step keeps every *stored path* stored (its id may change). -/
+theorem exists_mem_entries_stepRemap (m : MP) (p : MPV) (c : Std.U32) {path : MPV}
+    (h : ∃ i : Std.U32, (path, i) ∈ m.tape_state_path_remap.entries) :
+    ∃ i : Std.U32, (path, i) ∈ (stepRemap m p c).tape_state_path_remap.entries := by
+  by_cases hb : containsEq pathEq p m.tape_state_path_remap.entries = true
+  · rw [stepRemap, ite_eq_left hb]; exact h
+  · have habs : containsEq pathEq p m.tape_state_path_remap.entries = false := by simpa using hb
+    rw [stepRemap, ite_eq_right hb]
+    by_cases hH : haltPath p = true
+    · rw [show applyClassify m p c = haltRemap m p from
+        congrArg Prod.snd (classify_apply_halt m p c hH)]
+      exact h
+    · have hH' : haltPath p = false := by simpa using hH
+      by_cases hV : voidPath p = true
+      · rw [show applyClassify m p c = voidRemap m p from
+          congrArg Prod.snd (classify_apply_void m p c hH' hV)]
+        exact h
+      · have hV' : voidPath p = false := by simpa using hV
+        rw [show applyClassify m p c = normalRemap m p c from
+          congrArg Prod.snd (classify_apply_normal m p c hH' hV')]
+        simp only [normalRemap]
+        rw [insertEq_snd_of_not_contains pathEq p c habs]
+        obtain ⟨i, hi⟩ := h
+        exact ⟨i, List.mem_append_left _ hi⟩
+
+/-- **The remap holds every path the loop stored**: the fold's output contains all of `ps`, except
+for the paths it classified as halt/void paths (which it records elsewhere and never binds). -/
+def Covers (r : MP) (ps : List MPV) : Prop :=
+  ∀ p ∈ ps, haltPath p = true ∨ voidPath p = true ∨
+    ∃ i : Std.U32, (p, i) ∈ r.tape_state_path_remap.entries
+
+/-- The fold keeps every stored path stored. -/
+theorem remapFold_entries_mono :
+    ∀ (m : MP) (ps : List MPV) (m' : MP), RemapFold m ps m' →
+      ∀ path : MPV, (∃ i : Std.U32, (path, i) ∈ m.tape_state_path_remap.entries) →
+        ∃ i : Std.U32, (path, i) ∈ m'.tape_state_path_remap.entries := by
+  intro m ps m' h
+  induction h with
+  | nil m => intro path hpath; exact hpath
+  | cons m p ps c m' hcounter htail ih =>
+    intro path hpath
+    exact ih path (exists_mem_entries_stepRemap m p c hpath)
+
+theorem covers_remapFold :
+    ∀ (m : MP) (ps : List MPV) (m' : MP), RemapFold m ps m' → Covers m' ps := by
+  intro m ps m' h
+  induction h with
+  | nil m => intro p hp; exact absurd hp (by simp)
+  | cons m p ps c m' hcounter htail ih =>
+    intro p' hp'
+    rcases List.mem_cons.mp hp' with h0 | hp''
+    · rw [h0]
+      rcases covered_stepRemap m p c with hH | hV | ⟨i, hi⟩
+      · exact Or.inl hH
+      · exact Or.inr (Or.inl hV)
+      · obtain ⟨i', hi'⟩ := remapFold_entries_mono _ ps m' htail p ⟨i, hi⟩
+        exact Or.inr (Or.inr ⟨i', hi'⟩)
+    · exact ih p' hp''
+
+/-- **The output path is stored** — `href`'s storage half, from `Covers` (§12 + the enumeration:
+the reassigned path must be one of the paths the remap was built from). -/
+theorem href_of_covers {r : MP} (hidx : Indexed r) {ps : List MPV} (hcov : Covers r ps)
+    {path : MPV} (hmem : path ∈ ps)
+    (hH : AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref path) = false)
+    (hV : AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref path) = false) :
+    ∃ u : Std.U32, AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref path) = .Ok u ∧
+      (path, u) ∈ r.tape_state_path_remap.entries := by
+  rcases hcov path hmem with hH' | hV' | ⟨i, hi⟩
+  · rw [haltPath_eq_HaltB] at hH'; rw [hH'] at hH; exact absurd hH (by simp)
+  · rw [voidPath_eq_VoidB] at hV'; rw [hV'] at hV; exact absurd hV (by simp)
+  · exact ⟨i, remapRes_of_mem hidx hi hH hV, hi⟩
+
+
+/-- **The loop's output covers its input**: `dspec` form of `covers_remapFold`. -/
+theorem covers_build_remap_states_loop (iter : alloc.vec.into_iter.IntoIter MPV) (remap : MP)
+    (hall : ∀ path ∈ iter.val, ∀ s ∈ path.val, validTapeNo remap.tape_nos s = true)
+    (hcounter : ∀ m : MP, ∃ c : Std.U32,
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end m = Result.ok c) :
+    Std.WP.dspec
+      (automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter remap)
+      (fun m' => Covers m' iter.val) :=
+  Std.WP.dspec_mono
+    (AutomataBuilder.InsertOverlapPathSpecs.build_remap_states_loop_spec iter remap hall hcounter)
+    (fun m' h => covers_remapFold remap iter.val m' h)
+
+/-- **Both invariants of the loop's output at once**: `WF` (§10/§14) and `Covers`.  A caller that
+needs the output path to be stored (`href`) *and* the bundle (`hout`, §9) takes this one. -/
+theorem wf_covers_build_remap_states_loop (iter : alloc.vec.into_iter.IntoIter MPV) (remap : MP)
+    (hwf : WF remap)
+    (hall : ∀ path ∈ iter.val, ∀ s ∈ path.val, validTapeNo remap.tape_nos s = true)
+    (hcounter : ∀ m : MP, ∃ c : Std.U32,
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end m = Result.ok c)
+    (hne : ∀ p ∈ iter.val, p.val ≠ [])
+    (htape : ∀ p ∈ iter.val, p.val.map (fun s => s.tape_no) = remap.tape_nos.val)
+    (hbound : remap.tape_state_path_remap.entries.length + iter.val.length + 2 ≤ Std.U32.max) :
+    Std.WP.dspec
+      (automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter remap)
+      (fun m' => WF m' ∧ Covers m' iter.val) :=
+  Std.WP.dspec_and
+    (wf_build_remap_states_loop iter remap hwf hall hcounter hne htape hbound)
+    (covers_build_remap_states_loop iter remap hall hcounter)
+
+/-- **The remap covers the generated paths**: the paths-level form of `Covers`, with the path
+vector `sp` a parameter (so the caller can name the reassigned path's membership). -/
+theorem covers_build_remap_states_from_paths (remap : MP) (sp : MPaths)
+    (hall : ∀ path ∈ sp.val, ∀ s ∈ path.val, validTapeNo remap.tape_nos s = true)
+    (hcounter : ∀ m : MP, ∃ c : Std.U32,
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end m = Result.ok c)
+    (hvalid : ∀ p ∈ sp.val, p.val ≠ [])
+    (htape : ∀ p ∈ sp.val, p.val.map (fun s => s.tape_no) = remap.tape_nos.val)
+    (hbound : remap.tape_state_path_remap.entries.length + sp.val.length + 2 ≤ Std.U32.max) :
+    Std.WP.dspec
+      (do let iter ← alloc.vec.IntoIteratorVec.into_iter sp
+          automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter remap)
+      (fun m' => Covers m' sp.val) := by
+  refine Std.WP.dspec_bind (intoIter_spec sp) ?_
+  intro iter hiter
+  exact Std.WP.dspec_mono
+    (covers_build_remap_states_loop iter remap (by rw [hiter]; exact hall) hcounter)
+    (fun m' h => by rw [hiter] at h; exact h)
+
+/-- The conjunction form of the paths-level statement: `WF` **and** `Covers`. -/
+theorem wf_covers_build_remap_states_from_paths (tape_nos : Slice Std.U16)
+    (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (remap : MP) (sp : MPaths) (hwf : WF remap) (hv : remap.tape_nos.val = tape_nos.val)
+    (htape_nos : tape_nos.val ≠ [])
+    (hcounter : ∀ m : MP, ∃ c : Std.U32,
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end m = Result.ok c)
+    (hsp : sp.val.map (fun x => x.val) =
+      AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tape_nos.val [])
+    (hbound : remap.tape_state_path_remap.entries.length
+      + (AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tape_nos.val []).length
+      + 2 ≤ Std.U32.max) :
+    Std.WP.dspec
+      (do let iter ← alloc.vec.IntoIteratorVec.into_iter sp
+          automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter remap)
+      (fun m' => WF m' ∧ Covers m' sp.val) := by
+  refine Std.WP.dspec_and (wf_build_remap_states_from_paths tape_nos mtsm overlaps ast remap sp hwf
+    hv htape_nos hsp hcounter hbound) ?_
+  refine Std.WP.dspec_mono (covers_build_remap_states_from_paths remap sp ?_ hcounter ?_ ?_ ?_) ?_
+  · intro path hpath s hs
+    have hpv : path.val ∈ sp.val.map (fun x => x.val) := by
+      rw [List.mem_map]; exact ⟨path, hpath, rfl⟩
+    rw [hsp] at hpv
+    exact genList_validTapeNo mtsm overlaps ast remap.tape_nos (hv ▸ hpv) s hs
+  · intro p hp
+    have hpv : p.val ∈ sp.val.map (fun x => x.val) := by
+      rw [List.mem_map]; exact ⟨p, hp, rfl⟩
+    rw [hsp] at hpv
+    have hlen := AutomataBuilder.GenListPaths.genList_length_eq mtsm overlaps ast tape_nos.val []
+      hpv
+    simp only [List.length_nil, Nat.zero_add] at hlen
+    intro h
+    exact htape_nos (List.eq_nil_of_length_eq_zero (by rw [← hlen, h]; rfl))
+  · intro p hp
+    have hpv : p.val ∈ sp.val.map (fun x => x.val) := by
+      rw [List.mem_map]; exact ⟨p, hp, rfl⟩
+    rw [hsp] at hpv
+    rw [AutomataBuilder.GenListPaths.genList_tape_no_eq mtsm overlaps ast tape_nos.val [] hpv]
+    simp only [List.map_nil, List.nil_append, hv]
+  · have hlen : sp.val.length =
+        (AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tape_nos.val []).length := by
+      have h2 : (sp.val.map (fun x => x.val)).length = sp.val.length := by rw [List.length_map]
+      rw [hsp] at h2
+      omega
+    omega
+  · intro m' h; exact h
 
 end AutomataBuilder.RemapInvariants
