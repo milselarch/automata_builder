@@ -17,7 +17,10 @@ This module states the two directions of that reading, in the form `emitsRuleOf_
   (`comboPairs_offsets`) — i.e. exactly `hps`'s offset side once `loop0`'s keys are known, and one
   witness path per offset for `hqwf`/`htest`;
 * **completeness** (`forall₂_comboTerms_of_comboPairs`, `mem_combinations_comboTerms`): every such
-  choice of one path per binding is a combo of the product.
+  choice of one path per binding is a combo of the product;
+* **the per-combo side conditions**, in both of §4d's forms: `hqwf_of_comboPairs` (through
+  `rev_lookup`) and `hqwf_remap_of_comboPairs` (§4d′, the forward `remap` equation `loop2`
+  computes), plus `hps_idOf_of_comboPairs` for `hps`'s id side.
 
 Both are pure list bookkeeping (`List.Forall₂` against `mem_combinations`); the *content* — that
 the choices are the product's whitelisted paths and that `g` is `idOf ρ` of the path an
@@ -522,6 +525,48 @@ theorem hqwf_of_comboPairs {r : AutomataBuilder.ComboLeafSpecs.Remap}
   rw [← hqg] at hremap
   exact AutomataBuilder.RemapCodeGlue.revLookupRes_exists hlink
     (hH p hp v hmem) (hV p hp v hmem) hremap
+
+/-- **The `hqwf` of `CompileTapesComboMatch` §4d′ (`emitsRuleOf_of_shape_remap`), from the
+enumeration**: every id of a combo is the id of a whitelisted *normal* path, i.e. the forward
+`remap` equation that `loop2` actually computes holds of the path witness.
+
+This is §4d′'s form of `hqwf_of_comboPairs` below: no `rev_lookup` anywhere, so it is the lemma
+the per-combo instance has to instantiate.  `HaltB`/`VoidB` come from the entry sets, as in
+`hqwf_of_comboPairs`; §4d′ asks for them explicitly because a halt path's id is `HALT_STATE` and
+such a combo is `app_eq_halt`'s branch. -/
+theorem hqwf_remap_of_comboPairs {r : AutomataBuilder.ComboLeafSpecs.Remap}
+    {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps}
+    {ast : MTSSet} {l : List (Std.I64 × MTSM)}
+    {f : alloc.vec.Vec MState → Std.U32} {g : List MState → Std.U32}
+    {ps : List (Std.I64 × Std.U32)}
+    (hfg : ∀ v : alloc.vec.Vec MState, f v = g v.val)
+    (hvalid : ∀ p ∈ l, ∀ v : alloc.vec.Vec MState,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap r (alloc.vec.Vec.deref v)
+        = Result.ok (core.result.Result.Ok (f v)))
+    (hH : ∀ p ∈ l, ∀ v : alloc.vec.Vec MState,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref v) = false)
+    (hV : ∀ p ∈ l, ∀ v : alloc.vec.Vec MState,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref v) = false)
+    (hpairs : ComboPairs all_tape_nos overlaps ast g l ps) :
+    ∀ q ∈ ps, ∃ sp' : alloc.vec.Vec MState,
+      AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref sp') = false ∧
+        AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref sp') = false ∧
+        AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref sp') = .Ok q.2 := by
+  intro q hq
+  obtain ⟨p, hp, -, sp, hsp, hqg⟩ := comboPairs_exists_binding l ps hpairs q hq
+  have hgr : sp ∈ genList p.2 overlaps ast all_tape_nos.val [] := by
+    rcases (insertAll_mem_iff eqL eqL_iff [] _ sp).mp hsp with h | h
+    · exact absurd h (by simp)
+    · exact h
+  obtain ⟨v, hv, hremap⟩ :=
+    exists_vec_remapRes (p := p) hgr hfg (fun v hv' => hvalid p hp v hv')
+  have hmem : v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) := by
+    rw [hv]; exact hsp
+  refine ⟨v, hH p hp v hmem, hV p hp v hmem, ?_⟩
+  rw [hremap, hqg]
 
 /-- **`hps`'s id side of `emitsRuleOf_of_shape`, from the enumeration**: the id of a combo's pair
 is the model's `idOf` of a state path the enumeration chose for that offset. -/
