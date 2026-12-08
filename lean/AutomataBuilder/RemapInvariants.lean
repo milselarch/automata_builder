@@ -19,15 +19,13 @@ them until now:
 * §3 the three containers after a normal insertion, entry by entry;
 * §4–§6 the preservation of `Indexed`, `RemapLinked` and `Taped` — the halt/void branches only
   touch `halt_state_paths`/`void_state_paths`, so they preserve the bundle definitionally;
-* §7 `WF (stepRemap r path c)`, the loop's step.
+* §7 `WF (stepRemap r path c)`, the loop's step;
+* §8 the step's counter hypothesis `hc` is not free: `remap_counter_end`'s value is
+  `entries.length + 2` (`remap_counter_start + num_normal_remaps`, which `InsertOverlapPathSpecs`
+  deliberately leaves existential), under the `u32` size bound;
+* §9 the assembled output-path fact (`OutputPathGlue.hout_of_shape`) at the bundle.
 
-The one thing the step needs and this module does not prove is that the fresh counter *is*
-`entries.length + 2`: that is `remap_counter_end`'s value (`remap_counter_start + num_normal_remaps`
-with `remap_counter_start = 2`), which `InsertOverlapPathSpecs` deliberately leaves existential
-("the remap loop only has to store the counter it returns").  So `hc` below is that obligation,
-named.
-
-The non-emptiness/dotted-tape-order hypotheses of §7 are the *generated* paths' own properties:
+The non-emptiness/tape-order hypotheses of §7 are the *generated* paths' own properties:
 `GenListPaths.genList_length_eq` (a path of a non-empty tape list is non-empty) and
 `GenListPaths.genList_tape_no_val_eq`.
 -/
@@ -317,7 +315,46 @@ theorem wf_stepRemap {r : MP} (h : WF r) {path : MPV} {c : Std.U32}
           congrArg Prod.snd (classify_apply_normal r path c hhalt' hvoid')]
         exact wf_normalRemap h hf hne htns hc
 
-/-! ## §8 The output-path capstone, at the bundle
+/-! ## §8 The fresh counter is `entries.length + 2`
+
+§7's `hc` is not free: `remap_counter_end r` is `remap_counter_start + num_normal_remaps r`
+(`RemapSpecs`), i.e. `2 + entries.length` — the cast to `U32` and the checked addition are the only
+content, and both need the size bound `entries.length + 2 ≤ U32.max` (a `u32` id must fit; the
+remap's ids are the code's `CellState`s).  This is the "remap loop only has to store the counter it
+returns" note of `RemapSpecs` turned into the value the invariant needs. -/
+
+/-- The `Usize → U32` cast of the normal-remaps count, at the value level. -/
+theorem cast_val (n : Nat) (hbound : n + 2 ≤ Std.U32.max) :
+    (UScalar.cast .U32 (UScalar.ofNatCore (n % 2 ^ UScalarTy.Usize.numBits)
+        (Nat.mod_lt _ (pow_pos (by decide) _)))).val = n := by
+  have hn32 : n < 2 ^ 32 := by
+    rw [U32.max_eq] at hbound
+    omega
+  have hn32' : n < 4294967296 := by omega
+  rw [UScalar.cast_val_eq, UScalar.ofNatCore_val_eq, UScalarTy.Usize_numBits_eq,
+    UScalarTy.U32_numBits_eq]
+  rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> simp [hn32']
+
+theorem remap_counter_end_eq {r : MP} (hidx : Indexed r)
+    (hbound : r.tape_state_path_remap.entries.length + 2 ≤ Std.U32.max) :
+    ∃ c : Std.U32,
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end r = Result.ok c ∧
+      c.val = r.tape_state_path_remap.entries.length + 2 := by
+  have hi := AutomataBuilder.RemapSpecs.num_normal_remaps_spec r
+  have hcast := cast_val r.tape_state_path_remap.entries.length hbound
+  unfold automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end
+  rw [hi]
+  simp only [Aeneas.Std.bind_ok, Aeneas.Std.lift]
+  obtain ⟨c, hc, hcval⟩ := AutomataBuilder.ResultLaws.spec_ok_value
+    (Aeneas.Std.UScalar.add_spec (ty := .U32) (x := r.remap_counter_start)
+      (y := UScalar.cast .U32 (UScalar.ofNatCore
+        (r.tape_state_path_remap.entries.length % 2 ^ UScalarTy.Usize.numBits)
+        (Nat.mod_lt _ (pow_pos (by decide) _)))) (by
+        rw [hcast, hidx.start_eq, UScalar.max_UScalarTy_U32_eq]
+        omega))
+  exact ⟨c, hc, by rw [hcval, hcast, hidx.start_eq]; omega⟩
+
+/-! ## §9 The output-path capstone, at the bundle
 
 `OutputPathGlue.hout_of_shape` (§7 there) at `WF`: the two invariants it wants plus `htaped` are the
 bundle, so a caller that maintains `WF` only has to hand over the tape order. -/
