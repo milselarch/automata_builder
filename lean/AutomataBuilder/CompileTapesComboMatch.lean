@@ -466,7 +466,10 @@ produce for each combo of `specific_combos`:
 * `hqwf`/`hwf` — every id resolves, and the representability gate accepts the product
   (`ComboWellFormed`, which the step needs to take the emitting branch at all);
 * `hsp`/`href`/`hout` — `rev_lookup`/`remap` of that term's path and of the path the product's
-  writes produce (residue 2's remap ↔ `lookupOf` glue);
+  writes produce (residue 2's remap ↔ `lookupOf` glue; `hqwf`/`hps`'s id side are
+  `CompileTapesEnumeration` §2c's, `hsp`/`hout` are `OutputPathGlue`: `hout_of_shape` derives
+  `hout` — the *value* of the id `href` produces — from `href` plus the write map's agreement with
+  the product's writes, so of these three only `hsp` and `href` are assumptions);
 * `hres`/`hresout` — resolvability of `a`'s paths in the model remap (`RemapCovers`);
 * `htest` — `a` is consistent with `P` (the whitelist's job: `insertStates` + `loop1`'s merge). -/
 theorem emitsRuleOf_of_shape {r : RemapC} {rep : RepIdx} {pw : WriteMap} {ts : TermSlice}
