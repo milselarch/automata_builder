@@ -1055,4 +1055,83 @@ theorem wf_covers_build_remap_states_from_paths (tape_nos : Slice Std.U16)
     omega
   · intro m' h; exact h
 
+/-! ## §16 `href`: the output path is stored once the whitelist is closed under the writes
+
+§15 reduced `href` to "the reassigned path is one of the paths the remap was built from".  This
+section closes the reduction on the *enumeration* side: `OutputPathGlue` §8 proves that the
+reassignment of a generated path is generated, provided the write map's states are whitelisted
+(`WritesWhitelisted`) and the overlap test is closed under the reassignment (`AllowedClosed`), so
+the paths the remap stores are closed under `reassign_state_path`.
+
+The two remaining hypotheses are the code-side whitelist statements (not about the remap):
+
+* `WritesWhitelisted` — the content half, `build_global_state_path_remap`'s `_loop0_loop0` inserts
+  every product's output writes into `multi_tape_states_map`;
+* `AllowedClosed` — the overlap half, `insert_direct_overlap`'s closure under the products' writes
+  (this is `SingleTapeCompilationCoverage.Whitelist.closed`'s offset-`0` counterpart).
+-/
+
+/-- A content path of the enumeration's image is the content of one of its vectors. -/
+theorem exists_mem_of_mem_map {sp : MPaths} {genl : List (List MTState)}
+    (hsp : sp.val.map (fun x => x.val) = genl) {p : List MTState} (hp : p ∈ genl) :
+    ∃ x ∈ sp.val, x.val = p := by
+  have h : p ∈ sp.val.map (fun x => x.val) := by rw [hsp]; exact hp
+  obtain ⟨x, hx, hxv⟩ := List.mem_map.mp h
+  exact ⟨x, hx, hxv⟩
+
+/-- The reassigned path of a stored path is one of the enumeration's paths. -/
+theorem mem_reassigned_of_mem (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet) (tns : List Std.U16)
+    {pw : AutomataBuilder.ComboLeafSpecs.PWMap}
+    (hw : AutomataBuilder.OutputPathGlue.WritesWhitelisted mtsm pw)
+    (ha : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw)
+    {sp : MPaths} (hsp : sp.val.map (fun x => x.val) =
+      AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tns [])
+    {sp0 : MPV} (hsp0 : sp0 ∈ sp.val) :
+    (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw).val ∈
+      AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tns [] := by
+  have hmem : sp0.val ∈ sp.val.map (fun x => x.val) := List.mem_map_of_mem hsp0
+  rw [hsp] at hmem
+  have hgen :=
+    AutomataBuilder.OutputPathGlue.mem_genList_map_reassignState hw ha tns hmem
+  have hval : (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw).val
+      = sp0.val.map (AutomataBuilder.ComboLeafSpecs.reassignState pw) := by
+    simp only [AutomataBuilder.ComboAppSpecs.reassignedPath, alloc.vec.Vec.from_val,
+      AutomataBuilder.RemapCodeGlue.deref_val, List.map_map, Function.comp_def]
+  rw [hval]
+  exact hgen
+
+/-- **`href`, from the whitelist's closure**: the reassigned path of a *stored* path is stored, so
+`remap` succeeds on it and answers its stored id (§12).  This is §4d′'s `href` (and, with §9's
+`hout_of_shape`, its `hout`). -/
+theorem href_of_genList {r : MP} (hidx : Indexed r) {sp : MPaths} (hcov : Covers r sp.val)
+    (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet) (tns : List Std.U16)
+    {pw : AutomataBuilder.ComboLeafSpecs.PWMap}
+    (hsp : sp.val.map (fun x => x.val) =
+      AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tns [])
+    (hw : AutomataBuilder.OutputPathGlue.WritesWhitelisted mtsm pw)
+    (ha : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw)
+    {sp0 : MPV} (hsp0 : sp0 ∈ sp.val)
+    (hH : AutomataBuilder.ComboLeafSpecs.HaltB
+      (alloc.vec.Vec.deref (AutomataBuilder.ComboAppSpecs.reassignedPath
+        (alloc.vec.Vec.deref sp0) pw)) = false)
+    (hV : AutomataBuilder.ComboLeafSpecs.VoidB
+      (alloc.vec.Vec.deref (AutomataBuilder.ComboAppSpecs.reassignedPath
+        (alloc.vec.Vec.deref sp0) pw)) = false) :
+    ∃ u : Std.U32,
+      AutomataBuilder.ComboLeafSpecs.remapRes r
+        (alloc.vec.Vec.deref (AutomataBuilder.ComboAppSpecs.reassignedPath
+          (alloc.vec.Vec.deref sp0) pw)) = .Ok u ∧
+      (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw, u) ∈
+        r.tape_state_path_remap.entries := by
+  have hp := mem_reassigned_of_mem mtsm overlaps ast tns hw ha hsp hsp0
+  obtain ⟨x, hx, hxv⟩ := exists_mem_of_mem_map hsp hp
+  have hxe : x = AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw :=
+    alloc.vec.Vec.ext x _ hxv
+  obtain ⟨u, hu, hmem⟩ := href_of_covers hidx hcov hx (by rw [hxe]; exact hH)
+    (by rw [hxe]; exact hV)
+  exact ⟨u, by rw [← hxe]; exact hu, by rw [← hxe]; exact hmem⟩
+
+
 end AutomataBuilder.RemapInvariants

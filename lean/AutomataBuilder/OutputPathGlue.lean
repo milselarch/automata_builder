@@ -46,6 +46,7 @@ What is still a hypothesis, and why:
 -/
 import AutomataBuilder.RemapCodeGlue
 import AutomataBuilder.ComboAppSpecs
+import AutomataBuilder.GenListPaths
 
 set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 1000000
@@ -292,5 +293,108 @@ theorem hout_of_shape {r : MP} (hidx : Indexed r) (hlink : RemapLinked r)
     exact hpw s hs
   exact idOf_of_reassignedPath hidx hHg hVg href
     (pathOfVec_reassignedPath_eq_applyWritesToPath htapes' hpw')
+
+/-! ## §8 The whitelist is closed under the reassignment
+
+`href`'s *other* half (`RemapInvariants` §15 has storage): the output path of a whitelisted path is
+itself a `genList` path of the same binding.  `GenListPaths.mem_genList_iff` reduces that to the
+front-to-back walk `GenPathFrom`, and a per-state rewrite preserves a walk as soon as it preserves
+
+* the state's tape number (`reassignState_tape_no` — a `MultiTapeState` keeps its `tape_no`),
+* the acceptance of its cell state (`WritesWhitelisted`: the write map only writes states of
+  `cellStates`), and
+* the `allowed` test at the prefix (`AllowedClosed`).
+
+The last one is *not* free: `allowed` on a non-empty prefix is the tape-overlap relation at offset
+`0`, so `AllowedClosed` says the overlap analysis is closed under the products' writes — the same
+"whitelist is closed under the step" statement `SingleTapeCompilationCoverage.Whitelist.closed`
+names on the model side, here for the code's `TapeOverlaps` container.  `WritesWhitelisted` is the
+content half: `build_global_state_path_remap`'s `_loop0_loop0` inserts the products' output writes
+into `MultiTapeStatesMap`, so a write map taken from the product writes map satisfies it. -/
+
+abbrev MTSSet := AutomataBuilder.BuildRemapStatePathsSpecs.MTSSet
+
+/-- `reassignState` keeps the tape number: the code's reassignment replaces the cell state only. -/
+theorem reassignState_tape_no (pw : PWMap) (s : MTState) :
+    (reassignState pw s).tape_no = s.tape_no := by
+  simp only [reassignState]
+  split <;> rfl
+
+/-- **The content half**: the write map assigns only whitelisted cell states (per tape). -/
+noncomputable def WritesWhitelisted (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (pw : PWMap) : Prop :=
+  ∀ (tn : Std.U16) (v : Std.U32),
+    lookupBy eqU16 tn pw.entries = some v →
+      v ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates mtsm tn
+
+/-- **The overlap half**: the `allowed` test is closed under the reassignment (the overlap
+relation contains the written states against the states they overlap). -/
+noncomputable def AllowedClosed (overlaps : automata.tape_overlaps.TapeOverlaps)
+    (ast : MTSSet) (pw : PWMap) : Prop :=
+  ∀ (pfx : List MTState) (s : MTState),
+    AutomataBuilder.BuildRemapStatePathsSpecs.allowed overlaps ast pfx s = true →
+      AutomataBuilder.BuildRemapStatePathsSpecs.allowed overlaps ast
+        (pfx.map (reassignState pw)) (reassignState pw s) = true
+
+/-- A whitelisted state stays whitelisted after the reassignment. -/
+theorem mem_cellStates_reassignState {mtsm : automata.tape_overlaps.MultiTapeStatesMap}
+    {pw : PWMap} (hw : WritesWhitelisted mtsm pw) (s : MTState) {tn : Std.U16}
+    (h1 : s.tape_no = tn)
+    (h2 : s.tape_cell_state ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates mtsm tn) :
+    (reassignState pw s).tape_cell_state ∈
+      AutomataBuilder.BuildRemapStatePathsSpecs.cellStates mtsm tn := by
+  unfold reassignState
+  split
+  · next h => exact h2
+  · next v h => exact h1 ▸ hw s.tape_no v h
+
+/-- The walk `GenPathFrom` is preserved by the reassignment. -/
+theorem genPathFrom_map_reassignState {mtsm : automata.tape_overlaps.MultiTapeStatesMap}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet} {pw : PWMap}
+    (hw : WritesWhitelisted mtsm pw) (ha : AllowedClosed overlaps ast pw) :
+    ∀ (tns : List Std.U16) (pfx rest : List MTState),
+      AutomataBuilder.GenListPaths.GenPathFrom mtsm overlaps ast tns pfx rest →
+      AutomataBuilder.GenListPaths.GenPathFrom mtsm overlaps ast tns
+        (pfx.map (reassignState pw)) (rest.map (reassignState pw)) := by
+  intro tns
+  induction tns with
+  | nil =>
+    intro pfx rest h
+    simp only [AutomataBuilder.GenListPaths.GenPathFrom] at h ⊢
+    rw [h]; rfl
+  | cons tn tns ih =>
+    intro pfx rest h
+    match rest with
+    | [] => exact h
+    | s :: rest' =>
+      obtain ⟨h1, h2, h3, h4⟩ := h
+      refine ⟨?_, ?_, ?_, ?_⟩
+      · rw [reassignState_tape_no, h1]
+      · exact mem_cellStates_reassignState hw s h1 h2
+      · exact ha pfx s h3
+      · have hmap : (pfx ++ [s]).map (reassignState pw) =
+            pfx.map (reassignState pw) ++ [reassignState pw s] := by simp
+        rw [← hmap]
+        exact ih (pfx ++ [s]) rest' h4
+
+/-- **The reassignment of a generated path is generated**: `href`'s whitelist half, as a statement
+about the enumeration.  The caller supplies the two halves (`WritesWhitelisted`,
+`AllowedClosed`) and `RemapInvariants` §16 turns this into the `href` of §4d′. -/
+theorem mem_genList_map_reassignState {mtsm : automata.tape_overlaps.MultiTapeStatesMap}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet} {pw : PWMap}
+    (hw : WritesWhitelisted mtsm pw) (ha : AllowedClosed overlaps ast pw) :
+    ∀ (tns : List Std.U16) {l : List MTState},
+      l ∈ AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tns [] →
+      l.map (reassignState pw) ∈
+        AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tns [] := by
+  intro tns l hl
+  obtain ⟨rest, hrest, hval⟩ :=
+    (AutomataBuilder.GenListPaths.mem_genList_iff mtsm overlaps ast tns []).mp hl
+  have hgen := genPathFrom_map_reassignState hw ha tns [] rest hrest
+  refine (AutomataBuilder.GenListPaths.mem_genList_iff mtsm overlaps ast tns []).mpr
+    ⟨rest.map (reassignState pw), ?_, ?_⟩
+  · simpa using hgen
+  · rw [hval]; simp
+
 
 end AutomataBuilder.OutputPathGlue
