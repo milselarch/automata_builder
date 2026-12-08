@@ -25,6 +25,7 @@ assignment `a` puts there — is residue 2/3, and is what the hypotheses below k
 -/
 import AutomataBuilder.CompileTapesComboMatch
 import AutomataBuilder.EntryTermsValueSpecs
+import AutomataBuilder.RemapCodeGlue
 
 set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 1000000
@@ -38,6 +39,8 @@ open AutomataBuilder.BuildRemapStatePathsSpecs (genList)
 open AutomataBuilder.RemapPositionStatePathsSpecs (mkTerm termEqB)
 open AutomataBuilder.CompileTapesComboMatch (ComboTerms)
 open AutomataBuilder.SingleTapeCompilation (offsetsOf revLookup Remap StatePath)
+open AutomataBuilder.RemapAbstraction (Indexed pathOfVec)
+open AutomataBuilder.RemapCodeGlue (RemapLinked)
 
 namespace AutomataBuilder.CompileTapesEnumeration
 
@@ -305,6 +308,78 @@ theorem exists_comboPairs_of_mem_combinations {all_tape_nos : Slice Std.U16}
     ∃ ps : List (Std.I64 × Std.U32),
       c = ComboTerms ps ∧ ComboPairs all_tape_nos overlaps ast g l ps :=
   exists_comboPairs_of_forall₂_aux l c hnd hinj (mem_combinations.mp hc)
+
+/-! ## §2b The entry side conditions, from the remap itself
+
+`build_transitions_for_product_loop2`'s own hypothesis is that `remap` *succeeds* on every
+whitelisted state path (`hvalid`, `remap r (Vec.deref sp) = ok (Ok (f sp))` — the compiler turns a
+failure into `remap_failure` and the caller's `ProductFill` is stated under `failure = none`).
+`RemapCodeGlue` turns that into the two side conditions the soundness direction above needs:
+`hinj` (`g` injective, §1b's hypothesis) and the closed form of `entryTerms`.  Nothing here is
+specific to the enumeration: this is the "the remap is a function of the path" fact.
+
+The one thing the remap does **not** give is `pathOfVec`'s injectivity (`RemapCodeGlue` §5), since
+the model path forgets `tape_no`; `hpv` is that obligation, and the enumeration's paths (one tape
+order) are what will discharge it. -/
+
+/-- `remap`'s value form as `loop2` needs it (`ComboLeafSpecs.remap_eq`, read backwards). -/
+theorem remapRes_of_remap {r : AutomataBuilder.ComboLeafSpecs.Remap}
+    {sp : alloc.vec.Vec automata.terms_multitape.MultiTapeState} {i : Std.U32}
+    (h : automata.multi_tape_builder.MultiTapeStatePathRemap.remap r
+        (alloc.vec.Vec.deref sp) = Result.ok (core.result.Result.Ok i)) :
+    AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref sp) = .Ok i := by
+  rw [AutomataBuilder.ComboLeafSpecs.remap_eq] at h
+  simpa using h
+
+/-- **`g` is injective on an entry's whitelisted state paths**, from `loop2`'s own `hvalid` (the
+remap succeeds on every path of the entry's set), `Indexed`, the halt/void exclusions, and
+`pathOfVec`'s injectivity.
+
+The hypotheses are exactly `build_transitions_for_product_loop2_spec`'s (`hvalid` there is stated
+over the entry's `BTreeSet` contents as `Vec`s), so this is the form a caller has to hand; a
+statement over the *contents* (`∀ x ∈ insertAll eqL [] …, g x = g y → x = y`) follows by taking
+the `Vec` witnesses of `x` and `y` — `insertAll_eqV_map` says the content list is the set's `val`s. -/
+theorem hinj_of_remapRes {r : AutomataBuilder.ComboLeafSpecs.Remap}
+    {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps}
+    {ast : MTSSet} {l : List (Std.I64 × MTSM)}
+    {f : alloc.vec.Vec automata.terms_multitape.MultiTapeState → Std.U32}
+    {g : List MState → Std.U32}
+    (hidx : Indexed r)
+    (hfg : ∀ sp : alloc.vec.Vec automata.terms_multitape.MultiTapeState, f sp = g sp.val)
+    (hvalid : ∀ p ∈ l,
+      ∀ sp : alloc.vec.Vec automata.terms_multitape.MultiTapeState,
+        sp.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+        automata.multi_tape_builder.MultiTapeStatePathRemap.remap r (alloc.vec.Vec.deref sp)
+          = Result.ok (core.result.Result.Ok (f sp)))
+    (hH : ∀ p ∈ l, ∀ sp : alloc.vec.Vec automata.terms_multitape.MultiTapeState,
+      sp.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref sp) = false)
+    (hV : ∀ p ∈ l, ∀ sp : alloc.vec.Vec automata.terms_multitape.MultiTapeState,
+      sp.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref sp) = false)
+    (hpv : ∀ sp sp' : alloc.vec.Vec automata.terms_multitape.MultiTapeState,
+      pathOfVec sp = pathOfVec sp' → sp = sp') :
+    ∀ p ∈ l, ∀ sp : alloc.vec.Vec automata.terms_multitape.MultiTapeState,
+      sp.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      ∀ sp' : alloc.vec.Vec automata.terms_multitape.MultiTapeState,
+        sp'.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+        g sp.val = g sp'.val → sp.val = sp'.val := by
+  intro p hp sp hsp sp' hsp' hz
+  have h1 : AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref sp) = .Ok (f sp) :=
+    remapRes_of_remap (hvalid p hp sp hsp)
+  have h2 : AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref sp') = .Ok (f sp') :=
+    remapRes_of_remap (hvalid p hp sp' hsp')
+  have hval : (f sp).val = (f sp').val := by
+    have h3 : f sp = g sp.val := hfg sp
+    have h4 : f sp' = g sp'.val := hfg sp'
+    rw [h3, h4, hz]
+  have hff : f sp = f sp' := Aeneas.Std.UScalar.val_eq_imp _ _ hval
+  rw [hff] at h1
+  have hsp'eq : sp = sp' :=
+    AutomataBuilder.RemapCodeGlue.remapRes_inj_of_pathOfVec hidx
+      (hH p hp sp hsp) (hV p hp sp hsp) (hH p hp sp' hsp') (hV p hp sp' hsp') h1 h2
+      (fun hpath => hpv sp sp' hpath)
+  rw [hsp'eq]
 
 /-! ## §3 Completeness: every choice of one path per binding is a combo of the product
 
