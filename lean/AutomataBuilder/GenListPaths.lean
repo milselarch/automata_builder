@@ -48,6 +48,19 @@ theorem genList_tape_no_eq (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
     · rw [if_neg ha] at hcs
       exact absurd hcs (by simp)
 
+/-- The tape numbers of a generated path, read at `U16.val` level — the form
+`OutputPathGlue`'s tape-order side condition (`htapes`) takes. -/
+theorem genList_tape_no_val_eq (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet) :
+    ∀ (tns : List Std.U16) (pfx : List MTState) {l : List MTState},
+      l ∈ genList mtsm overlaps ast tns pfx →
+      l.map (fun s => s.tape_no.val) =
+        pfx.map (fun s => s.tape_no.val) ++ tns.map (fun u => u.val) := by
+  intro tns pfx l hl
+  have h := genList_tape_no_eq mtsm overlaps ast tns pfx hl
+  have := congrArg (fun l => l.map (fun u : Std.U16 => u.val)) h
+  simpa only [List.map_map, Function.comp_def, List.map_append] using this
+
 /-- A generated path has one state per tape of the list. -/
 theorem genList_length_eq (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
     (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet) :
