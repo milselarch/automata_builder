@@ -595,7 +595,16 @@ rather than the remap, and are proved in that form elsewhere:
   states are whitelisted) and `StatesClosed`/`OverlapClosed` (the overlap relation is closed under
   the products' writes, at offset `0`);
 * `hqwf`/`hremap0` — `CompileTapesEnumeration` §2c (`hqwf_remap_of_comboPairs`): the forward
-  `remap` equation of the ids the enumeration hands over. -/
+  `remap` equation of the ids the enumeration hands over.
+
+`href` itself is assembled in `WhitelistContentSpecs` §8
+(`href_of_build_global_state_path_remap`): its five inputs to `href_of_genList_closed` are
+`WritesWhitelisted mtsm pw` and `HaltB`/`VoidB` of the reassigned path (all three produced by
+§6–§7 from `WritesBound pwm pw` — the combo's `pw` is a binding of the product writes map,
+`CompileTapesRefinement.WritesBound`, container half in `ProductWritesSpecs.mem_entries_of_get` —
+and the one semantic hypothesis `WhitelistContentSpecs.ProductStatesNe pwm`), plus the overlap
+side (`StatesClosed`/`OverlapClosed`), which is the content of the overlap analysis
+(`build_overlaps_fsm`/`insert_direct_overlap`/`apply_whitelist_loop*`, not specified yet). -/
 def ComboEnumeration (r : RemapC) (rep : RepIdx) (pw : WriteMap) (ρ : Remap)
     (tapes : TapeOrder) (products : List MProduct) (asg : Assignments)
     (P : MProduct) (l : List TermVec) : Prop :=

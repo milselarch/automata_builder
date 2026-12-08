@@ -37,6 +37,7 @@ import AutomataBuilder.OutputPathGlue
 import AutomataBuilder.TransitionProductSpecs
 import AutomataBuilder.TransitionProductKeys
 import AutomataBuilder.CompileTapesRefinement
+import AutomataBuilder.RemapInvariants
 
 set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 1000000
@@ -1123,5 +1124,49 @@ theorem outputPath_build_global_state_path_remap (hnext : IndexMapIterNextSpec) 
     exact htns (List.eq_nil_of_length_eq_zero (by simpa using hlen.symm))
   exact ⟨haltB_reassignedPath hw hstates' hnh,
     voidB_reassignedPath hw hstates' hnv (by rw [hd]; exact hnil)⟩
+
+
+/-! ## §8 `href`, end to end: only the overlap side is left open
+
+`href_of_genList_closed` (`RemapInvariants` §16) needs five things of the output path: the
+whitelist (`WritesWhitelisted`), the two closures of `allowed` (`StatesClosed`, `OverlapClosed`),
+and the two sentinel exclusions (`HaltB`/`VoidB` false).  §6–§7 supply all of them but the
+overlap side, from `WritesBound` (`WritesBound`) and the phase's own value.  This section
+composes the two so that the per-combo instance (`CompileTapesComboMatch` §4d′) has a single
+statement to consume — `href` for every generated path, after `build_global_state_path_remap`. -/
+
+/-- **`href` after the phase.**  For every path list the phase's states enumeration can produce,
+the reassigned output path has an id in the remap — given the container-level overlap closure and
+the input-side hypotheses of §7. -/
+theorem href_of_build_global_state_path_remap (hnext : IndexMapIterNextSpec) (pwm : PWM)
+    (pw : WriteMap) (hb : AutomataBuilder.CompileTapesRefinement.WritesBound pwm pw)
+    (hne : ProductStatesNe pwm) (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (tns : List Std.U16) (htns : tns ≠ [])
+    (hst : AutomataBuilder.OutputPathGlue.StatesClosed ast pw)
+    (hov : AutomataBuilder.OutputPathGlue.OverlapClosed overlaps pw)
+    (r : AutomataBuilder.RemapAbstraction.MP)
+    (hidx : AutomataBuilder.RemapAbstraction.Indexed r) :
+    Std.WP.dspec
+      (do let mtsm ← automata.tape_overlaps.MultiTapeStatesMap.new
+          let iter ← automata.product_writes_map.ProductWritesMap.iter pwm
+          automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
+            iter mtsm)
+      (fun mtsm =>
+        ∀ (sp : MPaths), sp.val.map (fun x => x.val) = genList mtsm overlaps ast tns [] →
+          AutomataBuilder.RemapInvariants.Covers r sp.val →
+          ∀ sp0 ∈ sp.val, ∃ u : Std.U32,
+            AutomataBuilder.ComboLeafSpecs.remapRes r
+              (alloc.vec.Vec.deref
+                (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw)) =
+                core.result.Result.Ok u ∧
+            (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw, u) ∈
+              r.tape_state_path_remap.entries) := by
+  refine Std.WP.dspec_mono
+    (outputPath_build_global_state_path_remap hnext pwm pw hb hne overlaps ast tns htns) ?_
+  intro mtsm ⟨hw, hsent⟩
+  intro sp hsp hcov sp0 hsp0
+  obtain ⟨hH, hV⟩ := hsent sp hsp sp0 hsp0
+  exact AutomataBuilder.RemapInvariants.href_of_genList_closed hidx hcov mtsm overlaps ast tns
+    hsp hw hst hov hsp0 hH hV
 
 end AutomataBuilder.WhitelistContentSpecs
