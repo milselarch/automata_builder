@@ -207,13 +207,14 @@ insertion path — the third one, next to `Indexed` and `RemapLinked`, and the o
 code path's positions with the model's `TapeOrder`.  It is stated here as `Taped` (a hypothesis of
 §7), not derived: nothing in `RemapSpecs`/`RemapContainerSpecs` describes the insertions yet. -/
 
-/-- Every stored path has the tape numbers `tns`, in order. -/
-def Taped (r : MP) (tns : List TapeNo) : Prop :=
-  ∀ kv ∈ r.tape_state_path_remap.entries, kv.1.val.map (fun s => s.tape_no.val) = tns
+/-- Every stored path has the tape numbers `tns` (`Std.U16`, i.e. the code's own tape numbers, so
+that `GenListPaths.states_eq_of_componentwise` applies), in order. -/
+def Taped (r : MP) (tns : List Std.U16) : Prop :=
+  ∀ kv ∈ r.tape_state_path_remap.entries, kv.1.val.map (fun s => s.tape_no) = tns
 
-theorem taped_of_mem {r : MP} {tns : List TapeNo} (h : Taped r tns)
+theorem taped_of_mem {r : MP} {tns : List Std.U16} (h : Taped r tns)
     {kv : MPV × Std.U32} (hkv : kv ∈ r.tape_state_path_remap.entries) :
-    kv.1.val.map (fun s => s.tape_no.val) = tns := h kv hkv
+    kv.1.val.map (fun s => s.tape_no) = tns := h kv hkv
 
 /-! ## §6 The model path of the `rev_lookup` result is the path the id denotes
 
@@ -257,7 +258,8 @@ reassigned path.  The conclusion is exactly `hout` of `emitsRuleOf_of_shape` —
 as a hypothesis and pins its *value*.
 
 §5 supplies `hV` for the enumeration's own ids (`ne_halt_void_of_remapRes` §4), and §5b's `Taped`
-supplies §2's tape-order side condition for the path `rev_lookup` returned. -/
+(plus `htape_nos`, that the remap's tape numbers are the automaton's tape order) supplies §2's
+tape-order side condition for the path `rev_lookup` returned. -/
 
 theorem hout_of_shape {r : MP} (hidx : Indexed r) (hlink : RemapLinked r)
     {q0 : Std.U32} {sp : MPV} {u : Std.U32} {pw : PWMap}
@@ -265,7 +267,8 @@ theorem hout_of_shape {r : MP} (hidx : Indexed r) (hlink : RemapLinked r)
     (hV : q0 ≠ automata.rule_generator.VOID_STATE)
     (hsp : revLookupRes r q0 = .Ok (some sp))
     (hid : q0.val = idOf (absRemap r) a0)
-    (htaped : Taped r tapes)
+    (htaped : Taped r r.tape_nos.val)
+    (htape_nos : r.tape_nos.val.map (fun u => u.val) = tapes)
     (hpw : ∀ s ∈ sp.val, ∃ w : Std.U32, lookupBy eqU16 s.tape_no pw.entries = some w ∧
       w.val = (writeOf writes s.tape_no.val).getD (lookupPath tapes a0 s.tape_no.val))
     (href : remapRes r
@@ -274,8 +277,11 @@ theorem hout_of_shape {r : MP} (hidx : Indexed r) (hlink : RemapLinked r)
     (hVg : VoidB (alloc.vec.Vec.deref (reassignedPath (alloc.vec.Vec.deref sp) pw)) = false) :
     u.val = idOf (absRemap r) (applyWritesToPath tapes a0 writes) := by
   have hpath : pathOfVec sp = a0 := pathOfVec_eq_of_idOf hidx hlink hV hsp hid
-  have htapes : sp.val.map (fun s => s.tape_no.val) = tapes :=
+  have htn16 : sp.val.map (fun s => s.tape_no) = r.tape_nos.val :=
     taped_of_mem htaped (mem_of_revLookupRes hlink hV hsp)
+  have htapes : sp.val.map (fun s => s.tape_no.val) = tapes := by
+    have h2 := congrArg (List.map (fun u : Std.U16 => u.val)) htn16
+    simpa only [List.map_map, Function.comp_def] using h2.trans htape_nos
   have htapes' : (alloc.vec.Vec.deref sp).val.map (fun s => s.tape_no.val) = tapes := by
     rw [deref_val]; exact htapes
   have hpw' : ∀ s ∈ (alloc.vec.Vec.deref sp).val, ∃ w : Std.U32,

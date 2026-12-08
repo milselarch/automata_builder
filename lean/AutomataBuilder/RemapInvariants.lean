@@ -1,0 +1,350 @@
+/-
+Residue 2's **invariants**: what the remap's insertion path has to maintain.
+
+The remap lemmas of `RemapCodeGlue`/`OutputPathGlue` are stated modulo three properties of
+`MultiTapeStatePathRemap`, and nothing in `RemapSpecs`/`RemapContainerSpecs` said anything about
+them until now:
+
+* `Indexed` (`RemapAbstraction` §3) — the forward entries carry the ids `2, 3, …` in order, the
+  stored paths are distinct and none is the empty path (the model's `HALT` sentinel);
+* `RemapLinked` (`RemapCodeGlue` §2) — the reverse container holds exactly the forward entries with
+  the pair swapped;
+* `Taped` (`OutputPathGlue` §5b) — every stored path has the remap's tape numbers, in order.
+
+`WF` bundles them, and this module proves that the classification step of
+`insert_overlap_path_loop` (`InsertOverlapPathSpecs.stepRemap`) preserves the bundle:
+
+* §1 `pathEq` decides equality of paths (so "fresh" means "not stored");
+* §2 the `IndexMap`/`HashMap` insert (`insertEq`) appends when the key is absent;
+* §3 the three containers after a normal insertion, entry by entry;
+* §4–§6 the preservation of `Indexed`, `RemapLinked` and `Taped` — the halt/void branches only
+  touch `halt_state_paths`/`void_state_paths`, so they preserve the bundle definitionally;
+* §7 `WF (stepRemap r path c)`, the loop's step.
+
+The one thing the step needs and this module does not prove is that the fresh counter *is*
+`entries.length + 2`: that is `remap_counter_end`'s value (`remap_counter_start + num_normal_remaps`
+with `remap_counter_start = 2`), which `InsertOverlapPathSpecs` deliberately leaves existential
+("the remap loop only has to store the counter it returns").  So `hc` below is that obligation,
+named.
+
+The non-emptiness/dotted-tape-order hypotheses of §7 are the *generated* paths' own properties:
+`GenListPaths.genList_length_eq` (a path of a non-empty tape list is non-empty) and
+`GenListPaths.genList_tape_no_val_eq`.
+-/
+import AutomataBuilder.OutputPathGlue
+import AutomataBuilder.InsertOverlapPathSpecs
+import AutomataBuilder.GenListPaths
+
+set_option linter.unusedSimpArgs false
+set_option linter.unusedVariables false
+set_option maxHeartbeats 1000000
+
+open Aeneas Aeneas.Std automata_builder
+open AutomataBuilder.MapSpecs
+open AutomataBuilder.IndexMapSpecs
+open AutomataBuilder.SingleTapeCompilation
+open AutomataBuilder.RemapAbstraction
+open AutomataBuilder.RemapContainerSpecs
+open AutomataBuilder.RemapCodeGlue (RemapLinked)
+open AutomataBuilder.OutputPathGlue (Taped)
+open AutomataBuilder.InsertOverlapPathSpecs
+
+namespace AutomataBuilder.RemapInvariants
+
+abbrev MP := automata.multi_tape_builder.MultiTapeStatePathRemap
+abbrev MPV := alloc.vec.Vec automata.terms_multitape.MultiTapeState
+abbrev MTState := automata.terms_multitape.MultiTapeState
+
+/-! ## §1 `pathEq` is path equality -/
+
+theorem pathEq_iff (a b : MPV) : pathEq a b = true ↔ a = b := by
+  rw [RemapContainerSpecs.pathEq, AutomataBuilder.KeyEqSpecs.eqList_mtState_iff]
+  exact ⟨fun h => alloc.vec.Vec.ext a b h, fun h => by rw [h]⟩
+
+/-! ## §2 `containsEq` and `insertEq` at the binding-list level -/
+
+theorem containsEq_eq_false {Q K V : Type _} (eq : Q → K → Bool) (q : Q)
+    (es : List (K × V)) : containsEq eq q es = false ↔ lookupEq eq q es = none := by
+  unfold containsEq
+  cases lookupEq eq q es <;> simp
+
+/-- An insert of an absent key appends. -/
+theorem insertEq_snd_of_lookupEq_none {K V : Type _} (eq : K → K → Bool) (k : K) (v : V) :
+    ∀ {es : List (K × V)}, lookupEq eq k es = none →
+      (insertEq eq k v es).2 = es ++ [(k, v)] := by
+  intro es
+  induction es with
+  | nil => intro _; rfl
+  | cons kv rest ih =>
+    intro h
+    obtain ⟨k', v'⟩ := kv
+    by_cases hq : eq k k' = true
+    · rw [lookupEq, if_pos hq] at h
+      exact absurd h (by simp)
+    · rw [lookupEq, if_neg hq] at h
+      have hqf : eq k k' = false := by
+        cases h' : eq k k' with
+        | false => rfl
+        | true => exact absurd h' hq
+      have hrec : (insertEq eq k v rest).2 = rest ++ [(k, v)] := ih h
+      rw [insertEq, hqf]
+      simpa using hrec
+
+/-- The `containsEq` form of the append lemma (`OutputPathGlue`'s and
+`InsertOverlapPathSpecs`'s freshness hypotheses are stated with `containsEq`). -/
+theorem insertEq_snd_of_not_contains {K V : Type _} (eq : K → K → Bool) (k : K) (v : V)
+    {es : List (K × V)} (h : containsEq eq k es = false) :
+    (insertEq eq k v es).2 = es ++ [(k, v)] :=
+  insertEq_snd_of_lookupEq_none eq k v ((containsEq_eq_false eq k es).mp h)
+
+/-! ## §3 The containers after a normal insertion -/
+
+theorem entries_normalRemap {r : MP} {path : MPV} {c : Std.U32}
+    (hfresh : containsEq pathEq path r.tape_state_path_remap.entries = false) :
+    (normalRemap r path c).tape_state_path_remap.entries
+      = r.tape_state_path_remap.entries ++ [(path, c)] := by
+  simp only [normalRemap]
+  exact insertEq_snd_of_not_contains pathEq path c hfresh
+
+theorem entryIds_normalRemap {r : MP} {path : MPV} {c : Std.U32}
+    (hfresh : containsEq pathEq path r.tape_state_path_remap.entries = false) :
+    entryIds (normalRemap r path c) = entryIds r ++ [c.val] := by
+  simp only [entryIds, entries_normalRemap hfresh, List.map_append, List.map_cons,
+    List.map_nil]
+
+theorem storedPaths_normalRemap {r : MP} {path : MPV} {c : Std.U32}
+    (hfresh : containsEq pathEq path r.tape_state_path_remap.entries = false) :
+    storedPaths (normalRemap r path c) = storedPaths r ++ [pathOfVec path] := by
+  simp only [storedPaths, entries_normalRemap hfresh, List.map_append, List.map_cons,
+    List.map_nil]
+
+/-! ## §4 `Indexed` after a normal insertion
+
+The ids of the stored entries stay `2, 3, …` because the new entry's counter is the next id
+(`hc`), the stored paths stay distinct because the inserted path is fresh as a *code* path and
+`Taped` turns a duplicate *model* path into a duplicate code path, and the `HALT` sentinel stays
+out because a generated path is non-empty. -/
+
+/-- The inserted path is not already stored, as a model path. -/
+theorem not_mem_storedPaths {r : MP} {path : MPV}
+    (hfresh : containsEq pathEq path r.tape_state_path_remap.entries = false)
+    (htns : path.val.map (fun s => s.tape_no) = r.tape_nos.val)
+    (htaped : Taped r r.tape_nos.val) :
+    pathOfVec path ∉ storedPaths r := by
+  intro hmem
+  simp only [storedPaths, List.mem_map] at hmem
+  obtain ⟨kv, hkv, hx'⟩ := hmem
+  have hcell : kv.1.val.map (fun s => s.tape_cell_state.val) =
+      path.val.map (fun s => s.tape_cell_state.val) := hx'
+  have htn : kv.1.val.map (fun s => s.tape_no) = path.val.map (fun s => s.tape_no) :=
+    (AutomataBuilder.OutputPathGlue.taped_of_mem htaped hkv).trans htns.symm
+  have hveq : kv.1.val = path.val :=
+    AutomataBuilder.GenListPaths.states_eq_of_componentwise htn hcell
+  have hveq' : kv.1 = path := alloc.vec.Vec.ext kv.1 path hveq
+  have hpeq : pathEq path kv.1 = true := by
+    rw [pathEq_iff, hveq']
+  have hne_none : lookupEq pathEq path r.tape_state_path_remap.entries ≠ none := by
+    intro hnone
+    have hfalse := (AutomataBuilder.RemapCodeGlue.lookupEq_none_iff pathEq path _).mp hnone kv hkv
+    rw [hpeq] at hfalse
+    exact absurd hfalse (by simp)
+  have hcne : containsEq pathEq path r.tape_state_path_remap.entries ≠ false :=
+    fun hf => hne_none ((containsEq_eq_false pathEq path _).mp hf)
+  exact hcne hfresh
+
+theorem indexed_normalRemap {r : MP} (h : Indexed r) {path : MPV} {c : Std.U32}
+    (hfresh : containsEq pathEq path r.tape_state_path_remap.entries = false)
+    (hne : path.val ≠ [])
+    (htns : path.val.map (fun s => s.tape_no) = r.tape_nos.val)
+    (htaped : Taped r r.tape_nos.val)
+    (hc : c.val = r.tape_state_path_remap.entries.length + 2) :
+    Indexed (normalRemap r path c) := by
+  have hins := entries_normalRemap (r := r) (path := path) (c := c) hfresh
+  refine ⟨h.start_eq, ?_, ?_, ?_⟩
+  · rw [entryIds_normalRemap hfresh, h.ids_eq, hins, List.length_append, List.length_cons,
+      List.length_nil, List.range_succ, List.map_append, hc]
+    simp
+  · rw [storedPaths_normalRemap hfresh]
+    rw [List.nodup_append]
+    refine ⟨h.paths_nodup, by simp, ?_⟩
+    intro a ha b hb
+    simp only [List.mem_singleton] at hb
+    subst hb
+    exact fun he => not_mem_storedPaths hfresh htns htaped (he ▸ ha)
+  · rw [storedPaths_normalRemap hfresh]
+    intro hmem
+    rcases List.mem_append.mp hmem with h' | h'
+    · exact h.sentinel_not_mem h'
+    · simp only [List.mem_singleton] at h'
+      refine hne ?_
+      have hmap : path.val.map (fun s => s.tape_cell_state.val) = [] := by
+        simpa only [AutomataBuilder.RemapAbstraction.pathOfVec] using h'.symm
+      exact List.map_eq_nil_iff.mp hmap
+
+/-! ## §5 The reverse container after a normal insertion
+
+`insert_overlap_path_loop`'s normal branch inserts `(path, c)` into the forward container *and*
+`(c, path)` into the reverse one (`RemapContainerSpecs.hashmap_insert_path`), which is exactly what
+`RemapLinked` asks for.  The reverse key `c` is absent because it is the largest id (`hc`) while the
+reverse keys are the forward ids (`2 … n+1`). -/
+
+/-- No reverse key reaches the fresh counter. -/
+theorem rev_key_lt {r : MP} (hidx : Indexed r) (hlink : RemapLinked r)
+    {kv : Std.U32 × MPV} (hkv : kv ∈ r.rev_state_path_remap.entries) :
+    kv.1.val < r.tape_state_path_remap.entries.length + 2 := by
+  rw [hlink.rev_entries] at hkv
+  simp only [List.mem_map] at hkv
+  obtain ⟨kv', hkv', he⟩ := hkv
+  have h1 : kv.1 = kv'.2 := by rw [← he]
+  have hmem : kv'.2.val ∈ entryIds r := List.mem_map.mpr ⟨kv', hkv', rfl⟩
+  rw [hidx.ids_eq] at hmem
+  obtain ⟨i, hi, hie⟩ := List.mem_map.mp hmem
+  have hi' : i < r.tape_state_path_remap.entries.length := List.mem_range.mp hi
+  rw [h1, ← hie]
+  omega
+
+theorem rev_entries_normalRemap {r : MP} (hidx : Indexed r) (hlink : RemapLinked r)
+    {path : MPV} {c : Std.U32}
+    (hfresh : containsEq pathEq path r.tape_state_path_remap.entries = false)
+    (hc : c.val = r.tape_state_path_remap.entries.length + 2) :
+    (normalRemap r path c).rev_state_path_remap.entries
+      = (normalRemap r path c).tape_state_path_remap.entries.map
+        (fun kv => (kv.2, kv.1)) := by
+  have hfwd := entries_normalRemap (r := r) (path := path) (c := c) hfresh
+  have hrevfresh : containsEq (fun a b : Std.U32 => decide (a = b)) c
+      r.rev_state_path_remap.entries = false := by
+    rw [containsEq_eq_false, AutomataBuilder.RemapCodeGlue.lookupEq_none_iff]
+    intro kv hkv
+    have hlt := rev_key_lt hidx hlink hkv
+    have hne : ¬ (c = kv.1) := by
+      intro he
+      rw [← hc] at hlt
+      rw [he] at hlt
+      omega
+    simp [hne]
+  have hrev := insertEq_snd_of_not_contains (fun a b : Std.U32 => decide (a = b)) c path
+    hrevfresh
+  rw [show (normalRemap r path c).rev_state_path_remap.entries
+      = r.rev_state_path_remap.entries ++ [(c, path)] from hrev]
+  rw [show (normalRemap r path c).tape_state_path_remap.entries
+      = r.tape_state_path_remap.entries ++ [(path, c)] from hfwd]
+  rw [List.map_append, ← hlink.rev_entries]
+  rfl
+
+/-! ## §6 The tape-order invariant, and the bundle
+
+The remap's three invariants, as one predicate: this is what every lemma of `RemapCodeGlue` and
+`OutputPathGlue` takes. -/
+
+structure WF (r : MP) : Prop extends RemapLinked r where
+  taped : Taped r r.tape_nos.val
+
+theorem taped_normalRemap {r : MP} {path : MPV} {c : Std.U32}
+    (h : Taped r r.tape_nos.val)
+    (hfresh : containsEq pathEq path r.tape_state_path_remap.entries = false)
+    (htns : path.val.map (fun s => s.tape_no) = r.tape_nos.val) :
+    Taped (normalRemap r path c) (normalRemap r path c).tape_nos.val := by
+  intro kv hkv
+  have hins := entries_normalRemap (r := r) (path := path) (c := c) hfresh
+  rw [show (normalRemap r path c).tape_state_path_remap.entries
+      = r.tape_state_path_remap.entries ++ [(path, c)] from hins] at hkv
+  rcases List.mem_append.mp hkv with hkv | hkv
+  · exact h kv hkv
+  · rcases List.mem_singleton.mp hkv with rfl
+    exact htns
+
+theorem wf_normalRemap {r : MP} (h : WF r) {path : MPV} {c : Std.U32}
+    (hfresh : containsEq pathEq path r.tape_state_path_remap.entries = false)
+    (hne : path.val ≠ [])
+    (htns : path.val.map (fun s => s.tape_no) = r.tape_nos.val)
+    (hc : c.val = r.tape_state_path_remap.entries.length + 2) :
+    WF (normalRemap r path c) :=
+  ⟨⟨indexed_normalRemap h.toRemapLinked.toIndexed hfresh hne htns h.taped hc,
+    rev_entries_normalRemap h.toRemapLinked.toIndexed h.toRemapLinked hfresh hc⟩,
+    taped_normalRemap h.taped hfresh htns⟩
+
+/-! ## §7 The classification step preserves the bundle -/
+
+theorem wf_haltRemap {r : MP} (h : WF r) (path : MPV) : WF (haltRemap r path) := by
+  refine ⟨⟨⟨?_, ?_, ?_, ?_⟩, ?_⟩, ?_⟩
+  · exact h.toRemapLinked.toIndexed.start_eq
+  · exact h.toRemapLinked.toIndexed.ids_eq
+  · exact h.toRemapLinked.toIndexed.paths_nodup
+  · exact h.toRemapLinked.toIndexed.sentinel_not_mem
+  · exact h.toRemapLinked.rev_entries
+  · exact h.taped
+
+theorem wf_voidRemap {r : MP} (h : WF r) (path : MPV) : WF (voidRemap r path) := by
+  refine ⟨⟨⟨?_, ?_, ?_, ?_⟩, ?_⟩, ?_⟩
+  · exact h.toRemapLinked.toIndexed.start_eq
+  · exact h.toRemapLinked.toIndexed.ids_eq
+  · exact h.toRemapLinked.toIndexed.paths_nodup
+  · exact h.toRemapLinked.toIndexed.sentinel_not_mem
+  · exact h.toRemapLinked.rev_entries
+  · exact h.taped
+
+/-- **The loop's step preserves the invariants** — `InsertOverlapPathSpecs.stepRemap`. -/
+theorem wf_stepRemap {r : MP} (h : WF r) {path : MPV} {c : Std.U32}
+    (hne : path.val ≠ [])
+    (htns : path.val.map (fun s => s.tape_no) = r.tape_nos.val)
+    (hc : c.val = r.tape_state_path_remap.entries.length + 2) :
+    WF (stepRemap r path c) := by
+  by_cases hb : containsEq pathEq path r.tape_state_path_remap.entries = true
+  · rw [stepRemap, ite_eq_left hb]
+    exact h
+  · have hf : containsEq pathEq path r.tape_state_path_remap.entries = false := by
+      cases h' : containsEq pathEq path r.tape_state_path_remap.entries with
+      | false => rfl
+      | true => exact absurd h' hb
+    rw [stepRemap, ite_eq_right hb]
+    by_cases hhalt : haltPath path = true
+    · rw [show applyClassify r path c = haltRemap r path from
+        congrArg Prod.snd (classify_apply_halt r path c hhalt)]
+      exact wf_haltRemap h path
+    · have hhalt' : haltPath path = false := by
+        cases h' : haltPath path with
+        | false => rfl
+        | true => exact absurd h' hhalt
+      by_cases hvoid : voidPath path = true
+      · rw [show applyClassify r path c = voidRemap r path from
+          congrArg Prod.snd (classify_apply_void r path c hhalt' hvoid)]
+        exact wf_voidRemap h path
+      · have hvoid' : voidPath path = false := by
+          cases h' : voidPath path with
+          | false => rfl
+          | true => exact absurd h' hvoid
+        rw [show applyClassify r path c = normalRemap r path c from
+          congrArg Prod.snd (classify_apply_normal r path c hhalt' hvoid')]
+        exact wf_normalRemap h hf hne htns hc
+
+/-! ## §8 The output-path capstone, at the bundle
+
+`OutputPathGlue.hout_of_shape` (§7 there) at `WF`: the two invariants it wants plus `htaped` are the
+bundle, so a caller that maintains `WF` only has to hand over the tape order. -/
+
+theorem hout_of_shape {r : MP} (h : WF r)
+    {q0 : Std.U32} {sp : MPV} {u : Std.U32}
+    {pw : alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global}
+    {tapes : TapeOrder} {a0 : StatePath}
+    {writes : List (TapeNo × CellState)}
+    (hV : q0 ≠ automata.rule_generator.VOID_STATE)
+    (hsp : AutomataBuilder.ComboLeafSpecs.revLookupRes r q0 = .Ok (some sp))
+    (hid : q0.val = idOf (absRemap r) a0)
+    (htape_nos : r.tape_nos.val.map (fun u => u.val) = tapes)
+    (hpw : ∀ s ∈ sp.val, ∃ w : Std.U32,
+      AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 s.tape_no pw.entries
+        = some w ∧
+      w.val = (writeOf writes s.tape_no.val).getD
+        (lookupPath tapes a0 s.tape_no.val))
+    (href : AutomataBuilder.ComboLeafSpecs.remapRes r
+      (alloc.vec.Vec.deref
+        (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp) pw)) = .Ok u)
+    (hHg : AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref
+      (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp) pw)) = false)
+    (hVg : AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref
+      (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp) pw)) = false) :
+    u.val = idOf (absRemap r) (applyWritesToPath tapes a0 writes) :=
+  AutomataBuilder.OutputPathGlue.hout_of_shape h.toRemapLinked.toIndexed h.toRemapLinked hV hsp
+    hid h.taped htape_nos hpw href hHg hVg
+
+end AutomataBuilder.RemapInvariants
