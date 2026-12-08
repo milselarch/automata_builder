@@ -37,11 +37,13 @@ open AutomataBuilder.GetStatesForTapeSpecs (insertAll)
 open AutomataBuilder.BuildRemapStatePathsSpecs (genList)
 open AutomataBuilder.RemapPositionStatePathsSpecs (mkTerm termEqB)
 open AutomataBuilder.CompileTapesComboMatch (ComboTerms)
+open AutomataBuilder.SingleTapeCompilation (offsetsOf)
 
 namespace AutomataBuilder.CompileTapesEnumeration
 
 abbrev MState := automata.terms_multitape.MultiTapeState
 abbrev Term := automata.terms.Term
+abbrev MProduct := AutomataBuilder.SingleTapeCompilation.MProduct
 
 def ComboPair (all_tape_nos : Slice Std.U16)
     (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
@@ -73,6 +75,43 @@ theorem comboPairs_offsets {all_tape_nos : Slice Std.U16}
 `entryTerms` may drop a path's term (a duplicate), but never a path: the fold only appends, and
 what it appends is a `mkTerm` image.  `mem_entryTerms` is the entry-level form used below, and it
 is what makes the *completeness* direction free of side conditions. -/
+
+/-- **The offset side of `hps`**: if the offset map's bindings are `offsetsOf P` (which is
+`TransitionProductKeys.keys_eq_offsetsOf` for `loop0`), a combo's pairs carry exactly
+`offsetsOf P` as their offsets, in order. -/
+theorem comboPairs_offsets_eq_offsetsOf {all_tape_nos : Slice Std.U16}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
+    {g : List MState → Std.U32} {l : List (Std.I64 × MTSM)}
+    {ps : List (Std.I64 × Std.U32)} {P : MProduct}
+    (h : ComboPairs all_tape_nos overlaps ast g l ps)
+    (hkeys : offsetsOf P = l.map (fun p => p.1.val)) :
+    ps.map (fun q => q.1.val) = offsetsOf P := by
+  rw [comboPairs_offsets h, hkeys]
+
+/-- Each pair comes from a binding of the offset map, carrying the remap id of one of that
+binding's whitelisted state paths. -/
+theorem comboPairs_exists_binding {all_tape_nos : Slice Std.U16}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
+    {g : List MState → Std.U32} :
+    ∀ (l : List (Std.I64 × MTSM)) (ps : List (Std.I64 × Std.U32)),
+      ComboPairs all_tape_nos overlaps ast g l ps →
+      ∀ q ∈ ps, ∃ p ∈ l, q.1 = p.1 ∧
+        ∃ sp ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []), q.2 = g sp := by
+  intro l
+  induction l with
+  | nil =>
+    intro ps h
+    cases h with
+    | nil => intro q hq; exact absurd hq (by simp)
+  | cons p0 l' ih =>
+    intro ps h q hq
+    cases h with
+    | cons h1 hrest =>
+      rename_i q0 ps'
+      rcases List.mem_cons.mp hq with rfl | hq'
+      · exact ⟨p0, List.mem_cons_self, h1⟩
+      · obtain ⟨p', hp', hq'⟩ := ih ps' hrest q hq'
+        exact ⟨p', List.mem_cons_of_mem p0 hp', hq'⟩
 
 /-- The fold keeps everything the accumulator had. -/
 theorem mem_addTermsV_acc (pos : Std.I64) (g : List MState → Std.U32) :
