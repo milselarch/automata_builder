@@ -39,7 +39,7 @@ open AutomataBuilder.GetStatesForTapeSpecs (insertAll)
 open AutomataBuilder.BuildRemapStatePathsSpecs (genList)
 open AutomataBuilder.RemapPositionStatePathsSpecs (mkTerm termEqB)
 open AutomataBuilder.CompileTapesComboMatch (ComboTerms)
-open AutomataBuilder.SingleTapeCompilation (offsetsOf revLookup Remap StatePath)
+open AutomataBuilder.SingleTapeCompilation (offsetsOf revLookup idOf Remap StatePath)
 open AutomataBuilder.RemapAbstraction (Indexed pathOfVec)
 open AutomataBuilder.RemapCodeGlue (RemapLinked remap_absRemap_of_remapRes
   revLookup_absRemap_of_remapRes remapRes_inj_of_pathOfVec)
@@ -399,6 +399,123 @@ theorem hinj_of_remapRes {r : AutomataBuilder.ComboLeafSpecs.Remap}
     AutomataBuilder.GenListPaths.genList_cellStates_inj p.2 overlaps ast all_tape_nos.val
       hgr hgr' hpath
   rw [hveq]
+
+/-! ## §2c `hqwf`: the code's `rev_lookup` succeeds on every id of a combo
+
+`emitsRuleOf_of_shape`'s `hqwf` asks, for each `(offset, id)` pair of the combo, that
+`rev_lookup` of the id finds *some* state path.  The pair's id is `g` of a whitelisted path
+(`comboPairs_exists_binding`); `RemapCodeGlue.revLookupRes_exists` turns the remap's success on
+that path into the lookup's success.  The only plumbing is turning the pair's id — a function of
+the path's *contents* — into a statement about the `Vec` the code sees, which is what
+`alloc.vec.Vec.from` is for. -/
+
+/-- A content-level path as the `Vec` the code would carry (`val` is the content list). -/
+theorem exists_vec_of_mem_genList {all_tape_nos : Slice Std.U16}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
+    {p : Std.I64 × MTSM} {sp : List MState}
+    (hsp : sp ∈ genList p.2 overlaps ast all_tape_nos.val []) :
+    ∃ v : alloc.vec.Vec MState, v.val = sp := by
+  have hlen : sp.length ≤ Std.Usize.max := by
+    rw [AutomataBuilder.GenListPaths.genList_length_eq p.2 overlaps ast all_tape_nos.val [] hsp]
+    simp only [List.length_nil, Nat.zero_add]
+    exact Slice.length_ineq all_tape_nos
+  exact ⟨alloc.vec.Vec.from sp hlen, alloc.vec.Vec.from_val sp hlen⟩
+
+/-- The `Vec` carrying a content-level path, with the remap's id of it: the plumbing both
+per-pair remap facts below need. -/
+theorem exists_vec_remapRes {r : AutomataBuilder.ComboLeafSpecs.Remap}
+    {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps}
+    {ast : MTSSet} {p : Std.I64 × MTSM} {sp : List MState}
+    {f : alloc.vec.Vec MState → Std.U32} {g : List MState → Std.U32}
+    (hsp : sp ∈ genList p.2 overlaps ast all_tape_nos.val [])
+    (hfg : ∀ v : alloc.vec.Vec MState, f v = g v.val)
+    (hvalid : ∀ v : alloc.vec.Vec MState,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap r (alloc.vec.Vec.deref v)
+        = Result.ok (core.result.Result.Ok (f v))) :
+    ∃ v : alloc.vec.Vec MState, v.val = sp ∧
+      AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref v) = .Ok (g sp) := by
+  obtain ⟨v, hv⟩ := exists_vec_of_mem_genList (p := p) hsp
+  refine ⟨v, hv, ?_⟩
+  have hmem : v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) := by
+    rw [hv]
+    exact (insertAll_mem_iff eqL eqL_iff [] _ sp).mpr (Or.inr hsp)
+  rw [remapRes_of_remap (hvalid v hmem), hfg v, hv]
+
+/-- **`hqwf` of `emitsRuleOf_of_shape`, from the enumeration**: every id of a combo resolves in the
+code's reverse map. -/
+theorem hqwf_of_comboPairs {r : AutomataBuilder.ComboLeafSpecs.Remap}
+    {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps}
+    {ast : MTSSet} {l : List (Std.I64 × MTSM)}
+    {f : alloc.vec.Vec MState → Std.U32} {g : List MState → Std.U32}
+    {ps : List (Std.I64 × Std.U32)}
+    (hlink : RemapLinked r)
+    (hfg : ∀ v : alloc.vec.Vec MState, f v = g v.val)
+    (hvalid : ∀ p ∈ l, ∀ v : alloc.vec.Vec MState,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap r (alloc.vec.Vec.deref v)
+        = Result.ok (core.result.Result.Ok (f v)))
+    (hH : ∀ p ∈ l, ∀ v : alloc.vec.Vec MState,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref v) = false)
+    (hV : ∀ p ∈ l, ∀ v : alloc.vec.Vec MState,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref v) = false)
+    (hpairs : ComboPairs all_tape_nos overlaps ast g l ps) :
+    ∀ q ∈ ps, ∃ sp' : alloc.vec.Vec MState,
+      AutomataBuilder.ComboLeafSpecs.revLookupRes r q.2 = .Ok (some sp') := by
+  intro q hq
+  obtain ⟨p, hp, -, sp, hsp, hqg⟩ := comboPairs_exists_binding l ps hpairs q hq
+  have hgr : sp ∈ genList p.2 overlaps ast all_tape_nos.val [] := by
+    rcases (insertAll_mem_iff eqL eqL_iff [] _ sp).mp hsp with h | h
+    · exact absurd h (by simp)
+    · exact h
+  obtain ⟨v, hv, hremap⟩ :=
+    exists_vec_remapRes (p := p) hgr hfg (fun v hv' => hvalid p hp v hv')
+  have hmem : v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) := by
+    rw [hv]
+    exact hsp
+  rw [← hqg] at hremap
+  exact AutomataBuilder.RemapCodeGlue.revLookupRes_exists hlink
+    (hH p hp v hmem) (hV p hp v hmem) hremap
+
+/-- **`hps`'s id side of `emitsRuleOf_of_shape`, from the enumeration**: the id of a combo's pair
+is the model's `idOf` of a state path the enumeration chose for that offset. -/
+theorem hps_idOf_of_comboPairs {r : AutomataBuilder.ComboLeafSpecs.Remap}
+    {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps}
+    {ast : MTSSet} {l : List (Std.I64 × MTSM)}
+    {f : alloc.vec.Vec MState → Std.U32} {g : List MState → Std.U32}
+    {ps : List (Std.I64 × Std.U32)}
+    (hidx : Indexed r)
+    (hfg : ∀ v : alloc.vec.Vec MState, f v = g v.val)
+    (hvalid : ∀ p ∈ l, ∀ v : alloc.vec.Vec MState,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap r (alloc.vec.Vec.deref v)
+        = Result.ok (core.result.Result.Ok (f v)))
+    (hH : ∀ p ∈ l, ∀ v : alloc.vec.Vec MState,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref v) = false)
+    (hV : ∀ p ∈ l, ∀ v : alloc.vec.Vec MState,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref v) = false)
+    (hpairs : ComboPairs all_tape_nos overlaps ast g l ps) :
+    ∀ q ∈ ps, ∃ (p : Std.I64 × MTSM) (v : alloc.vec.Vec MState),
+      p ∈ l ∧ v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) ∧
+      q.2.val = idOf (AutomataBuilder.RemapAbstraction.absRemap r) (pathOfVec v) := by
+  intro q hq
+  obtain ⟨p, hp, -, sp, hsp, hqg⟩ := comboPairs_exists_binding l ps hpairs q hq
+  have hgr : sp ∈ genList p.2 overlaps ast all_tape_nos.val [] := by
+    rcases (insertAll_mem_iff eqL eqL_iff [] _ sp).mp hsp with h | h
+    · exact absurd h (by simp)
+    · exact h
+  obtain ⟨v, hv, hremap⟩ :=
+    exists_vec_remapRes (p := p) hgr hfg (fun v hv' => hvalid p hp v hv')
+  have hmem : v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) := by
+    rw [hv]; exact hsp
+  refine ⟨p, v, hp, hmem, ?_⟩
+  rw [hqg]
+  exact (AutomataBuilder.RemapCodeGlue.idOf_absRemap_of_remapRes hidx
+    (hH p hp v hmem) (hV p hp v hmem) hremap).symm
 
 /-! ## §3 Completeness: every choice of one path per binding is a combo of the product
 
