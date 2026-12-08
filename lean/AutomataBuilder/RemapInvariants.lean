@@ -384,4 +384,87 @@ theorem hout_of_shape {r : MP} (h : WF r)
   AutomataBuilder.OutputPathGlue.hout_of_shape h.toRemapLinked.toIndexed h.toRemapLinked hV hsp
     hid h.taped htape_nos hpw href hHg hVg
 
+
+/-! ## §10 The fold
+
+`wf_stepRemap` is one insertion; `build_remap_states_loop_spec` walks a list through
+`InsertOverlapPathSpecs.RemapFold`.  The induction below carries the three hypotheses the step
+needs: the bundle at the current remap, every remaining path non-empty and of the remap's tape
+order, and the `u32` size bound `entries.length + ps.length + 2 ≤ U32.max` (the bound shrinks by
+one per step, which is what `remap_counter_end_eq`'s `hc` needs; `stepRemap` grows the entry list by
+at most one, so the bound is threaded). -/
+
+/-- An insert grows the binding list by at most one. -/
+theorem insertEq_snd_length {K V : Type _} (eq : K → K → Bool) (k : K) (v : V) :
+    ∀ {es : List (K × V)}, (insertEq eq k v es).2.length ≤ es.length + 1 := by
+  intro es
+  induction es with
+  | nil => simp [insertEq]
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    rw [insertEq]
+    split
+    · simp
+    · simp only [List.length_cons]
+      omega
+
+/-- A step grows the entry list by at most one (the halt/void branches leave it alone, the normal
+branch inserts one binding). -/
+theorem stepRemap_entries_length_le (m : MP) (path : MPV) (c : Std.U32) :
+    (stepRemap m path c).tape_state_path_remap.entries.length
+      ≤ m.tape_state_path_remap.entries.length + 1 := by
+  rw [stepRemap]
+  split
+  · simp
+  · by_cases hhalt : haltPath path = true
+    · rw [show applyClassify m path c = haltRemap m path from
+        congrArg Prod.snd (classify_apply_halt m path c hhalt)]
+      simp [haltRemap]
+    · have hhalt' : haltPath path = false := by
+        cases h' : haltPath path with
+        | false => rfl
+        | true => exact absurd h' hhalt
+      by_cases hvoid : voidPath path = true
+      · rw [show applyClassify m path c = voidRemap m path from
+          congrArg Prod.snd (classify_apply_void m path c hhalt' hvoid)]
+        simp [voidRemap]
+      · have hvoid' : voidPath path = false := by
+          cases h' : voidPath path with
+          | false => rfl
+          | true => exact absurd h' hvoid
+        rw [show applyClassify m path c = normalRemap m path c from
+          congrArg Prod.snd (classify_apply_normal m path c hhalt' hvoid')]
+        simp only [normalRemap]
+        have := insertEq_snd_length pathEq path c (es := m.tape_state_path_remap.entries)
+        omega
+
+/-- **The fold preserves the invariants**: the whole remap loop, not just one step. -/
+theorem wf_remapFold :
+    ∀ (m : MP) (ps : List MPV) (m' : MP), RemapFold m ps m' →
+      WF m →
+      (∀ p ∈ ps, p.val ≠ [] ∧ p.val.map (fun s => s.tape_no) = m.tape_nos.val) →
+      m.tape_state_path_remap.entries.length + ps.length + 2 ≤ Std.U32.max → WF m' := by
+  intro m ps m' h
+  induction h with
+  | nil m => intro hwf _ _; exact hwf
+  | cons m p ps c m' hcounter htail ih =>
+    intro hwf hall hbound
+    have hb : m.tape_state_path_remap.entries.length + 2 ≤ Std.U32.max := by
+      simp only [List.length_cons] at hbound
+      omega
+    obtain ⟨c', hc', hcv⟩ := remap_counter_end_eq hwf.toRemapLinked.toIndexed hb
+    rw [hcounter] at hc'
+    have hcc : c = c' := Result.ok_injective hc'
+    have hcv' : c.val = m.tape_state_path_remap.entries.length + 2 := by
+      rw [hcc]; exact hcv
+    have hp := hall p (by simp)
+    have hstep : WF (stepRemap m p c) := wf_stepRemap hwf hp.1 hp.2 hcv'
+    refine ih hstep ?_ ?_
+    · intro p' hp'
+      have h' := hall p' (by simp [hp'])
+      exact ⟨h'.1, by rw [stepRemap_tape_nos]; exact h'.2⟩
+    · have hle := stepRemap_entries_length_le m p c
+      simp only [List.length_cons] at hbound ⊢
+      omega
+
 end AutomataBuilder.RemapInvariants
