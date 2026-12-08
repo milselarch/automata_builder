@@ -467,4 +467,88 @@ theorem wf_remapFold :
       simp only [List.length_cons] at hbound ⊢
       omega
 
+
+/-! ## §11 The reverse lookup finds *this* path
+
+`RemapCodeGlue.revLookupRes_exists` (§4 there) gives a hit at *some* path; `hout_of_shape` (and the
+enumeration's `hsp`) needs the hit at the path the caller looked up.  That is free: `Indexed.ids_eq`
+makes the entries' ids consecutive, so two entries with the same id are the same entry, and the
+reverse container holds exactly one entry per id (`RemapLinked`) — the scan's answer is therefore
+determined, not merely defined. -/
+
+/-- The `lookupBy` witness (the `eq kv.1 k` orientation of `RemapCodeGlue.lookupEq_some_witness`). -/
+theorem lookupBy_some_witness {K V : Type _} (eq : K → K → Bool) (k : K) :
+    ∀ {es : List (K × V)} {v : V}, lookupBy eq k es = some v →
+      ∃ kv ∈ es, eq kv.1 k = true ∧ kv.2 = v := by
+  intro es
+  induction es with
+  | nil => intro v h; simp [lookupBy] at h
+  | cons kv rest ih =>
+    intro v h
+    simp only [lookupBy] at h
+    by_cases hc : eq kv.1 k = true
+    · rw [ite_eq_left hc] at h
+      exact ⟨kv, List.mem_cons_self, hc, Option.some.inj h⟩
+    · rw [ite_eq_right hc] at h
+      obtain ⟨kv', hkv', he, hv⟩ := ih h
+      exact ⟨kv', List.mem_cons_of_mem kv hkv', he, hv⟩
+
+/-- Under `Indexed`, two entries with the same id are equal. -/
+theorem entries_eq_of_id_eq {r : MP} (hidx : Indexed r) {kv kv' : MPV × Std.U32}
+    (hk : kv ∈ r.tape_state_path_remap.entries)
+    (hk' : kv' ∈ r.tape_state_path_remap.entries) (h : kv.2.val = kv'.2.val) : kv = kv' := by
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hk
+  obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hk'
+  have hi' : i < r.tape_state_path_remap.entries.length :=
+    (List.getElem?_eq_some_iff.mp hi).1
+  have hj' : j < r.tape_state_path_remap.entries.length :=
+    (List.getElem?_eq_some_iff.mp hj).1
+  have e1 : (entryIds r)[i]? = some kv.2.val := by
+    simp only [entryIds, List.getElem?_map, hi, Option.map_some]
+  have e2 : (entryIds r)[j]? = some kv'.2.val := by
+    simp only [entryIds, List.getElem?_map, hj, Option.map_some]
+  rw [hidx.ids_eq] at e1 e2
+  have h1 : i + 2 = kv.2.val := by
+    simpa [List.getElem?_map, List.getElem?_range, hi'] using e1
+  have h2 : j + 2 = kv'.2.val := by
+    simpa [List.getElem?_map, List.getElem?_range, hj'] using e2
+  have hij : i = j := by omega
+  subst hij
+  rw [hi] at hj
+  exact Option.some.inj hj
+
+/-- **The code's `rev_lookup` of a path's own id finds that path** — the `hsp` of
+`emitsRuleOf_of_shape`, at the path the enumeration looked up. -/
+theorem revLookupRes_of_remapRes {r : MP} (h : WF r) {sp : MPV} {i : Std.U32}
+    (hH : AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref sp) = false)
+    (hV : AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref sp) = false)
+    (hremap : AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref sp) = .Ok i) :
+    AutomataBuilder.ComboLeafSpecs.revLookupRes r i = .Ok (some sp) := by
+  obtain ⟨kv, hkv, hpaths, hid⟩ := AutomataBuilder.RemapCodeGlue.remapRes_witness hH hV hremap
+  have hidx := h.toRemapLinked.toIndexed
+  have hneH : ¬ i = automata.rule_generator.HALT_STATE := by
+    rw [← hid]; exact AutomataBuilder.RemapCodeGlue.ne_halt_of_mem hidx hkv
+  have hneV : ¬ i = automata.rule_generator.VOID_STATE := by
+    rw [← hid]; exact AutomataBuilder.RemapCodeGlue.ne_void_of_mem hidx hkv
+  have hmem : (i, kv.1) ∈ r.rev_state_path_remap.entries := by
+    rw [h.toRemapLinked.rev_entries]
+    exact List.mem_map.mpr ⟨kv, hkv, by rw [hid]⟩
+  obtain ⟨w, hw⟩ :=
+    AutomataBuilder.RemapCodeGlue.lookupBy_some_of_mem AutomataBuilder.MapSpecs.eqU32
+      AutomataBuilder.RemapCodeGlue.eqU32_true_iff hmem
+  obtain ⟨kv', hkv', he', hv'⟩ :=
+    lookupBy_some_witness AutomataBuilder.MapSpecs.eqU32 i hw
+  obtain ⟨kv'', hkv'', hswap⟩ := List.mem_map.mp (h.toRemapLinked.rev_entries ▸ hkv')
+  subst hswap
+  have hkey : kv''.2.val = kv.2.val := by
+    have h1 : kv''.2 = i :=
+      (AutomataBuilder.RemapCodeGlue.eqU32_true_iff kv''.2 i).mp he'
+    rw [h1, ← hid]
+  have hsame : kv'' = kv := entries_eq_of_id_eq hidx hkv'' hkv hkey
+  have hwp : w = kv.1 := by
+    rw [← hv', hsame]
+  have hsp : sp = kv.1 := alloc.vec.Vec.ext sp kv.1 hpaths
+  simp only [AutomataBuilder.ComboLeafSpecs.revLookupRes, hneH, hneV, if_false, hw, hwp, hsp]
+
+
 end AutomataBuilder.RemapInvariants
