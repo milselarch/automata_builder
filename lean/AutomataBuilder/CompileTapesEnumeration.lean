@@ -1,0 +1,279 @@
+/-
+The cartesian product, read one offset at a time: **which combos `specific_combos` holds**,
+in the enumeration's coordinates.
+
+`cartesian_product_eq` (`CompileTapesCombos` §3) gives the combos as `combinations` of the
+per-offset term lists; `build_transitions_for_product_loop2_spec` gives those lists as
+`l.map entryTerms`, one list per binding `p` of the offset → states map; `EntryTermsValueSpecs`
+gives `entryTerms` in closed form, one `mkTerm p.1 (g sp)` per whitelisted state path `sp`.
+
+This module states the two directions of that reading, in the form `emitsRuleOf_of_shape`
+(`CompileTapesComboMatch` §4d) consumes them:
+
+* **soundness** (`exists_comboPairs_of_mem_combinations`): a combo
+  of the product is `ComboTerms ps` for some `ps : List (Std.I64 × Std.U32)` of one
+  `(offset, id)` pair per offset binding, where the id is the remap id `g` of a whitelisted state
+  path of that binding and the offsets are the bindings' own, in order
+  (`comboPairs_offsets`) — i.e. exactly `hps`'s offset side once `loop0`'s keys are known, and one
+  witness path per offset for `hqwf`/`htest`;
+* **completeness** (`forall₂_comboTerms_of_comboPairs`, `mem_combinations_comboTerms`): every such
+  choice of one path per binding is a combo of the product.
+
+Both are pure list bookkeeping (`List.Forall₂` against `mem_combinations`); the *content* — that
+the choices are the product's whitelisted paths and that `g` is `idOf ρ` of the path an
+assignment `a` puts there — is residue 2/3, and is what the hypotheses below keep explicit.
+-/
+import AutomataBuilder.CompileTapesComboMatch
+import AutomataBuilder.EntryTermsValueSpecs
+
+set_option linter.unusedSimpArgs false
+set_option maxHeartbeats 1000000
+
+open Aeneas Aeneas.Std automata_builder
+open AutomataBuilder.CompileTapesRefinement
+open AutomataBuilder.CompileTapesCombos
+open AutomataBuilder.BuildTransitionsLoop2Specs (eqL entryTerms MTSSet MTSM)
+open AutomataBuilder.GetStatesForTapeSpecs (insertAll)
+open AutomataBuilder.BuildRemapStatePathsSpecs (genList)
+open AutomataBuilder.RemapPositionStatePathsSpecs (mkTerm termEqB)
+open AutomataBuilder.CompileTapesComboMatch (ComboTerms)
+
+namespace AutomataBuilder.CompileTapesEnumeration
+
+abbrev MState := automata.terms_multitape.MultiTapeState
+abbrev Term := automata.terms.Term
+
+def ComboPair (all_tape_nos : Slice Std.U16)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (g : List MState → Std.U32)
+    (p : Std.I64 × MTSM) (q : Std.I64 × Std.U32) : Prop :=
+  q.1 = p.1 ∧ ∃ sp ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []), q.2 = g sp
+
+def ComboPairs (all_tape_nos : Slice Std.U16)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (g : List MState → Std.U32) :
+    List (Std.I64 × MTSM) → List (Std.I64 × Std.U32) → Prop :=
+  List.Forall₂ (ComboPair all_tape_nos overlaps ast g)
+
+/-- The pairs carry their bindings' offsets, in order: `ComboPairs`'s offset side is the
+binding list's. -/
+theorem comboPairs_offsets {all_tape_nos : Slice Std.U16}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
+    {g : List MState → Std.U32}
+    {l : List (Std.I64 × MTSM)} {ps : List (Std.I64 × Std.U32)}
+    (h : ComboPairs all_tape_nos overlaps ast g l ps) :
+    ps.map (fun q => q.1.val) = l.map (fun p => p.1.val) := by
+  induction h with
+  | nil => rfl
+  | cons h1 _ ih =>
+    rw [List.map_cons, List.map_cons, h1.1, ih]
+
+/-! ## §1 The fold's terms include every path's term
+
+`entryTerms` may drop a path's term (a duplicate), but never a path: the fold only appends, and
+what it appends is a `mkTerm` image.  `mem_entryTerms` is the entry-level form used below, and it
+is what makes the *completeness* direction free of side conditions. -/
+
+/-- The fold keeps everything the accumulator had. -/
+theorem mem_addTermsV_acc (pos : Std.I64) (g : List MState → Std.U32) :
+    ∀ (acc : List Term) (ps : List (List MState)),
+      ∀ y ∈ acc, y ∈ AutomataBuilder.BuildTransitionsLoop2Specs.addTermsV pos g acc ps := by
+  intro acc ps
+  induction ps generalizing acc with
+  | nil => intro y hy; exact hy
+  | cons sp rest ih =>
+    intro y hy
+    rw [AutomataBuilder.BuildTransitionsLoop2Specs.addTermsV]
+    by_cases hc : acc.any (fun y => termEqB (mkTerm pos (g sp)) y) = true
+    · rw [if_pos hc]; exact ih acc y hy
+    · rw [if_neg hc]; exact ih _ y (List.mem_append_left _ hy)
+
+/-- A path of the list contributes a term with its position and state; since every accumulator
+element is itself a `mkTerm` image, that term is *literally* in the fold's result or in the
+accumulator. -/
+theorem mem_addTermsV_of_mem (pos : Std.I64) (g : List MState → Std.U32) :
+    ∀ (acc : List Term) (ps : List (List MState)) (sp : List MState),
+      (∀ y ∈ acc, ∃ (p : Std.I64) (v : Std.U32), y = mkTerm p v) →
+      sp ∈ ps →
+      mkTerm pos (g sp) ∈ AutomataBuilder.BuildTransitionsLoop2Specs.addTermsV pos g acc ps ∨
+        mkTerm pos (g sp) ∈ acc := by
+  intro acc ps
+  induction ps generalizing acc with
+  | nil => intro sp _ hsp; exact absurd hsp (by simp)
+  | cons sp0 rest ih =>
+    intro sp hacc hsp
+    rw [AutomataBuilder.BuildTransitionsLoop2Specs.addTermsV]
+    rcases List.mem_cons.mp hsp with hsp0 | hsp'
+    · subst hsp0
+      by_cases hc : acc.any (fun y => termEqB (mkTerm pos (g sp)) y) = true
+      · rw [if_pos hc]
+        obtain ⟨y, hy, hb⟩ := List.any_eq_true.mp hc
+        obtain ⟨p, v, rfl⟩ := hacc y hy
+        have hps := (AutomataBuilder.EntryTermsValueSpecs.termEqB_mkTerm_true).mp hb
+        have hpy : mkTerm p v = mkTerm pos (g sp) := by
+          simp only [mkTerm] at hps ⊢
+          rw [hps.1, hps.2]
+        exact Or.inr (hpy ▸ hy)
+      · rw [if_neg hc]
+        exact Or.inl (mem_addTermsV_acc pos g _ rest _ (by simp))
+    · have hacc' : ∀ y ∈ acc ++ [mkTerm pos (g sp0)], ∃ (p : Std.I64) (v : Std.U32), y = mkTerm p v := by
+        intro y hy
+        rcases List.mem_append.mp hy with hy | hy
+        · exact hacc y hy
+        · simp only [List.mem_singleton] at hy
+          exact ⟨pos, g sp0, hy⟩
+      by_cases hc : acc.any (fun y => termEqB (mkTerm pos (g sp0)) y) = true
+      · rw [if_pos hc]
+        exact ih acc sp hacc hsp'
+      · rw [if_neg hc]
+        rcases ih (acc ++ [mkTerm pos (g sp0)]) sp hacc' hsp' with h | h
+        · exact Or.inl h
+        · rcases List.mem_append.mp h with h'' | h''
+          · exact Or.inr h''
+          · simp only [List.mem_singleton] at h''
+            exact Or.inl (mem_addTermsV_acc pos g _ rest _ (by simp [h'']))
+
+/-- A whitelisted state path of a binding contributes its term to that binding's entry list. -/
+theorem mem_entryTerms {all_tape_nos : Slice Std.U16}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
+    {g : List MState → Std.U32} {p : Std.I64 × MTSM}
+    {sp : List MState}
+    (hsp : sp ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val [])) :
+    mkTerm p.1 (g sp) ∈ entryTerms all_tape_nos overlaps ast g p := by
+  unfold entryTerms
+  rcases mem_addTermsV_of_mem p.1 g [] _ sp (by simp) hsp with h | h
+  · exact h
+  · exact absurd h (by simp)
+
+
+/-! ## §2 Soundness: a combo of the product is one path per offset binding
+
+The entry lists are `entryTerms` in closed form (`EntryTermsValueSpecs.entryTerms_eq`, under the
+two side conditions the enumeration inherits: the path list is `Nodup`, the id is injective), so
+each item of a combo is `mkTerm p.1 (g sp)` for a whitelisted path `sp` of its binding. -/
+
+theorem entryTerms_closed {all_tape_nos : Slice Std.U16}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
+    {g : List MState → Std.U32} {p : Std.I64 × MTSM}
+    (hnd : (insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val [])).Nodup)
+    (hinj : ∀ sp ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []),
+      ∀ sp' ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []),
+        g sp = g sp' → sp = sp') :
+    entryTerms all_tape_nos overlaps ast g p =
+      (insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val [])).map
+        (fun sp => mkTerm p.1 (g sp)) :=
+  AutomataBuilder.EntryTermsValueSpecs.entryTerms_eq all_tape_nos overlaps ast g p hnd hinj
+
+theorem exists_comboPairs_of_mem_entryTerms {all_tape_nos : Slice Std.U16}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
+    {g : List MState → Std.U32} {p : Std.I64 × MTSM} {i : Term}
+    (hnd : (insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val [])).Nodup)
+    (hinj : ∀ sp ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []),
+      ∀ sp' ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []),
+        g sp = g sp' → sp = sp')
+    (hi : i ∈ entryTerms all_tape_nos overlaps ast g p) :
+    ∃ sp ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []),
+      i = mkTerm p.1 (g sp) := by
+  rw [entryTerms_closed hnd hinj] at hi
+  obtain ⟨sp, hsp, hval⟩ := List.mem_map.mp hi
+  exact ⟨sp, hsp, hval.symm⟩
+
+theorem exists_comboPairs_of_forall₂_aux {all_tape_nos : Slice Std.U16}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
+    {g : List MState → Std.U32} :
+    ∀ (l : List (Std.I64 × MTSM)) (c : List Term),
+      (∀ p ∈ l, (insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val [])).Nodup) →
+      (∀ p ∈ l, ∀ sp ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []),
+        ∀ sp' ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []),
+          g sp = g sp' → sp = sp') →
+      List.Forall₂ (fun i s => i ∈ s) c (l.map (entryTerms all_tape_nos overlaps ast g)) →
+      ∃ ps : List (Std.I64 × Std.U32),
+        c = ComboTerms ps ∧ ComboPairs all_tape_nos overlaps ast g l ps := by
+  intro l
+  induction l with
+  | nil =>
+    intro c _ _ h
+    have hnil : c = [] := by
+      cases h with
+      | nil => rfl
+    refine ⟨[], ?_, List.Forall₂.nil⟩
+    rw [hnil]
+    rfl
+  | cons p0 l' ih =>
+    intro c hnd hinj h
+    rw [List.map_cons] at h
+    cases h with
+    | cons hi hrest =>
+      rename_i i c'
+      obtain ⟨sp, hsp, hval⟩ :=
+        exists_comboPairs_of_mem_entryTerms (p := p0) (hnd p0 (by simp))
+          (fun sp hsp sp' hsp' he => hinj p0 (by simp) sp hsp sp' hsp' he) hi
+      obtain ⟨ps, hc, hpairs⟩ :=
+        ih c' (fun p hp => hnd p (List.mem_cons_of_mem p0 hp))
+          (fun p hp sp hsp sp' hsp' he =>
+            hinj p (List.mem_cons_of_mem p0 hp) sp hsp sp' hsp' he) hrest
+      refine ⟨(p0.1, g sp) :: ps, ?_, List.Forall₂.cons ?_ hpairs⟩
+      · rw [hc, hval]
+        rfl
+      · exact ⟨rfl, sp, hsp, rfl⟩
+
+/-- **Soundness, from the product**: a combo of `combinations` of the per-offset term lists is
+`ComboTerms` of one `(offset, id)` pair per offset binding, each id being the remap id of a
+whitelisted state path of that binding. -/
+theorem exists_comboPairs_of_mem_combinations {all_tape_nos : Slice Std.U16}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
+    {g : List MState → Std.U32} {l : List (Std.I64 × MTSM)} {c : List Term}
+    (hnd : ∀ p ∈ l, (insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val [])).Nodup)
+    (hinj : ∀ p ∈ l, ∀ sp ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []),
+      ∀ sp' ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []),
+        g sp = g sp' → sp = sp')
+    (hc : c ∈ combinations (l.map (entryTerms all_tape_nos overlaps ast g))) :
+    ∃ ps : List (Std.I64 × Std.U32),
+      c = ComboTerms ps ∧ ComboPairs all_tape_nos overlaps ast g l ps :=
+  exists_comboPairs_of_forall₂_aux l c hnd hinj (mem_combinations.mp hc)
+
+/-! ## §3 Completeness: every choice of one path per binding is a combo of the product
+
+This direction needs no side condition: `entryTerms` may well have deduplicated, but a
+whitelisted path's term is in its entry's list either way (`mem_entryTerms`). -/
+
+/-- `ComboTerms` at a cons (definitional). -/
+theorem ComboTerms_cons (q : Std.I64 × Std.U32) (ps : List (Std.I64 × Std.U32)) :
+    ComboTerms (q :: ps) = mkTerm q.1 q.2 :: ComboTerms ps := rfl
+
+theorem forall₂_comboTerms_of_comboPairs {all_tape_nos : Slice Std.U16}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
+    {g : List MState → Std.U32} :
+    ∀ {l : List (Std.I64 × MTSM)} {ps : List (Std.I64 × Std.U32)},
+      ComboPairs all_tape_nos overlaps ast g l ps →
+      List.Forall₂ (fun i s => i ∈ s) (ComboTerms ps)
+        (l.map (entryTerms all_tape_nos overlaps ast g)) := by
+  intro l ps h
+  induction h with
+  | nil => exact List.Forall₂.nil
+  | cons h1 _ ih =>
+    rw [ComboTerms_cons, List.map_cons]
+    refine List.Forall₂.cons ?_ ih
+    obtain ⟨hq1, sp, hsp, hq2⟩ := h1
+    rw [hq1, hq2]
+    exact mem_entryTerms hsp
+
+/-- **Completeness, into the product**: a choice of one whitelisted path per offset binding is a
+combo of `combinations` of the per-offset term lists. -/
+theorem mem_combinations_comboTerms {all_tape_nos : Slice Std.U16}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
+    {g : List MState → Std.U32} {l : List (Std.I64 × MTSM)}
+    {ps : List (Std.I64 × Std.U32)}
+    (h : ComboPairs all_tape_nos overlaps ast g l ps) :
+    ComboTerms ps ∈ combinations (l.map (entryTerms all_tape_nos overlaps ast g)) :=
+  mem_combinations.mpr (forall₂_comboTerms_of_comboPairs h)
+
+/-- The combos of the product have as many terms as the offset map has entries. -/
+theorem length_comboTerms {all_tape_nos : Slice Std.U16}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
+    {g : List MState → Std.U32} {l : List (Std.I64 × MTSM)} {c : List Term}
+    (hc : c ∈ combinations (l.map (entryTerms all_tape_nos overlaps ast g))) :
+    c.length = l.length := by
+  rw [combinations_mem_length hc, List.length_map]
+
+end AutomataBuilder.CompileTapesEnumeration
