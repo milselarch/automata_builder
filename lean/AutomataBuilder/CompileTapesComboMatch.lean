@@ -51,6 +51,7 @@ import AutomataBuilder.RemapAbstraction
 import AutomataBuilder.RemapPositionStatePathsSpecs
 import AutomataBuilder.BuildTransitionsLoop2Specs
 import AutomataBuilder.EntryTermsValueSpecs
+import AutomataBuilder.RemapInvariants
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -502,6 +503,53 @@ theorem emitsRuleOf_of_shape {r : RemapC} {rep : RepIdx} {pw : WriteMap} {ts : T
   · rw [hts]; exact hremap
   · exact isRepr_of_comboWellFormed hwf (by rw [hts]; exact hremap)
 
+/-! ## §4d′ The same, with `rev_lookup` eliminated
+
+`hsp`/`hqwf` (§4d) are stated about the code's `rev_lookup`; what `loop2` computes per binding is
+the *forward* direction — the id of a whitelisted path is `(remap r sp).val`.  `RemapInvariants`
+§11 turns one into the other (under `Indexed` + `RemapLinked` the reverse scan's answer is
+determined, so it finds the very path that was looked up), so this variant takes the forward facts
+plus `WF r` and drops `hsp`.
+
+`HaltB`/`VoidB` are asked for explicitly and are genuinely needed: `remapRes` answers a halt path
+with `HALT_STATE` *before* any lookup, and `revLookupRes r HALT_STATE = .Ok none`, so a combo whose
+offset path is a halt path is not covered by this shape at all — that is `app_eq_halt`'s branch
+(§3), not an enumeration of normal rules. -/
+
+theorem emitsRuleOf_of_shape_remap {r : RemapC} {rep : RepIdx} {pw : WriteMap} {ts : TermSlice}
+    {ρ : Remap} {tapes : TapeOrder} {P : MProduct} {a : Pos → StatePath}
+    {ps : List (Std.I64 × Std.U32)} {q0 : Std.I64 × Std.U32} {sp : MStateVec} {u : Std.U32}
+    (hwfr : AutomataBuilder.RemapInvariants.WF r)
+    (hts : ts.val = ComboTerms ps)
+    (hps : ps.map (fun q => (q.1.val, q.2.val)) =
+      (offsetsOf P).map (fun o => (o, idOf ρ (a o))))
+    (hzero : (0 : Pos) ∈ offsetsOf P)
+    (hq0mem : q0 ∈ ps) (hq0v : q0.1.val = 0)
+    (hqwf : ∀ q ∈ ps, ∃ sp' : MStateVec,
+      AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref sp') = false ∧
+        AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref sp') = false ∧
+        AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref sp') = .Ok q.2)
+    (hH0 : AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref sp) = false)
+    (hV0 : AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref sp) = false)
+    (hremap0 : AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref sp) = .Ok q0.2)
+    (hwf : ComboWellFormed r rep ts)
+    (href : AutomataBuilder.ComboLeafSpecs.remapRes r
+      (alloc.vec.Vec.deref (reassignedPath (alloc.vec.Vec.deref sp) pw)) = .Ok u)
+    (hout : u.val = idOf ρ (applyWritesToPath tapes (a 0) P.writes))
+    (hres : ∀ o ∈ offsetsOf P, revLookup ρ (idOf ρ (a o)) = some (a o))
+    (hresout : revLookup ρ (idOf ρ (applyWritesToPath tapes (a 0) P.writes)) =
+      some (applyWritesToPath tapes (a 0) P.writes))
+    (htest : P.terms.all
+      (fun t => decide (lookupPath tapes (a t.offset) t.tape = t.state)) = true) :
+    EmitsRuleOf r rep pw ρ tapes P ts a :=
+  emitsRuleOf_of_shape hts hps hzero hq0mem hq0v
+    (fun q hq => by
+      obtain ⟨sp', hH, hV, hr⟩ := hqwf q hq
+      exact ⟨sp', AutomataBuilder.RemapInvariants.revLookupRes_of_remapRes hwfr hH hV hr⟩)
+    hwf
+    (AutomataBuilder.RemapInvariants.revLookupRes_of_remapRes hwfr hH0 hV0 hremap0)
+    href hout hres hresout htest
+
 /-! ## §4e `entryTerms` is `ComboTerms` of the per-offset pairs
 
 `BuildTransitionsLoop2Specs.entryTerms` is the loop's per-binding value on path *contents*;
@@ -548,7 +596,8 @@ def ComboEnumeration (r : RemapC) (rep : RepIdx) (pw : WriteMap) (ρ : Remap)
 
 /-- **Residue 1c, reduced to the enumeration of `specific_combos`.**  Each `EmitsRuleOf`
 instance is produced by `emitsRuleOf_of_shape` (§4d), whose hypotheses are the per-combo value
-facts about the enumerated terms. -/
+facts about the enumerated terms; §4d' is the form to use, since it replaces the two `rev_lookup`
+hypotheses by the forward `remap` equations `loop2` actually computes. -/
 theorem comboRulesMatch_of_enumeration {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     {ρ : Remap} {tapes : TapeOrder} {products : List MProduct} {asg : Assignments}
     {P : MProduct} {l : List TermVec}
