@@ -23,7 +23,15 @@ them until now:
 * §8 the step's counter hypothesis `hc` is not free: `remap_counter_end`'s value is
   `entries.length + 2` (`remap_counter_start + num_normal_remaps`, which `InsertOverlapPathSpecs`
   deliberately leaves existential), under the `u32` size bound;
-* §9 the assembled output-path fact (`OutputPathGlue.hout_of_shape`) at the bundle.
+* §9 the assembled output-path fact (`OutputPathGlue.hout_of_shape`) at the bundle;
+* §10 the **fold**: `RemapFold` (the remap-states loop) preserves the bundle, so `WF` is a property
+  of the loop's output rather than a per-step hypothesis;
+* §11 the reverse scan's answer is *determined* under `WF` — `revLookupRes r i` finds the very path
+  whose `remapRes` is `i`, not merely some path (`RemapCodeGlue` §4 only knew the latter);
+* §12 a *stored* path's `remapRes` is its id, plus the finding that the **reassigned** (output) path
+  is not among the paths `build_remap_states` inserts — `href` is an extra obligation;
+* §13 the initial remap (`new`) is `WF`: the empty-bundle check, modulo the caller's knowledge that
+  `Vec::from`'s conversion succeeds (it is an axiom of `FunsExternal`).
 
 The non-emptiness/tape-order hypotheses of §7 are the *generated* paths' own properties:
 `GenListPaths.genList_length_eq` (a path of a non-empty tape list is non-empty) and
@@ -631,6 +639,38 @@ theorem remapRes_of_mem {r : MP} (hidx : Indexed r) {kv : MPV × Std.U32}
   have hwv : w = kv.2 := by rw [← hv, hsame]
   simp only [AutomataBuilder.ComboLeafSpecs.remapRes]
   rw [if_neg (by rw [hH]; simp), if_neg (by rw [hV]; simp), hw, hwv]
+
+
+
+/-! ## §13 The initial remap is `WF`
+
+`WF` says nothing about `new`'s four containers beyond "the two maps are empty", and that part is
+`rfl`-level: `IndexMap::new`/`HashMap::new` are literally `Result.ok { entries := [] }`
+(`FunsExternal`) and `MultiTapeStatePathRemap::new` packs them into `remapOf`.  So §13 is the shape
+lemma to apply at `new`'s call site (`remapOf v start bs bs im hm`, i.e. the same set for
+`void_state_paths`/`halt_state_paths`, which `WF` ignores).
+
+What it deliberately does *not* cover is that `new` **succeeds**: its first step is
+`Vec.Insts.CoreConvertFromShared0Slice.from`, an axiom of `FunsExternal`, so "the conversion does not
+fail" is a caller-level fact about the generated code, not something `WF` can supply.  Together with
+§10 and `GenListPaths.genList_length_eq`/`genList_tape_no_val_eq` this is everything needed for
+`build_remap_states_loop`'s output to be `WF` (the size bound is the caller's, from `genList`'s
+length). -/
+
+theorem wf_remapOf (v : alloc.vec.Vec Std.U16) (start : Std.U32) (hstart : start.val = 2)
+    (bs : alloc.collections.btree.set.BTreeSet MPV alloc.alloc.Global)
+    (im : indexmap.map.IndexMap MPV Std.U32 std.hash.random.RandomState)
+    (hm : std.collections.hash.map.HashMap Std.U32 MPV std.hash.random.RandomState
+      alloc.alloc.Global)
+    (him : im.entries = []) (hhm : hm.entries = []) :
+    WF (remapOf v start bs bs im hm) := by
+  refine ⟨⟨⟨hstart, ?_, ?_, ?_⟩, ?_⟩, ?_⟩
+  · simp only [entryIds, remapOf, him, List.map_nil, List.length_nil, List.range_zero]
+  · simp only [storedPaths, remapOf, him, List.map_nil, List.nodup_nil]
+  · simp only [storedPaths, remapOf, him, List.map_nil, List.not_mem_nil, not_false_eq_true]
+  · simp only [remapOf, him, hhm, List.map_nil]
+  · intro kv hkv
+    simp only [remapOf, him, List.not_mem_nil] at hkv
 
 
 end AutomataBuilder.RemapInvariants
