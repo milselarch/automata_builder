@@ -1169,4 +1169,70 @@ theorem href_of_build_global_state_path_remap (hnext : IndexMapIterNextSpec) (pw
   exact AutomataBuilder.RemapInvariants.href_of_genList_closed hidx hcov mtsm overlaps ast tns
     hsp hw hst hov hsp0 hH hV
 
+
+/-! ## §9 `StatesClosed`, reduced to the overlap container
+
+`OutputPathGlue.StatesClosed ast pw` is stated about the *state set* `ast` that
+`TapeOverlaps::get_states_for_tape` returns.  `GetStatesForTapeSpecs.get_states_for_tape_spec`
+pins that set exactly (`x ∈ ast ↔ x.tape_no = tn ∧ x is a key of the overlap relation`), so the
+statement has a container-level equivalent: **the overlap relation's keys are closed under the
+products' writes**.  That is the form the overlap analysis (`build_overlaps_fsm`,
+`insert_direct_overlap`, `apply_whitelist_loop*`) has to establish; those loops are not specified
+yet. -/
+
+abbrev OffMap := alloc.collections.btree.map.BTreeMap Std.I64 MTSSet alloc.alloc.Global
+
+/-- **`StatesClosed` from the overlap list.**  If every state that is a key of the overlap relation
+stays a key after the reassignment, then `get_states_for_tape`'s set is closed. -/
+theorem statesClosed_of_get_states_for_tape {overlaps : automata.tape_overlaps.TapeOverlaps}
+    (tn : Std.U16) {ast : MTSSet} {pw : WriteMap}
+    (hast : automata.tape_overlaps.TapeOverlaps.get_states_for_tape overlaps tn = Result.ok ast)
+    (hkey : ∀ s : MTState, (∃ v : OffMap, (s, v) ∈ overlaps.overlaps.entries) →
+      ∃ v' : OffMap,
+        (AutomataBuilder.ComboLeafSpecs.reassignState pw s, v') ∈ overlaps.overlaps.entries) :
+    AutomataBuilder.OutputPathGlue.StatesClosed ast pw := by
+  obtain ⟨s', hs', hmem⟩ :=
+    AutomataBuilder.GetStatesForTapeSpecs.get_states_for_tape_spec overlaps tn
+  have hasteq : ast = s' := by
+    rw [hast] at hs'
+    exact Result.ok_injective hs'
+  intro s hs
+  rw [hasteq] at hs ⊢
+  rw [AutomataBuilder.BuildRemapStatePathsSpecs.memB_iff] at hs ⊢
+  obtain ⟨htn, v, hv⟩ := (hmem s).mp hs
+  obtain ⟨v', hv'⟩ := hkey s ⟨v, hv⟩
+  exact (hmem _).mpr ⟨by rw [AutomataBuilder.OutputPathGlue.reassignState_tape_no, htn], v', hv'⟩
+
+/-- **`href` with the overlap side in container form**: `StatesClosed` replaced by "the overlap
+relation's keys are closed under the writes" (§9), so the only open inputs of `href` are that key
+closure and `OutputPathGlue.OverlapClosed` (the offset-`0` slot closure). -/
+theorem href_of_build_global_state_path_remap_keys (hnext : IndexMapIterNextSpec) (pwm : PWM)
+    (pw : WriteMap) (hb : AutomataBuilder.CompileTapesRefinement.WritesBound pwm pw)
+    (hne : ProductStatesNe pwm) (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (tns : List Std.U16) (htns : tns ≠ []) (tn : Std.U16)
+    (hast : automata.tape_overlaps.TapeOverlaps.get_states_for_tape overlaps tn = Result.ok ast)
+    (hkey : ∀ s : MTState, (∃ v : OffMap, (s, v) ∈ overlaps.overlaps.entries) →
+      ∃ v' : OffMap,
+        (AutomataBuilder.ComboLeafSpecs.reassignState pw s, v') ∈ overlaps.overlaps.entries)
+    (hov : AutomataBuilder.OutputPathGlue.OverlapClosed overlaps pw)
+    (r : AutomataBuilder.RemapAbstraction.MP)
+    (hidx : AutomataBuilder.RemapAbstraction.Indexed r) :
+    Std.WP.dspec
+      (do let mtsm ← automata.tape_overlaps.MultiTapeStatesMap.new
+          let iter ← automata.product_writes_map.ProductWritesMap.iter pwm
+          automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
+            iter mtsm)
+      (fun mtsm =>
+        ∀ (sp : MPaths), sp.val.map (fun x => x.val) = genList mtsm overlaps ast tns [] →
+          AutomataBuilder.RemapInvariants.Covers r sp.val →
+          ∀ sp0 ∈ sp.val, ∃ u : Std.U32,
+            AutomataBuilder.ComboLeafSpecs.remapRes r
+              (alloc.vec.Vec.deref
+                (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw)) =
+                core.result.Result.Ok u ∧
+            (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw, u) ∈
+              r.tape_state_path_remap.entries) :=
+  href_of_build_global_state_path_remap hnext pwm pw hb hne overlaps ast tns htns
+    (statesClosed_of_get_states_for_tape tn hast hkey) hov r hidx
+
 end AutomataBuilder.WhitelistContentSpecs
