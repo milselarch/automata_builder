@@ -50,6 +50,7 @@ import AutomataBuilder.CompileTapesCombos
 import AutomataBuilder.RemapAbstraction
 import AutomataBuilder.RemapPositionStatePathsSpecs
 import AutomataBuilder.BuildTransitionsLoop2Specs
+import AutomataBuilder.EntryTermsValueSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -60,6 +61,9 @@ open AutomataBuilder.CompileTapesRefinement
 open AutomataBuilder.SingleTapeCompilation
 open AutomataBuilder.ComboAppSpecs
 open AutomataBuilder.CompileTapesCombos
+open AutomataBuilder.BuildTransitionsLoop2Specs (eqL entryTerms)
+open AutomataBuilder.GetStatesForTapeSpecs (insertAll)
+open AutomataBuilder.BuildRemapStatePathsSpecs (genList)
 
 -- `0#i64`/`1#usize`-style literals embed a `decide (…)` proof; same block as
 -- `CompileTapesCombos` (it must come *after* the `open`s).
@@ -79,6 +83,8 @@ abbrev RepIdx := automata.multi_tape_builder.RepresentabilityIndex
 abbrev MProduct := AutomataBuilder.SingleTapeCompilation.MProduct
 abbrev MStateVec := alloc.vec.Vec automata.terms_multitape.MultiTapeState
 abbrev MTP := automata.terms_multitape.MultiTapeProduct
+abbrev MTSSet := AutomataBuilder.BuildRemapStatePathsSpecs.MTSSet
+abbrev MTSM := automata.tape_overlaps.MultiTapeStatesMap
 
 /-! ## §1 The branch tree of `app`
 
@@ -492,6 +498,27 @@ theorem emitsRuleOf_of_shape {r : RemapC} {rep : RepIdx} {pw : WriteMap} {ts : T
   refine emitsRuleOf_of_combo hts hps (ps' := ps') ?_ ?_ hat' hsp href hout hres hresout htest
   · rw [hts]; exact hremap
   · exact isRepr_of_comboWellFormed hwf (by rw [hts]; exact hremap)
+
+/-! ## §4e `entryTerms` is `ComboTerms` of the per-offset pairs
+
+`BuildTransitionsLoop2Specs.entryTerms` is the loop's per-binding value on path *contents*;
+`EntryTermsValueSpecs` proves that — when the entry's `BTreeSet` content is `Nodup` and the remap
+id is injective on it — `addTerms`'s dedup branch is never taken, so the entry's term list is one
+`mkTerm` per path, in path order.  In the enumeration's coordinates that is `ComboTerms` of the
+pairs `(offset, id)`. -/
+
+/-- **The per-entry term list of `loop2`, as a combo term list.** -/
+theorem entryTerms_eq_comboTerms (all_tape_nos : Slice Std.U16)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (g : List automata.terms_multitape.MultiTapeState → Std.U32) (p : Std.I64 × MTSM)
+    (hnd : (insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val [])).Nodup)
+    (hinj : ∀ sp ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []),
+      ∀ sp' ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []),
+        g sp = g sp' → sp = sp') :
+    entryTerms all_tape_nos overlaps ast g p =
+      ComboTerms ((insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val [])).map
+        (fun sp => (p.1, g sp))) :=
+  AutomataBuilder.EntryTermsValueSpecs.entryTerms_eq_pairs all_tape_nos overlaps ast g p hnd hinj
 
 /-! ## §5 The concrete enumeration residue
 
