@@ -12,6 +12,7 @@ next layer: the key effect of the functions the overlap analysis actually runs.
 | `keyMem_validate` | `validate_mutual_overlaps_for` touches the source state only, so its result has the same keys (plus the source) |
 | `keyMem_insertDirectOverlap_of_no_mutex` | `insert_direct_overlap` grows the key set by exactly `{source, target}` (and not at all in the mutual-exclusion branch, `keyMem_insertDirectOverlap_of_mutex`) |
 | `keyMem_reassignState` (§4) | `StatesClosed`'s per-state step: a key reassigns to a key as soon as the write map's images are keys |
+| `statesClosed_of_keyMem` / `exists_statesClosed_get_states_for_tape` (§4) | `StatesClosed` modulo one fact: every cell state the write map writes is a key of the analysis |
 
 Why only the keys: `StatesClosed` (`OutputPathGlue` §9) is a statement about the *key set* of the
 overlap relation — "every key, reassigned, is again a key" — so the key dynamics of the analysis
@@ -264,5 +265,55 @@ theorem keyMem_reassignState {pw : AutomataBuilder.ComboLeafSpecs.PWMap} (overla
   split
   · exact hs
   · next v hv => exact h s.tape_no v hv
+
+/-- **`StatesClosed` from `get_states_for_tape`'s value and "the write map writes keys".**
+
+`ast` is the state set `get_states_for_tape` returns (`GetStatesForTapeSpecs.
+get_states_for_tape_spec`: its elements are exactly the keys of the overlap relation on tape `tn`),
+and `hkey` is the only remaining code-level input: every cell state `pw` writes is itself a key of
+the analysis.  Then every state of `ast`, reassigned, is again in `ast` — which is `href`'s
+`StatesClosed`. -/
+theorem statesClosed_of_keyMem {overlaps : TO} {ast : MTSSet}
+    {pw : AutomataBuilder.ComboLeafSpecs.PWMap} {tn : Std.U16}
+    (hast : ∀ x : MTState, x ∈ ast.elems ↔
+      (x.tape_no = tn ∧ ∃ v, (x, v) ∈ overlaps.overlaps.entries))
+    (hkey : ∀ (tn' : Std.U16) (v : Std.U32),
+      lookupBy eqU16 tn' pw.entries = some v →
+        AutomataBuilder.WhitelistContentSpecs.KeyMem overlaps
+          (⟨tn', v⟩ : automata.terms_multitape.MultiTapeState)) :
+    AutomataBuilder.OutputPathGlue.StatesClosed ast pw := by
+  intro s hs
+  rw [AutomataBuilder.BuildRemapStatePathsSpecs.memB_iff] at hs ⊢
+  obtain ⟨htn, v, hv⟩ := (hast s).mp hs
+  have hkm : AutomataBuilder.WhitelistContentSpecs.KeyMem overlaps s := by
+    show AutomataBuilder.WhitelistContentSpecs.KeysMem overlaps.overlaps.entries s
+    rw [AutomataBuilder.WhitelistContentSpecs.keysMem_iff_mem]
+    exact List.mem_map_of_mem hv
+  have hkm' := keyMem_reassignState overlaps hkey s hkm
+  have htn' : (AutomataBuilder.ComboLeafSpecs.reassignState pw s).tape_no = tn := by
+    rw [AutomataBuilder.OutputPathGlue.reassignState_tape_no]; exact htn
+  rw [hast]
+  refine ⟨htn', ?_⟩
+  have hm : (AutomataBuilder.ComboLeafSpecs.reassignState pw s) ∈
+      AutomataBuilder.WhitelistContentSpecs.keysOf overlaps.overlaps.entries :=
+    (AutomataBuilder.WhitelistContentSpecs.keysMem_iff_mem _ _).mp hkm'
+  obtain ⟨p, hp, hpk⟩ := List.mem_map.mp hm
+  exact ⟨p.2, hpk ▸ hp⟩
+
+/-- **The same, with `ast` instantiated at `get_states_for_tape`'s value** (the state set the
+enumeration is handed).  This is `StatesClosed` with the only remaining input being `hkey`:
+"every cell state the product write map writes is a key of the overlap relation". -/
+theorem exists_statesClosed_get_states_for_tape (overlaps : TO) (tn : Std.U16)
+    {pw : AutomataBuilder.ComboLeafSpecs.PWMap}
+    (hkey : ∀ (tn' : Std.U16) (v : Std.U32),
+      lookupBy eqU16 tn' pw.entries = some v →
+        AutomataBuilder.WhitelistContentSpecs.KeyMem overlaps
+          (⟨tn', v⟩ : automata.terms_multitape.MultiTapeState)) :
+    ∃ ast : MTSSet,
+      automata.tape_overlaps.TapeOverlaps.get_states_for_tape overlaps tn = Result.ok ast ∧
+        AutomataBuilder.OutputPathGlue.StatesClosed ast pw := by
+  obtain ⟨ast, hget, hmem⟩ :=
+    AutomataBuilder.GetStatesForTapeSpecs.get_states_for_tape_spec overlaps tn
+  exact ⟨ast, hget, statesClosed_of_keyMem (pw := pw) (tn := tn) hmem hkey⟩
 
 end AutomataBuilder.OverlapKeySpecs
