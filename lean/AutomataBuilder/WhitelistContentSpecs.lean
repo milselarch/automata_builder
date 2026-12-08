@@ -16,6 +16,17 @@ single insert (`MultiTapeStatesMap::insert` only ever *adds* cell states, per ta
 lift it to the three loops and to the phase of `build_global_state_path_remap` up to
 `get_tape_nos`, in the form the remap's `href` wants (`OutputPathGlue.WritesWhitelisted`).
 
+Each layer is proved **in both directions** — `…_self` (the inserted cell is whitelisted for its
+tape), `…_cases` (a whitelisted state is an old one or an inserted one) and the derived `…_iff`.
+The two halves say different things downstream:
+
+* the forward half (`writesWhitelisted_…`, §6) is `href`'s `WritesWhitelisted` hypothesis: every
+  write table of the map only writes whitelisted states;
+* the reverse half (`productStates_…`, §6) says the whitelist contains *nothing else*: every
+  whitelisted state comes from one of the products (`ProductStates`: its write table's bindings
+  and its input terms), so it is a genuine product state — which is what the *output* path's
+  `hHg`/`hVg` (the path is neither `HALT` nor `VOID`) will be read off.
+
 What is a hypothesis, and why:
 
 * `IndexMapIterNextSpec` — `indexmap.map.iter.Iter::next` is an `axiom` in `FunsExternal.lean`
@@ -442,6 +453,105 @@ theorem mem_cellStates_insertStates (m : MTSM) (tn tn' : Std.U16) (c v : Std.U32
         exact mem_setInsertBy_of_mem eqU32 c v hv
   · exact mem_cellStates_insertStates_of_ne m tn tn' c v hne h
 
+/-- A scan ignores a binding appended whose key does not match. -/
+theorem lookupBy_append_snoc {K V : Type _} (eq : K → K → Bool) (k k' : K) (s : V) :
+    ∀ {es : List (K × V)}, eq k' k = false →
+      lookupBy eq k (es ++ [(k', s)]) = lookupBy eq k es := by
+  intro es
+  induction es with
+  | nil =>
+    intro h
+    show (if eq k' k then some s else none) = none
+    rw [if_neg (by rw [h]; simp)]
+  | cons kv rest ih =>
+    obtain ⟨k'', v'⟩ := kv
+    intro h
+    show (if eq k'' k then some v' else lookupBy eq k (rest ++ [(k', s)])) =
+      (if eq k'' k then some v' else lookupBy eq k rest)
+    by_cases hc : eq k'' k = true
+    · rw [if_pos hc, if_pos hc]
+    · rw [if_neg hc, if_neg hc]
+      exact ih h
+
+/-- **The two cases of the inserted state set**: an insert adds the cell to its own tape and
+leaves the other tapes alone.  This is the *reverse* of `mem_cellStates_insertStates` — the
+whitelist of `insertStates` contains nothing else. -/
+theorem mem_cellStates_insertStates_cases (m : MTSM) (tn tn' : Std.U16) (c v : Std.U32)
+    (h : v ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates
+      (AutomataBuilder.TransitionProductSpecs.insertStates m tn c) tn') :
+    v ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m tn' ∨ (tn' = tn ∧ v = c) := by
+  cases hk : entryIndexBy eqU16 tn m.whitelist.entries with
+  | none =>
+    have hnone : lookupBy eqU16 tn m.whitelist.entries = none :=
+      lookupBy_none_of_entryIndexBy_none eqU16 eqU16_true_iff tn hk
+    have hstep : lookupBy eqU16 tn
+        (m.whitelist.entries ++ [(tn, { elems := (setInsertBy eqU32 c []).2 })]) =
+        some { elems := (setInsertBy eqU32 c []).2 } := by
+      rw [lookupBy_append_none eqU16 tn hnone]
+      simp only [lookupBy, eqU16_true_iff tn tn, reduceIte]
+    by_cases heq : tn' = tn
+    · rw [heq] at h
+      simp only [cellStates_eq, AutomataBuilder.TransitionProductSpecs.insertStates, hk,
+        hstep] at h
+      have hvc : v = c := by
+        rcases (mem_setInsertBy_iff eqU32 AutomataBuilder.RemapCodeGlue.eqU32_true_iff c v
+          []).mp h with h1 | h1
+        · exact h1
+        · exact absurd h1 (by simp)
+      exact Or.inr ⟨heq, hvc⟩
+    · have hne : eqU16 tn tn' = false := by
+        cases he : eqU16 tn tn' with
+        | false => rfl
+        | true => exact absurd ((eqU16_true_iff tn tn').mp he) (fun h1 => heq h1.symm)
+      have hstep' : lookupBy eqU16 tn'
+          (m.whitelist.entries ++ [(tn, { elems := (setInsertBy eqU32 c []).2 })]) =
+          lookupBy eqU16 tn' m.whitelist.entries :=
+        lookupBy_append_snoc eqU16 tn' tn _ hne
+      left
+      simp only [cellStates_eq, AutomataBuilder.TransitionProductSpecs.insertStates, hk,
+        hstep'] at h
+      exact h
+  | some p =>
+    obtain ⟨bs, i⟩ := p
+    have hbs : lookupBy eqU16 tn m.whitelist.entries = some bs :=
+      lookupBy_of_entryIndexBy_some eqU16 eqU16_true_iff tn hk
+    by_cases heq : tn' = tn
+    · rw [heq] at h
+      have hstep : lookupBy eqU16 tn
+          (m.whitelist.entries.set i
+            (tn, { elems := (setInsertBy eqU32 c bs.elems).2 })) =
+          some { elems := (setInsertBy eqU32 c bs.elems).2 } :=
+        lookupBy_set_first_match eqU16 eqU16_true_iff tn hk _
+      simp only [cellStates_eq, AutomataBuilder.TransitionProductSpecs.insertStates, hk,
+        hstep] at h
+      rcases (mem_setInsertBy_iff eqU32 AutomataBuilder.RemapCodeGlue.eqU32_true_iff c v
+        bs.elems).mp h with hcv | hv
+      · exact Or.inr ⟨heq, hcv⟩
+      · refine Or.inl ?_
+        rw [heq, cellStates_eq, hbs]
+        exact hv
+    · have hstep' : lookupBy eqU16 tn'
+          (m.whitelist.entries.set i
+            (tn, { elems := (setInsertBy eqU32 c bs.elems).2 })) =
+          lookupBy eqU16 tn' m.whitelist.entries :=
+        lookupBy_set_other eqU16 eqU16_true_iff tn hk tn' _ heq
+      left
+      simp only [cellStates_eq, AutomataBuilder.TransitionProductSpecs.insertStates, hk,
+        hstep'] at h
+      exact h
+
+/-- **The content of one insert, both directions.** -/
+theorem mem_cellStates_insertStates_iff (m : MTSM) (tn tn' : Std.U16) (c v : Std.U32) :
+    v ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates
+        (AutomataBuilder.TransitionProductSpecs.insertStates m tn c) tn' ↔
+      v ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m tn' ∨ (tn' = tn ∧ v = c) := by
+  constructor
+  · exact mem_cellStates_insertStates_cases m tn tn' c v
+  · rintro (hv | ⟨htn, hvc⟩)
+    · exact mem_cellStates_insertStates m tn' tn c v hv
+    · rw [htn, hvc]
+      exact mem_cellStates_insertStates_self m tn c
+
 /-! ## §4 The loops: the write-table loop, the terms loop, and their product fold -/
 
 /-- A write table whose entries are whitelisted satisfies `WritesWhitelisted`. -/
@@ -489,6 +599,38 @@ theorem content_build_global_state_path_remap_loop0_loop0 :
       · exact h1 tn' c hc'
     · intro tn' c hc
       exact h2 tn' c (mem_cellStates_insertStates m tn' tn cell c hc)
+
+
+/-- **`loop0_loop0`, nothing else**: a whitelisted state is either one the map already had or one
+of the write table's entries.  (With `content_..._loop0_loop0` this pins the whitelist exactly.) -/
+theorem content_build_global_state_path_remap_loop0_loop0_cases :
+    ∀ (iter : WriteIter) (m : MTSM), Std.WP.dspec
+      (automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0_loop0
+        iter m)
+      (fun m' => ∀ (tn : Std.U16) (c : Std.U32),
+        c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m' tn →
+          c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m tn ∨
+            (tn, c) ∈ iter.entries) := by
+  dspec_induction
+    automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0_loop0
+  intros f hf iter m
+  simp only
+    [alloc.collections.btree.map.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next]
+  split
+  · rename_i hnil
+    simp [hnil]
+  · rename_i es hd tl hsome
+    simp only [hsome]
+    obtain ⟨tn0, cell0⟩ := hd
+    simp [AutomataBuilder.TransitionProductSpecs.insertStates_eq]
+    refine Std.WP.dspec_mono (hf { entries := tl } _) ?_
+    intro m' hm'
+    intro tn c hc
+    rcases hm' tn c hc with h1 | h1
+    · rcases mem_cellStates_insertStates_cases m tn0 tn cell0 c h1 with h2 | ⟨heqt, heqc⟩
+      · exact Or.inl h2
+      · exact Or.inr (Or.inl ⟨heqt, heqc⟩)
+    · exact Or.inr (Or.inr h1)
 
 /-- The slice iterator's `next` on a non-exhausted iterator. -/
 theorem sliceNext_eq_some {T : Type _} (it : core.slice.iter.Iter T)
@@ -542,6 +684,42 @@ theorem content_build_global_state_path_remap_loop0_loop1 :
     simp [hnil]
 
 /-! ## §5 The product fold: every write table of the map is whitelisted -/
+
+
+/-- `remaining` at the front of a slice is the slice's content. -/
+theorem remaining_zero {T : Type _} (s : Slice T) :
+    remaining ({ slice := s, i := 0#usize } : core.slice.iter.Iter T) = s.val := by
+  simp [remaining]
+
+/-- **`loop0_loop1`, nothing else**: a whitelisted state is one the map already had or one of the
+terms' states. -/
+theorem content_build_global_state_path_remap_loop0_loop1_cases :
+    ∀ (iter : core.slice.iter.Iter MTerm) (m : MTSM), Std.WP.dspec
+      (automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0_loop1
+        iter m)
+      (fun m' => ∀ (tn : Std.U16) (c : Std.U32),
+        c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m' tn →
+          c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m tn ∨
+            (tn, c) ∈ (remaining iter).map (fun t => t.state)) := by
+  dspec_induction
+    automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0_loop1
+  intros f hf iter m
+  by_cases hlt : iter.i < iter.slice.len
+  · simp only [sliceNext_eq_some iter hlt]
+    have hpos := remaining_length_pos iter hlt
+    simp [remaining_cons iter hlt, AutomataBuilder.TransitionProductSpecs.insertStates_eq, List.map_cons]
+    refine Std.WP.dspec_mono (hf { slice := iter.slice, i := iter.i + 1 } _) ?_
+    intro m' hm'
+    intro tn c hc
+    rcases hm' tn c hc with h1 | h1
+    · rcases mem_cellStates_insertStates_cases m (iter.slice[iter.i]).state.1 tn
+        (iter.slice[iter.i]).state.2 c h1 with h2 | ⟨heqt, heqc⟩
+      · exact Or.inl h2
+      · exact Or.inr (Or.inl (by rw [heqt, heqc]))
+    · exact Or.inr (Or.inr (List.mem_map.mp h1))
+  · simp only [sliceNext_eq_none iter hlt]
+    have hnil : remaining iter = [] := remaining_eq_nil_of_ge hlt
+    simp [hnil]
 
 /-- **Residual**: `indexmap`'s `Iter::next` hands out the bindings of the map in order.
 `FunsExternal.lean` keeps this `next` as an `axiom` (the crate's iterator adaptors are not
@@ -610,6 +788,54 @@ theorem content_build_global_state_path_remap_loop0 (hnext : IndexMapIterNextSpe
     · intro tn c hc
       exact hm'2 tn c (hm2.2 tn c (hm1.2 tn c hc))
 
+/-- The states a product contributed to the whitelist: its write table's bindings and its input
+terms. -/
+def ProductStates (p : MTP × WriteMap) : List (Std.U16 × Std.U32) :=
+  p.2.entries ++ p.1._terms.deref.val.map (fun t => t.state)
+
+/-- **`loop0`, nothing else**: a whitelisted state comes from one of the products of the map. -/
+theorem content_build_global_state_path_remap_loop0_cases (hnext : IndexMapIterNextSpec) :
+    ∀ (iter : ProdIter) (m : MTSM), Std.WP.dspec
+      (automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0 iter m)
+      (fun m' => ∀ (tn : Std.U16) (c : Std.U32),
+        c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m' tn →
+          c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m tn ∨
+            ∃ p ∈ iter.entries, (tn, c) ∈ ProductStates p) := by
+  dspec_induction
+    automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
+  intros f hf iter m
+  cases hentries : iter.entries with
+  | nil =>
+    obtain ⟨it', hnext_eq, hit'⟩ := hnext iter [] hentries
+    simp [hnext_eq, hentries]
+  | cons p ps =>
+    obtain ⟨product, writes⟩ := p
+    obtain ⟨it', hnext_eq, hit'⟩ := hnext iter ((product, writes) :: ps) hentries
+    simp only [hnext_eq, Aeneas.Std.bind_ok]
+    simp [productWritesMap_iter_eq, slice_iter_eq,
+      AutomataBuilder.ContainersAeneas.BTreeMap.iter_eq]
+    refine Std.WP.dspec_bind
+      (content_build_global_state_path_remap_loop0_loop0_cases { entries := writes.entries } m) ?_
+    intro m1 hm1
+    refine Std.WP.dspec_bind
+      (content_build_global_state_path_remap_loop0_loop1_cases
+        { slice := product._terms.deref, i := 0 } m1) ?_
+    intro m2 hm2
+    refine Std.WP.dspec_mono (hf it' m2) ?_
+    intro m' hm'
+    intro tn c hc
+    rcases hm' tn c hc with h1 | h1
+    · rcases hm2 tn c h1 with h2 | h2
+      · rcases hm1 tn c h2 with h3 | h3
+        · exact Or.inl h3
+        · exact Or.inr (Or.inl (List.mem_append.mpr (Or.inl h3)))
+      · obtain ⟨a, ha, hstate⟩ := List.mem_map.mp h2
+        refine Or.inr (Or.inl (List.mem_append.mpr (Or.inr (List.mem_map.mpr ⟨a, ?_, hstate⟩))))
+        simpa [remaining] using ha
+    · obtain ⟨q, hq, hqc⟩ := h1
+      have hps : it'.entries = ps := by simpa using hit'
+      exact Or.inr (Or.inr ⟨q.1, q.2, hps ▸ hq, hqc⟩)
+
 /-! ## §6 The phase of `build_global_state_path_remap` up to `get_tape_nos` -/
 
 /-- `MultiTapeStatesMap::new` is the empty states map. -/
@@ -641,5 +867,29 @@ theorem writesWhitelisted_build_global_state_path_remap (hnext : IndexMapIterNex
   obtain ⟨h1, h2⟩ := hm'
   intro p hp
   exact writesWhitelisted_of_entries (fun q hq => h1 p hp q.1 q.2 hq)
+
+/-- **The whitelist's content, both directions.**  Every state the remap is built from comes from
+the products of the write map — so a whitelisted state is a *genuine product state* (not
+`HALT_STATE`/`VOID_STATE`), which is what the output path's `hHg`/`hVg` need. -/
+theorem productStates_build_global_state_path_remap (hnext : IndexMapIterNextSpec)
+    (pwm : PWM) :
+    Std.WP.dspec
+      (do let mtsm ← automata.tape_overlaps.MultiTapeStatesMap.new
+          let iter ← automata.product_writes_map.ProductWritesMap.iter pwm
+          automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
+            iter mtsm)
+      (fun mtsm => ∀ (tn : Std.U16) (c : Std.U32),
+        c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates mtsm tn →
+          ∃ p ∈ pwm.prod_to_state_map.prod_to_state_map.entries, (tn, c) ∈ ProductStates p) := by
+  simp only [new_eq, productWritesMap_iter_eq, Aeneas.Std.bind_ok]
+  refine Std.WP.dspec_mono
+    (content_build_global_state_path_remap_loop0_cases hnext
+      { entries := pwm.prod_to_state_map.prod_to_state_map.entries }
+      AutomataBuilder.TransitionProductSpecs.emptyStates) ?_
+  intro m' hm'
+  intro tn c hc
+  rcases hm' tn c hc with h1 | h1
+  · simp [cellStates_eq, AutomataBuilder.TransitionProductSpecs.emptyStates, lookupBy] at h1
+  · exact h1
 
 end AutomataBuilder.WhitelistContentSpecs
