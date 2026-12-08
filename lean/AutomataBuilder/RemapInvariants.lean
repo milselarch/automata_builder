@@ -1134,4 +1134,34 @@ theorem href_of_genList {r : MP} (hidx : Indexed r) {sp : MPaths} (hcov : Covers
   exact ⟨u, by rw [← hxe]; exact hu, by rw [← hxe]; exact hmem⟩
 
 
+/-- **`href` with the whitelist closures at the container level**: the same statement as
+`href_of_genList`, but with `AllowedClosed` replaced by the two entry-level halves of `allowed`
+(`OutputPathGlue` §9), which is the form the `TapeOverlaps` container's own lemmas
+(`build_overlaps_fsm`, `insert_direct_overlap`) produce. -/
+theorem href_of_genList_closed {r : MP} (hidx : Indexed r) {sp : MPaths}
+    (hcov : Covers r sp.val) (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet) (tns : List Std.U16)
+    {pw : AutomataBuilder.ComboLeafSpecs.PWMap}
+    (hsp : sp.val.map (fun x => x.val) =
+      AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tns [])
+    (hw : AutomataBuilder.OutputPathGlue.WritesWhitelisted mtsm pw)
+    (hst : AutomataBuilder.OutputPathGlue.StatesClosed ast pw)
+    (hov : AutomataBuilder.OutputPathGlue.OverlapClosed overlaps pw)
+    {sp0 : MPV} (hsp0 : sp0 ∈ sp.val)
+    (hH : AutomataBuilder.ComboLeafSpecs.HaltB
+      (alloc.vec.Vec.deref (AutomataBuilder.ComboAppSpecs.reassignedPath
+        (alloc.vec.Vec.deref sp0) pw)) = false)
+    (hV : AutomataBuilder.ComboLeafSpecs.VoidB
+      (alloc.vec.Vec.deref (AutomataBuilder.ComboAppSpecs.reassignedPath
+        (alloc.vec.Vec.deref sp0) pw)) = false) :
+    ∃ u : Std.U32,
+      AutomataBuilder.ComboLeafSpecs.remapRes r
+        (alloc.vec.Vec.deref (AutomataBuilder.ComboAppSpecs.reassignedPath
+          (alloc.vec.Vec.deref sp0) pw)) = .Ok u ∧
+      (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw, u) ∈
+        r.tape_state_path_remap.entries :=
+  href_of_genList hidx hcov mtsm overlaps ast tns hsp hw
+    (AutomataBuilder.OutputPathGlue.allowedClosed_of_states_overlap hst hov) hsp0 hH hV
+
+
 end AutomataBuilder.RemapInvariants

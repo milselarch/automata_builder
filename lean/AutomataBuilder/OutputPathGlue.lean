@@ -397,4 +397,80 @@ theorem mem_genList_map_reassignState {mtsm : automata.tape_overlaps.MultiTapeSt
   · rw [hval]; simp
 
 
+/-! ## §9 The two branches of `allowed`, separately
+
+`AllowedClosed` is a statement about *prefixes*, which is the form the walk of `genList`
+(`GenPathFrom`) needs and the form a per-state rewrite preserves.  Its content, however, is about
+the `TapeOverlaps` container: `allowed` reads the prefix only through `getLast?`, i.e. through
+
+* the empty prefix (`get_states_for_tape`'s state set, `StatesClosed`), and
+* the last state's offset-`0` slot (`overlaps`, `OverlapClosed`).
+
+This section proves that those two, stated about the container's *entries*, imply
+`AllowedClosed` — so a proof of the whitelist's closure only has to reason about
+`build_overlaps_fsm`/`insert_direct_overlap`'s entries, not about prefixes. -/
+
+abbrev TO := automata.tape_overlaps.TapeOverlaps
+abbrev OffMap := alloc.collections.btree.map.BTreeMap Std.I64 MTSSet alloc.alloc.Global
+
+/-- The empty-prefix branch of `allowed` (`TapeOverlaps::get_states_for_tape`'s set) is closed
+under the reassignment. -/
+noncomputable def StatesClosed (ast : MTSSet) (pw : PWMap) : Prop :=
+  ∀ s : MTState,
+    AutomataBuilder.BuildRemapStatePathsSpecs.memB s ast.elems = true →
+      AutomataBuilder.BuildRemapStatePathsSpecs.memB
+        (reassignState pw s) ast.elems = true
+
+/-- The overlap branch of `allowed` is closed under the reassignment: the reassigned state's
+offset-`0` slot in the overlap relation contains the reassigned states of the old slot.  This is
+the entry-level form of "the overlap analysis is closed under the products' writes"
+(`insert_direct_overlap` inserts `(written state, 0) ↦ overlapping states`). -/
+noncomputable def OverlapClosed (overlaps : TO) (pw : PWMap) : Prop :=
+  ∀ (prev : MTState) (m : OffMap) (os : MTSSet),
+    lookupBy AutomataBuilder.KeyEqSpecs.mtStateBEq prev overlaps.overlaps.entries = some m →
+    lookupBy eqI64 (0#i64) m.entries = some os →
+      ∃ (m' : OffMap) (os' : MTSSet),
+        lookupBy AutomataBuilder.KeyEqSpecs.mtStateBEq (reassignState pw prev)
+          overlaps.overlaps.entries = some m' ∧
+          lookupBy eqI64 (0#i64) m'.entries = some os' ∧
+          ∀ s : MTState,
+            AutomataBuilder.BuildRemapStatePathsSpecs.memB s os.elems = true →
+              AutomataBuilder.BuildRemapStatePathsSpecs.memB
+                (reassignState pw s) os'.elems = true
+
+/-- **`AllowedClosed` from the two container-level halves.** -/
+theorem allowedClosed_of_states_overlap {overlaps : TO} {ast : MTSSet} {pw : PWMap}
+    (hst : StatesClosed ast pw) (hov : OverlapClosed overlaps pw) :
+    AllowedClosed overlaps ast pw := by
+  intro pfx s h
+  cases hl : pfx.getLast? with
+  | none =>
+    have hpfx : pfx = [] := by
+      cases pfx with
+      | nil => rfl
+      | cons x xs => simp at hl
+    subst hpfx
+    simpa [AutomataBuilder.BuildRemapStatePathsSpecs.allowed] using hst s h
+  | some prev =>
+    obtain ⟨l', rfl⟩ := List.getLast?_eq_some_iff.mp hl
+    rw [AutomataBuilder.BuildRemapStatePathsSpecs.allowed_cons] at h
+    cases hm : lookupBy AutomataBuilder.KeyEqSpecs.mtStateBEq prev overlaps.overlaps.entries with
+    | none =>
+      simp only [hm] at h
+      exact absurd h (by simp)
+    | some m =>
+      cases hos : lookupBy eqI64 (0#i64) m.entries with
+      | none =>
+        simp only [hm, hos] at h
+        exact absurd h (by simp)
+      | some os =>
+        simp only [hm, hos] at h
+        obtain ⟨m', os', hm', hos', hmem⟩ := hov prev m os hm hos
+        rw [show (l' ++ [prev]).map (reassignState pw) =
+          l'.map (reassignState pw) ++ [reassignState pw prev] from by simp,
+          AutomataBuilder.BuildRemapStatePathsSpecs.allowed_cons]
+        simp only [hm', hos']
+        exact hmem s h
+
+
 end AutomataBuilder.OutputPathGlue
