@@ -36,6 +36,7 @@ What is a hypothesis, and why:
 import AutomataBuilder.OutputPathGlue
 import AutomataBuilder.TransitionProductSpecs
 import AutomataBuilder.TransitionProductKeys
+import AutomataBuilder.CompileTapesRefinement
 
 set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 1000000
@@ -891,5 +892,236 @@ theorem productStates_build_global_state_path_remap (hnext : IndexMapIterNextSpe
   rcases hm' tn c hc with h1 | h1
   · simp [cellStates_eq, AutomataBuilder.TransitionProductSpecs.emptyStates, lookupBy] at h1
   · exact h1
+
+
+/-! ## §7 The output path is neither `HALT` nor `VOID`
+
+`href_of_genList_closed` (`RemapInvariants` §16) takes the output path's two exclusions as
+hypotheses `hH`/`hV` (`HaltB`/`VoidB` of the *reassigned* path are `false`).  §6's two phase
+theorems reduce them to one statement about the *input*:
+
+* every state of a `genList` path is whitelisted — `GenPathFrom` carries the conjunct
+  `s.tape_cell_state ∈ cellStates mtsm s.tape_no` at every step (`cellStates_of_genList`);
+* the reassignment keeps a state whitelisted (`OutputPathGlue.mem_cellStates_reassignState`):
+  either the tape is a key of the write map (`WritesWhitelisted`) or the state is unchanged;
+* a whitelisted state is one of the products' states
+  (`productStates_build_global_state_path_remap`, session 24), so the remaining statement is
+  about the automata, not about the code (`ProductStatesNe`).
+
+`WritesBound` (`CompileTapesRefinement`, next to `WritesOk`) is what lets a *specific* write map
+— the combo's `pw`, and not just a binding of the map — use the phase's content statement:
+`ProductWritesSpecs.mem_entries_of_get` turns the caller's `ProductWritesMap::get` into it. -/
+
+abbrev MPV := alloc.vec.Vec MTState
+abbrev MPaths := alloc.vec.Vec MPV
+
+open AutomataBuilder.BuildRemapStatePathsSpecs (cellStates genList)
+
+/-- **The one semantic hypothesis of the output path.**  A product's written states (its
+`ProductStates`: the write table's bindings and the input terms' states) are no `HALT_STATE` and
+no `VOID_STATE`.  Both sentinels are produced by the rule generator for whole transitions
+(`HALT_STATE.val = 1`, `VOID_STATE.val = 0`), never by a tape's write table — but this is a
+property of the automata the compiler is handed, so it is stated, not proved. -/
+def ProductStatesNe (pwm : PWM) : Prop :=
+  ∀ p ∈ pwm.prod_to_state_map.prod_to_state_map.entries,
+    ∀ (tn : Std.U16) (c : Std.U32), (tn, c) ∈ ProductStates p →
+      c ≠ automata.rule_generator.HALT_STATE ∧
+        c ≠ automata.rule_generator.VOID_STATE
+
+/-! ### The states of a generated path are whitelisted -/
+
+/-- `GenPathFrom`'s walk keeps the cell state of every state it consumes inside `cellStates`. -/
+theorem cellStates_of_genPathFrom {mtsm : MTSM}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet} :
+    ∀ (tns : List Std.U16) (pfx rest : List MTState),
+      AutomataBuilder.GenListPaths.GenPathFrom mtsm overlaps ast tns pfx rest →
+      (∀ s ∈ pfx, s.tape_cell_state ∈ cellStates mtsm s.tape_no) →
+      ∀ s ∈ rest, s.tape_cell_state ∈ cellStates mtsm s.tape_no := by
+  intro tns
+  induction tns with
+  | nil =>
+    intro pfx rest h _ s hs
+    have hrest : rest = [] := h
+    subst hrest
+    exact absurd hs List.not_mem_nil
+  | cons tn tns ih =>
+    intro pfx rest h hpfx
+    cases rest with
+    | nil =>
+      exact absurd h (AutomataBuilder.GenListPaths.GenPathFrom.nil_left _ _ _ tn tns pfx)
+    | cons s' rest' =>
+      obtain ⟨h1, h2, -, h4⟩ := h
+      have hnext : ∀ x ∈ pfx ++ [s'], x.tape_cell_state ∈ cellStates mtsm x.tape_no := by
+        intro x hx
+        rcases List.mem_append.mp hx with hx' | hx'
+        · exact hpfx x hx'
+        · simp only [List.mem_singleton] at hx'
+          subst hx'
+          rw [h1]
+          exact h2
+      have htail := ih (pfx ++ [s']) rest' h4 hnext
+      intro s hs
+      rcases List.mem_cons.mp hs with rfl | hs'
+      · rw [h1]
+        exact h2
+      · exact htail s hs'
+
+/-- **Every state of a generated path is whitelisted for its own tape.** -/
+theorem cellStates_of_genList {mtsm : MTSM}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet} {tns : List Std.U16}
+    {l : List MTState} (hl : l ∈ genList mtsm overlaps ast tns []) :
+    ∀ s ∈ l, s.tape_cell_state ∈ cellStates mtsm s.tape_no := by
+  obtain ⟨rest, hrest, hl'⟩ :=
+    (AutomataBuilder.GenListPaths.mem_genList_iff mtsm overlaps ast tns []).mp hl
+  have hlr : l = rest := by simpa using hl'
+  rw [hlr]
+  refine cellStates_of_genPathFrom tns [] rest hrest ?_
+  intro s hs
+  exact absurd hs List.not_mem_nil
+
+/-! ### The two exclusions -/
+
+/-- **The reassigned path is not a halt path**, once its states are whitelisted. -/
+theorem haltB_reassignedPath {mtsm : MTSM} {pw : WriteMap}
+    (hw : AutomataBuilder.OutputPathGlue.WritesWhitelisted mtsm pw) {sp : Slice MTState}
+    (hsp : ∀ s ∈ sp.val, s.tape_cell_state ∈ cellStates mtsm s.tape_no)
+    (hne : ∀ (tn : Std.U16) (c : Std.U32), c ∈ cellStates mtsm tn →
+      c ≠ automata.rule_generator.HALT_STATE) :
+    AutomataBuilder.ComboLeafSpecs.HaltB
+      (alloc.vec.Vec.deref (AutomataBuilder.ComboAppSpecs.reassignedPath sp pw)) = false := by
+  have hval : (alloc.vec.Vec.deref
+      (AutomataBuilder.ComboAppSpecs.reassignedPath sp pw)).val =
+      sp.val.map (AutomataBuilder.ComboLeafSpecs.reassignState pw) := by
+    simp only [AutomataBuilder.RemapCodeGlue.deref_val,
+      AutomataBuilder.ComboAppSpecs.reassignedPath, alloc.vec.Vec.from_val]
+  simp only [AutomataBuilder.ComboLeafSpecs.HaltB]
+  rw [hval, List.any_eq_false]
+  intro x hx
+  obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hx
+  have hmem :=
+    AutomataBuilder.OutputPathGlue.mem_cellStates_reassignState hw s rfl (hsp s hs)
+  simp only [decide_eq_true_eq]
+  exact hne s.tape_no _ hmem
+
+/-- **The reassigned path is not a void path**, once its states are whitelisted.  Unlike the halt
+case this needs the path to be non-empty: `VoidB` is *all* states void, so the empty path is
+vacuously void (`genList` paths have one state per tape, so `tns ≠ []` gives this). -/
+theorem voidB_reassignedPath {mtsm : MTSM} {pw : WriteMap}
+    (hw : AutomataBuilder.OutputPathGlue.WritesWhitelisted mtsm pw) {sp : Slice MTState}
+    (hsp : ∀ s ∈ sp.val, s.tape_cell_state ∈ cellStates mtsm s.tape_no)
+    (hne : ∀ (tn : Std.U16) (c : Std.U32), c ∈ cellStates mtsm tn →
+      c ≠ automata.rule_generator.VOID_STATE) (hnil : sp.val ≠ []) :
+    AutomataBuilder.ComboLeafSpecs.VoidB
+      (alloc.vec.Vec.deref (AutomataBuilder.ComboAppSpecs.reassignedPath sp pw)) = false := by
+  have hval : (alloc.vec.Vec.deref
+      (AutomataBuilder.ComboAppSpecs.reassignedPath sp pw)).val =
+      sp.val.map (AutomataBuilder.ComboLeafSpecs.reassignState pw) := by
+    simp only [AutomataBuilder.RemapCodeGlue.deref_val,
+      AutomataBuilder.ComboAppSpecs.reassignedPath, alloc.vec.Vec.from_val]
+  simp only [AutomataBuilder.ComboLeafSpecs.VoidB]
+  rw [hval, List.all_eq_false]
+  cases hspv : sp.val with
+  | nil => exact absurd hspv hnil
+  | cons a t =>
+    refine ⟨AutomataBuilder.ComboLeafSpecs.reassignState pw a, ?_, ?_⟩
+    · exact List.mem_map.mpr ⟨a, List.mem_cons_self, rfl⟩
+    · have hmem :=
+        AutomataBuilder.OutputPathGlue.mem_cellStates_reassignState hw a rfl
+          (hsp a (by rw [hspv]; exact List.mem_cons_self))
+      simp only [decide_eq_true_eq]
+      exact hne a.tape_no _ hmem
+
+/-! ### The whitelisted states are no `HALT`/`VOID` states -/
+
+/-- The phase's states are not `HALT_STATE`/`VOID_STATE`, from the products' own states. -/
+theorem cellStates_ne_halt_void_build_global_state_path_remap
+    (hnext : IndexMapIterNextSpec) (pwm : PWM) (hne : ProductStatesNe pwm) :
+    Std.WP.dspec
+      (do let mtsm ← automata.tape_overlaps.MultiTapeStatesMap.new
+          let iter ← automata.product_writes_map.ProductWritesMap.iter pwm
+          automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
+            iter mtsm)
+      (fun mtsm =>
+        (∀ (tn : Std.U16) (c : Std.U32), c ∈ cellStates mtsm tn →
+          c ≠ automata.rule_generator.HALT_STATE) ∧
+        (∀ (tn : Std.U16) (c : Std.U32), c ∈ cellStates mtsm tn →
+          c ≠ automata.rule_generator.VOID_STATE)) := by
+  refine Std.WP.dspec_mono (productStates_build_global_state_path_remap hnext pwm) ?_
+  intro mtsm hm
+  constructor
+  · intro tn c hc
+    obtain ⟨p, hp, hpc⟩ := hm tn c hc
+    exact (hne p hp tn c hpc).1
+  · intro tn c hc
+    obtain ⟨p, hp, hpc⟩ := hm tn c hc
+    exact (hne p hp tn c hpc).2
+
+/-- A `WritesBound` write table is whitelisted by the phase's states map. -/
+theorem writesWhitelisted_of_bound (hnext : IndexMapIterNextSpec) (pwm : PWM)
+    (pw : WriteMap) (hb : AutomataBuilder.CompileTapesRefinement.WritesBound pwm pw) :
+    Std.WP.dspec
+      (do let mtsm ← automata.tape_overlaps.MultiTapeStatesMap.new
+          let iter ← automata.product_writes_map.ProductWritesMap.iter pwm
+          automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
+            iter mtsm)
+      (fun mtsm => AutomataBuilder.OutputPathGlue.WritesWhitelisted mtsm pw) := by
+  obtain ⟨k, hk⟩ := hb
+  refine Std.WP.dspec_mono (writesWhitelisted_build_global_state_path_remap hnext pwm) ?_
+  intro mtsm hm
+  exact hm (k, pw) hk
+
+/-- **`href`'s three output-path inputs, from the phase.**  After
+`build_global_state_path_remap`: the combo's write table `pw` is whitelisted, and the reassigned
+output path — any `genList` path of the binding, reassigned through `pw` — is neither a halt nor a
+void path.  What `href_of_genList_closed` still asks for is the overlap side
+(`StatesClosed`/`OverlapClosed`). -/
+theorem outputPath_build_global_state_path_remap (hnext : IndexMapIterNextSpec) (pwm : PWM)
+    (pw : WriteMap) (hb : AutomataBuilder.CompileTapesRefinement.WritesBound pwm pw)
+    (hne : ProductStatesNe pwm) (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (tns : List Std.U16) (htns : tns ≠ []) :
+    Std.WP.dspec
+      (do let mtsm ← automata.tape_overlaps.MultiTapeStatesMap.new
+          let iter ← automata.product_writes_map.ProductWritesMap.iter pwm
+          automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
+            iter mtsm)
+      (fun mtsm =>
+        AutomataBuilder.OutputPathGlue.WritesWhitelisted mtsm pw ∧
+        (∀ (sp : MPaths), sp.val.map (fun x => x.val) =
+            genList mtsm overlaps ast tns [] →
+          ∀ sp0 ∈ sp.val,
+            AutomataBuilder.ComboLeafSpecs.HaltB
+              (alloc.vec.Vec.deref
+                (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw)) =
+                false ∧
+            AutomataBuilder.ComboLeafSpecs.VoidB
+              (alloc.vec.Vec.deref
+                (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw)) =
+                false)) := by
+  refine Std.WP.dspec_mono
+    (Std.WP.dspec_and (writesWhitelisted_of_bound hnext pwm pw hb)
+      (cellStates_ne_halt_void_build_global_state_path_remap hnext pwm hne)) ?_
+  intro mtsm ⟨hw, hnh, hnv⟩
+  refine ⟨hw, fun sp hsp sp0 hsp0 => ?_⟩
+  have hsp0' : sp0.val ∈ genList mtsm overlaps ast tns [] := by
+    rw [← hsp]
+    exact List.mem_map.mpr ⟨sp0, hsp0, rfl⟩
+  have hstates := cellStates_of_genList hsp0'
+  have hd : (alloc.vec.Vec.deref sp0).val = sp0.val :=
+    AutomataBuilder.RemapCodeGlue.deref_val sp0
+  have hstates' : ∀ s ∈ (alloc.vec.Vec.deref sp0).val, s.tape_cell_state ∈
+      cellStates mtsm s.tape_no := by
+    intro s hs
+    rw [hd] at hs
+    exact hstates s hs
+  -- `VoidB` needs the path to be non-empty, and a generated path has one state per tape.
+  have hlen := AutomataBuilder.GenListPaths.genList_length_eq mtsm overlaps ast tns []
+    (l := sp0.val) hsp0'
+  have hnil : sp0.val ≠ [] := by
+    intro h0
+    rw [h0] at hlen
+    simp only [List.length_nil] at hlen
+    exact htns (List.eq_nil_of_length_eq_zero (by simpa using hlen.symm))
+  exact ⟨haltB_reassignedPath hw hstates' hnh,
+    voidB_reassignedPath hw hstates' hnv (by rw [hd]; exact hnil)⟩
 
 end AutomataBuilder.WhitelistContentSpecs
