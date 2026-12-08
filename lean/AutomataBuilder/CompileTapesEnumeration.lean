@@ -400,15 +400,6 @@ theorem hinj_of_remapRes {r : AutomataBuilder.ComboLeafSpecs.Remap}
       hgr hgr' hpath
   rw [hveq]
 
-/-! ## §2c `hqwf`: the code's `rev_lookup` succeeds on every id of a combo
-
-`emitsRuleOf_of_shape`'s `hqwf` asks, for each `(offset, id)` pair of the combo, that
-`rev_lookup` of the id finds *some* state path.  The pair's id is `g` of a whitelisted path
-(`comboPairs_exists_binding`); `RemapCodeGlue.revLookupRes_exists` turns the remap's success on
-that path into the lookup's success.  The only plumbing is turning the pair's id — a function of
-the path's *contents* — into a statement about the `Vec` the code sees, which is what
-`alloc.vec.Vec.from` is for. -/
-
 /-- A content-level path as the `Vec` the code would carry (`val` is the content list). -/
 theorem exists_vec_of_mem_genList {all_tape_nos : Slice Std.U16}
     {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
@@ -420,6 +411,59 @@ theorem exists_vec_of_mem_genList {all_tape_nos : Slice Std.U16}
     simp only [List.length_nil, Nat.zero_add]
     exact Slice.length_ineq all_tape_nos
   exact ⟨alloc.vec.Vec.from sp hlen, alloc.vec.Vec.from_val sp hlen⟩
+
+/-- **`hinj` in the form `entryTerms_eq` takes it** (over the entry's *contents*): the same
+injectivity as `hinj_of_remapRes`, transported along `alloc.vec.Vec.from`. -/
+theorem hinj_mem_of_remapRes {r : AutomataBuilder.ComboLeafSpecs.Remap}
+    {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps}
+    {ast : MTSSet} {l : List (Std.I64 × MTSM)}
+    {f : alloc.vec.Vec MState → Std.U32} {g : List MState → Std.U32}
+    (hidx : Indexed r)
+    (hfg : ∀ v : alloc.vec.Vec MState, f v = g v.val)
+    (hvalid : ∀ p ∈ l, ∀ v : alloc.vec.Vec MState,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap r (alloc.vec.Vec.deref v)
+        = Result.ok (core.result.Result.Ok (f v)))
+    (hH : ∀ p ∈ l, ∀ v : alloc.vec.Vec MState,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref v) = false)
+    (hV : ∀ p ∈ l, ∀ v : alloc.vec.Vec MState,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref v) = false) :
+    ∀ p ∈ l, ∀ x ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []),
+      ∀ y ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []),
+        g x = g y → x = y := by
+  intro p hp x hx y hy hz
+  have hx' : x ∈ genList p.2 overlaps ast all_tape_nos.val [] := by
+    rcases (insertAll_mem_iff eqL eqL_iff [] _ x).mp hx with h | h
+    · exact absurd h (by simp)
+    · exact h
+  have hy' : y ∈ genList p.2 overlaps ast all_tape_nos.val [] := by
+    rcases (insertAll_mem_iff eqL eqL_iff [] _ y).mp hy with h | h
+    · exact absurd h (by simp)
+    · exact h
+  obtain ⟨vx, hvx⟩ := exists_vec_of_mem_genList (p := p) hx'
+  obtain ⟨vy, hvy⟩ := exists_vec_of_mem_genList (p := p) hy'
+  have hmemx : vx.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) := by
+    rw [hvx]; exact hx
+  have hmemy : vy.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) := by
+    rw [hvy]; exact hy
+  have hzf : f vx = f vy := by
+    rw [hfg vx, hfg vy, hvx, hvy]
+    exact hz
+  have hvv := hinj_of_remapRes hidx hfg hvalid hH hV p hp vx hmemx vy hmemy
+    (by rw [← hfg vx, ← hfg vy]; exact hzf)
+  rw [← hvx, ← hvy]
+  exact hvv
+
+/-! ## §2c `hqwf`: the code's `rev_lookup` succeeds on every id of a combo
+
+`emitsRuleOf_of_shape`'s `hqwf` asks, for each `(offset, id)` pair of the combo, that
+`rev_lookup` of the id finds *some* state path.  The pair's id is `g` of a whitelisted path
+(`comboPairs_exists_binding`); `RemapCodeGlue.revLookupRes_exists` turns the remap's success on
+that path into the lookup's success.  The only plumbing is turning the pair's id — a function of
+the path's *contents* — into a statement about the `Vec` the code sees, which is what
+`alloc.vec.Vec.from` is for. -/
 
 /-- The `Vec` carrying a content-level path, with the remap's id of it: the plumbing both
 per-pair remap facts below need. -/
