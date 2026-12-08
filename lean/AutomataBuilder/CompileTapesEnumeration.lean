@@ -37,7 +37,7 @@ open AutomataBuilder.GetStatesForTapeSpecs (insertAll)
 open AutomataBuilder.BuildRemapStatePathsSpecs (genList)
 open AutomataBuilder.RemapPositionStatePathsSpecs (mkTerm termEqB)
 open AutomataBuilder.CompileTapesComboMatch (ComboTerms)
-open AutomataBuilder.SingleTapeCompilation (offsetsOf)
+open AutomataBuilder.SingleTapeCompilation (offsetsOf revLookup Remap StatePath)
 
 namespace AutomataBuilder.CompileTapesEnumeration
 
@@ -184,6 +184,41 @@ theorem mem_entryTerms {all_tape_nos : Slice Std.U16}
   · exact h
   · exact absurd h (by simp)
 
+
+/-! ## §1b The id map is injective, from the remap's resolvability
+
+`EntryTermsValueSpecs.entryTerms_eq` and the soundness direction below both ask for
+
+  `∀ sp ∈ ps, ∀ sp' ∈ ps, g sp = g sp' → sp = sp'`,
+
+i.e. that loop2's id function `g` (the remap's id of a state path, as a `U32`) does not identify
+two distinct state paths.  Two facts give it:
+
+* **resolvability** (the model's `RemapCovers`, `revLookup ρ (idOf ρ p) = some p`): an id
+  determines its path; residue 2 turns `remap r sp = Ok (g sp)` into
+  `revLookup ρ (g sp).val = some (f sp)` with `ρ = absRemap r`, and
+* **injectivity of the code path → model path map** `f`.  This is *not* free: the model's
+  `StatePath` is `List CellState`, while the code's remap is keyed by whole `MultiTapeState`s
+  (`tape_no` included), so `RemapAbstraction.pathOfVec` forgets the tape numbers, and two code
+  paths with the same cell states but different `tape_no`s would get different ids in the code
+  and the same model path.  The enumeration's paths all come from one tape order, which is what
+  discharges `hf` — keep it as a hypothesis here rather than assume it.
+-/
+
+theorem injective_of_revLookup {ρ : Remap} {α : Type _} {f : α → StatePath} {g : α → Std.U32}
+    (hres : ∀ a : α, revLookup ρ (g a).val = some (f a)) (hf : Function.Injective f) :
+    ∀ a a' : α, g a = g a' → a = a' := by
+  intro a a' h
+  have h1 := hres a
+  rw [h] at h1
+  rw [hres a'] at h1
+  exact hf (Option.some.inj h1.symm)
+
+/-- The `Nodup`-indexed form, which is exactly `entryTerms_eq`'s `hinj`. -/
+theorem nodup_ids_of_revLookup {ρ : Remap} {α : Type _} {f : α → StatePath} {g : α → Std.U32}
+    (hres : ∀ a : α, revLookup ρ (g a).val = some (f a)) (hf : Function.Injective f) :
+    ∀ (ps : List α) sp, sp ∈ ps → ∀ sp' ∈ ps, g sp = g sp' → sp = sp' :=
+  fun _ sp _ sp' _ h => injective_of_revLookup hres hf sp sp' h
 
 /-! ## §2 Soundness: a combo of the product is one path per offset binding
 
