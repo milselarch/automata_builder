@@ -26,6 +26,7 @@ assignment `a` puts there — is residue 2/3, and is what the hypotheses below k
 import AutomataBuilder.CompileTapesComboMatch
 import AutomataBuilder.EntryTermsValueSpecs
 import AutomataBuilder.RemapCodeGlue
+import AutomataBuilder.GenListPaths
 
 set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 1000000
@@ -40,7 +41,9 @@ open AutomataBuilder.RemapPositionStatePathsSpecs (mkTerm termEqB)
 open AutomataBuilder.CompileTapesComboMatch (ComboTerms)
 open AutomataBuilder.SingleTapeCompilation (offsetsOf revLookup Remap StatePath)
 open AutomataBuilder.RemapAbstraction (Indexed pathOfVec)
-open AutomataBuilder.RemapCodeGlue (RemapLinked)
+open AutomataBuilder.RemapCodeGlue (RemapLinked remap_absRemap_of_remapRes
+  revLookup_absRemap_of_remapRes remapRes_inj_of_pathOfVec)
+open AutomataBuilder.EntryTermsValueSpecs (insertAll_mem_iff eqL_iff)
 
 namespace AutomataBuilder.CompileTapesEnumeration
 
@@ -332,13 +335,17 @@ theorem remapRes_of_remap {r : AutomataBuilder.ComboLeafSpecs.Remap}
   simpa using h
 
 /-- **`g` is injective on an entry's whitelisted state paths**, from `loop2`'s own `hvalid` (the
-remap succeeds on every path of the entry's set), `Indexed`, the halt/void exclusions, and
-`pathOfVec`'s injectivity.
+remap succeeds on every path of the entry's set), `Indexed`, and the halt/void exclusions.
 
 The hypotheses are exactly `build_transitions_for_product_loop2_spec`'s (`hvalid` there is stated
-over the entry's `BTreeSet` contents as `Vec`s), so this is the form a caller has to hand; a
-statement over the *contents* (`∀ x ∈ insertAll eqL [] …, g x = g y → x = y`) follows by taking
-the `Vec` witnesses of `x` and `y` — `insertAll_eqV_map` says the content list is the set's `val`s. -/
+over the entry's `BTreeSet` contents as `Vec`s), so this is the form a caller has to hand.  Note
+what is *not* a hypothesis: `pathOfVec`'s injectivity.  The model path forgets `tape_no`
+(`RemapCodeGlue`), so it had to be assumed in `RemapCodeGlue.remapRes_inj_of_pathOfVec` — but a
+binding's paths all come from one `genList` call, whose paths have the tape numbers `tns` in order
+(`GenListPaths.genList_cellStates_inj`), so here it is proved.
+
+A statement over the *contents* (`∀ x ∈ insertAll eqL [] …, g x = g y → x = y`) follows by taking
+the `Vec` witnesses of `x` and `y`: `insertAll_eqV_map` says the content list is the set's `val`s. -/
 theorem hinj_of_remapRes {r : AutomataBuilder.ComboLeafSpecs.Remap}
     {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps}
     {ast : MTSSet} {l : List (Std.I64 × MTSM)}
@@ -356,9 +363,7 @@ theorem hinj_of_remapRes {r : AutomataBuilder.ComboLeafSpecs.Remap}
       AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref sp) = false)
     (hV : ∀ p ∈ l, ∀ sp : alloc.vec.Vec automata.terms_multitape.MultiTapeState,
       sp.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
-      AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref sp) = false)
-    (hpv : ∀ sp sp' : alloc.vec.Vec automata.terms_multitape.MultiTapeState,
-      pathOfVec sp = pathOfVec sp' → sp = sp') :
+      AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref sp) = false) :
     ∀ p ∈ l, ∀ sp : alloc.vec.Vec automata.terms_multitape.MultiTapeState,
       sp.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
       ∀ sp' : alloc.vec.Vec automata.terms_multitape.MultiTapeState,
@@ -375,11 +380,25 @@ theorem hinj_of_remapRes {r : AutomataBuilder.ComboLeafSpecs.Remap}
     rw [h3, h4, hz]
   have hff : f sp = f sp' := Aeneas.Std.UScalar.val_eq_imp _ _ hval
   rw [hff] at h1
-  have hsp'eq : sp = sp' :=
-    AutomataBuilder.RemapCodeGlue.remapRes_inj_of_pathOfVec hidx
-      (hH p hp sp hsp) (hV p hp sp hsp) (hH p hp sp' hsp') (hV p hp sp' hsp') h1 h2
-      (fun hpath => hpv sp sp' hpath)
-  rw [hsp'eq]
+  -- the model paths agree
+  have hpath : pathOfVec sp = pathOfVec sp' := by
+    have e1 := revLookup_absRemap_of_remapRes hidx (hH p hp sp hsp) (hV p hp sp hsp) h1
+    have e2 := revLookup_absRemap_of_remapRes hidx (hH p hp sp' hsp') (hV p hp sp' hsp') h2
+    rw [e2] at e1
+    exact (Option.some.inj e1).symm
+  -- and the tape order turns that into equality of the code paths
+  have hgr : sp.val ∈ genList p.2 overlaps ast all_tape_nos.val [] := by
+    rcases (insertAll_mem_iff eqL eqL_iff [] _ sp.val).mp hsp with h | h
+    · exact absurd h (by simp)
+    · exact h
+  have hgr' : sp'.val ∈ genList p.2 overlaps ast all_tape_nos.val [] := by
+    rcases (insertAll_mem_iff eqL eqL_iff [] _ sp'.val).mp hsp' with h | h
+    · exact absurd h (by simp)
+    · exact h
+  have hveq : sp.val = sp'.val :=
+    AutomataBuilder.GenListPaths.genList_cellStates_inj p.2 overlaps ast all_tape_nos.val
+      hgr hgr' hpath
+  rw [hveq]
 
 /-! ## §3 Completeness: every choice of one path per binding is a combo of the product
 
