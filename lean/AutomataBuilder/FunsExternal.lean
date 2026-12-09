@@ -50,10 +50,18 @@ axiom core.clone.CloneToUninit.Blanket.clone_to_uninit
     Name pattern: [core::cmp::{core::cmp::Ordering}::then_with]
     Visibility: public -/
 @[rust_fun "core::cmp::{core::cmp::Ordering}::then_with"]
-axiom core.cmp.Ordering.then_with
+/- Modelled (was an `axiom`): `then_with` is `match self { Equal => f (), other => other }`.
+Every generated `Ord` impl of this crate is written as "compare a cheap field, `then_with` a
+comparison of the rest" (`MultiTapeTerm::cmp`, `MultiTapeProduct::cmp`, …), so while this is
+opaque no comparison of a term or a product can be evaluated at all — not even the reflexivity
+`cmp x x = ok Ordering.eq` that the `BTreeSet`/`BTreeMap` bridges need for their `TotalOrd`
+and `CmpEq` side conditions. -/
+def core.cmp.Ordering.then_with
   {F : Type _} (opsfunctionFnOnceFTupleOrderingInst : core.ops.function.FnOnce
-  F Unit Ordering) :
-  Ordering → F → Result Ordering
+  F Unit Ordering) (o : Ordering) (f : F) : Result Ordering :=
+  match o with
+  | Ordering.eq => opsfunctionFnOnceFTupleOrderingInst.call_once f ()
+  | o => Result.ok o
 
 /-- [core::cmp::impls::{impl core::cmp::PartialEq<bool> for bool}::ne]:
     Source: '/rustc/library/core/src/cmp.rs', lines 2188:16-2188:50; this code is generated from a macro invocation at: '/rustc/library/core/src/cmp.rs', lines 2193:4-2195:5
@@ -1232,10 +1240,19 @@ def Pair.Insts.CoreCmpPartialEqPair.eq
     Name pattern: [core::tuple::{core::cmp::Ord<(@U, @T)>}::cmp]
     Visibility: public -/
 @[rust_fun "core::tuple::{core::cmp::Ord<(@U, @T)>}::cmp"]
-axiom Pair.Insts.CoreCmpOrd.cmp
+/- Modelled: the pair comparison is lexicographic, returning the first component's ordering unless
+it is `Equal` (`(a1, a2).cmp ((b1, b2))`).  Needed for the totality and the reflexivity of
+`MultiTapeTerm`'s `Ord` (its second comparison is the `(u16, u32)` state pair), hence for the
+`BTreeSet` bridges at the `MultiTapeProduct` key type. -/
+def Pair.Insts.CoreCmpOrd.cmp
   {U : Type _} {T : Type _} (cmpOrdInst : core.cmp.Ord U) (cmpOrdInst1 :
   core.cmp.Ord T) :
   (U × T) → (U × T) → Result Ordering
+  | (a1, a2), (b1, b2) =>
+    Aeneas.Std.bind (cmpOrdInst.cmp a1 b1) fun o =>
+      match o with
+      | Ordering.eq => cmpOrdInst1.cmp a2 b2
+      | o => Result.ok o
 
 /-- [std::collections::hash::map::{std::collections::hash::map::HashMap<K, V, std::hash::random::RandomState, alloc::alloc::Global>}::new]:
     Source: '/rustc/library/std/src/collections/hash/map.rs', lines 269:4-269:46

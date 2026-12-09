@@ -664,13 +664,13 @@ def automata.terms_multitape.AbstractMultiTapeExpressionMultiTapeExpressionMulti
 
 /-- [automata_builder::automata::terms_multitape::{impl core::cmp::Ord for automata_builder::automata::terms_multitape::MultiTapeProduct}::cmp::{closure}]
     Source: 'src/automata/terms_multitape.rs', lines 619:23-619:56 -/
-def automata.terms_multitape.OrdMultiTapeProduct.cmp.closure :=
+@[reducible] def automata.terms_multitape.OrdMultiTapeProduct.cmp.closure :=
   automata.terms_multitape.MultiTapeProduct ×
   automata.terms_multitape.MultiTapeProduct
 
 /-- [automata_builder::automata::terms_multitape::{impl core::cmp::Ord for automata_builder::automata::terms_multitape::MultiTapeTerm}::cmp::{closure}]
     Source: 'src/automata/terms_multitape.rs', lines 118:23-118:54 -/
-def automata.terms_multitape.OrdMultiTapeTerm.cmp.closure :=
+@[reducible] def automata.terms_multitape.OrdMultiTapeTerm.cmp.closure :=
   automata.terms_multitape.MultiTapeTerm ×
   automata.terms_multitape.MultiTapeTerm
 
