@@ -41,7 +41,7 @@ two cases:
   the same `val` and `next_fsm_states` now records it), and the accumulator is lost.
 
 The kept case is `find_state … = some index`, i.e. `Vec::iter().position` over
-`TapeOverlapsFSMState::eq`, whose `BTreeSet::eq` (`Funs.lean:2112`) is an **axiom**, as is
+`TapeOverlapsFSMState::eq`, whose `BTreeSet::eq` (`FunsExternal.lean:2112`) is an **axiom**, as is
 `Slice::Iter::position`.  So "the round's result is PartialEq-equal to `tof0` ⇒ `tof0`'s relation
 already holds the triple" is not available at this modelling level; the fixpoint statement has to
 carry it as a hypothesis (or the two container equalities have to be modelled first).  That is the
