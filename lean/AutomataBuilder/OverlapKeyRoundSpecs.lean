@@ -9,7 +9,8 @@ makes every written state a key.  The round then does three further things, and 
 2. `apply_whitelist` walks the keys of the relation and prunes their offset sets;
 3. `build_overlaps_fsm_loop` (the fixpoint), `merge` and `create_whitelist_for_offset`.
 
-This module does 1 and 2, and composes them with §6 into the round's key statement.
+This module does 1 and 2, composes them with §6 of `OverlapKeyLoopSpecs` into the round's key
+statement (§5), and does the final projection (§6).  What is left is the fixpoint and `merge`.
 
 | lemma | content |
 |---|---|
@@ -22,6 +23,7 @@ This module does 1 and 2, and composes them with §6 into the round's key statem
 | `keyMem_removeOverlapsFor` / `keyMem_applyWhitelist` (§4) | `remove_overlaps_for` and `apply_whitelist` are key-monotone: they only ever *remove inner set elements*, and `touch` re-marks its states |
 | `keyMem_transitionLoop1` (§5) | `transition_overlaps_loop1` (the deletions): every key that is not a disappeared state survives |
 | `keyMem_transitionOverlaps` (§5) | **the round**: every written state with a writing product that has a term is a key of the round's result, and every key that is not a disappeared state survives the round |
+| `keyMem_createWhitelistLoop0` / `keyMem_create_whitelist_for_offset` (§6) | the final projection into the whitelist's `MultiTapeStatesMap` re-`touch`es every key, so it keeps them all |
 
 The finding of this round: `apply_whitelist` does **not** need the "closed under the writes"
 content the previous session expected — it removes `(source, target)` pairs from the *offset
@@ -975,5 +977,63 @@ theorem keyMem_transitionOverlaps (self : AutomataBuilder.OverlapKeyLoopSpecs.MT
   rw [htof', htof]
   exact ⟨fun e he p hp hne hdis => hov3 e.1 hdis (hkey1 e he p hp hne),
     fun s hs hm => hov3 s hs (hmono1 s (by rw [hov]; exact hm))⟩
+
+
+/-! ## §6 The final projection `create_whitelist_for_offset`
+
+`compile_tapes` ends the overlap analysis with `TapeOverlapsFSM::merge` (the union of the rounds'
+relations, `LoopSpecsMerge`) and then `create_whitelist_for_offset global_overlaps 0`, which
+projects the offset-`0` slots into a `MultiTapeStatesMap` (that is the *whitelist* the combos use)
+while `touch`-ing every key of the relation it walks.  The relation it returns is therefore again
+key-monotone — the projection cannot lose a key. -/
+
+abbrev MTStatesMap := automata.tape_overlaps.MultiTapeStatesMap
+
+/-- **`create_whitelist_for_offset_loop0`**: the per-key `touch` only re-marks the key, and the
+slot projection (`loop0_loop0`) does not touch the relation at all. -/
+theorem keyMem_createWhitelistLoop0 :
+    ∀ (l : List MTState), ∀ (iter : IVState), iter.val = l →
+      ∀ (self : TO) (offset : Std.I64) (whitelist : MTStatesMap) (r : MTStatesMap × TO),
+      automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset_loop0 iter self offset
+          whitelist = Result.ok r →
+      ∀ s : MTState, KeyMem self s → KeyMem r.2 s := by
+  intro l
+  induction l with
+  | nil =>
+    intro iter hiter self offset whitelist r h s hs
+    rw [automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset_loop0.eq_1,
+      vecIter_next_nil iter hiter, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    rw [← Result.ok_injective h]
+    exact hs
+  | cons x tl ih =>
+    intro iter hiter self offset whitelist r h s hs
+    obtain ⟨it1, hnext, hval⟩ := vecIter_next_cons iter x tl hiter
+    rw [automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset_loop0.eq_1, hnext,
+      Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain ⟨p, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+    obtain ⟨bs, tb⟩ := p
+    simp only [Aeneas.Std.uncurry_apply_pair] at h2
+    obtain ⟨it2, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+    obtain ⟨wl1, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+    have h6' : automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset_loop0 it1
+        (tb bs) offset wl1 = Result.ok r := h6
+    exact ih it1 hval (tb bs) offset wl1 r h6' s
+      (AutomataBuilder.OverlapKeySpecs.keyMem_touchBack_old h1 bs hs)
+
+/-- **`create_whitelist_for_offset`: the whitelist projection keeps every key.** -/
+theorem keyMem_create_whitelist_for_offset (self : TO) (offset : Std.I64)
+    (r : MTStatesMap × TO)
+    (h : automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset self offset
+      = Result.ok r) :
+    ∀ s : MTState, KeyMem self s → KeyMem r.2 s := by
+  unfold automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset at h
+  obtain ⟨wl, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+  obtain ⟨k, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+  obtain ⟨m, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+  obtain ⟨ss, h7, h8⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h6
+  obtain ⟨iter, h9, h10⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h8
+  exact keyMem_createWhitelistLoop0 iter.val iter rfl self offset wl r h10
 
 end AutomataBuilder.OverlapKeyRoundSpecs
