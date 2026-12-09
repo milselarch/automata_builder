@@ -14,6 +14,9 @@ carried as one named hypothesis.
 | `Inv` | the loop's invariant: the state at `prev_idx` exists, and `Acc` holds *or* the list is still `[tof0]` |
 | `insertPhase_spec` | **the loop's step**: given the invariant, `insert`, and the induction hypothesis, the `if updated then … else …` that the body reduces to satisfies the post |
 | `build_overlaps_fsm_loop_acc` | **the fixpoint**: from any state list satisfying the invariant, every `Ok` result's state list satisfies `Acc tof0` |
+| `keyMem_of_acc` | `Acc` + `TapeOverlapsFSM::merge` ⇒ both endpoints of every written cell are **keys** of the merged relation (`fsm_merge_key`) |
+| `keyMem_whitelist_of_acc` | the same through `create_whitelist_for_offset` — this *is* `hkey` of `StatesClosed`, modulo the fixpoint's hypotheses |
+| `carries_of_round` | `Carries` from `round_triple`, with the round's semantic residue named (a mutex-free surviving term per written product, sanctioned by the whitelist) |
 
 ### The hypotheses (the loop body's semantic residues)
 
@@ -49,6 +52,10 @@ carried as one named hypothesis.
   literal byte arrays.  So every statement about this loop — including this one — inherits it.
 -/
 import AutomataBuilder.OverlapAccSpecs
+import AutomataBuilder.OverlapKeyFSMSpecs
+import AutomataBuilder.OverlapKeyRoundSpecs
+import AutomataBuilder.TapeOverlapsTripleRoundSpecs
+import AutomataBuilder.TapeOverlapsTripleRemoveSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -63,6 +70,8 @@ open AutomataBuilder.TapeOverlapsTripleInsertSpecs (Triple)
 open AutomataBuilder.TapeOverlapsTripleRoundSpecs (termState)
 
 namespace AutomataBuilder.OverlapAccFixpointSpecs
+
+abbrev KeyMem := AutomataBuilder.WhitelistContentSpecs.KeyMem
 
 abbrev TO := automata.tape_overlaps.TapeOverlaps
 abbrev MTB := automata.multi_tape_builder.MultiTapeBuilder
@@ -371,5 +380,90 @@ theorem build_overlaps_fsm_loop_acc
       simp only [AutomataBuilder.ComboLeafSpecs.bind_ok_bind, Aeneas.Std.bind_ok, Std.WP.dspec_ok]
       intro fsm' h
       exact absurd h (by simp)
+
+/-! ## §4 `Acc` reaches the whitelist's keys -/
+
+/-- **`Acc` reaches the merged relation's keys.**  Every write a relevant product of the initial
+state makes is a *key* of `TapeOverlapsFSM::merge`'s result: `Acc` supplies a mutex-free triple in
+some state, and `fsm_merge_key` turns a mutex-free triple into both of its endpoints' keys. -/
+theorem keyMem_of_acc (fsm : TOFSM) (r : TO) (tof0 : TOFSMState)
+    (hmerge : automata.tape_overlaps_fsm.TapeOverlapsFSM.merge fsm = Result.ok r)
+    (hacc : Acc tof0 fsm.fsm_states.val)
+    (p : MTP) (pw : WriteMap) (tn : Std.U16) (c : Std.U32)
+    (hp : p ∈ tof0.relevant_input_products.elems)
+    (hsat : automata.tape_overlaps.is_product_satisfiable p tof0.tape_overlaps false
+      = Result.ok true)
+    (hget : automata.product_writes_map.ProductWritesMap.get tof0.product_writes_map p
+      = Result.ok (some pw))
+    (hlook : lookupBy eqU16 tn pw.entries = some c) :
+    KeyMem r (⟨tn, c⟩ : MTState) := by
+  obtain ⟨st, hst, x, off, ⟨om, ts, hom, hts, hx⟩, hmt⟩ := hacc p pw tn c hp hsat hget hlook
+  obtain ⟨-, hkey⟩ :=
+    AutomataBuilder.OverlapKeyFSMSpecs.fsm_merge_key fsm r hmerge st hst x om hom off ts hts
+      (⟨tn, c⟩ : MTState) hx hmt
+  exact hkey
+
+/-- **The same through `create_whitelist_for_offset`**: the whitelist's relation keeps every key of
+the merged relation (`keyMem_create_whitelist_for_offset`).  This is `hkey` of `StatesClosed`
+(`OverlapKeySpecs.statesClosed_of_keyMem`), reduced to the fixpoint's accumulator. -/
+theorem keyMem_whitelist_of_acc (fsm : TOFSM) (r w : TO)
+    (ast : automata.tape_overlaps.MultiTapeStatesMap) (tof0 : TOFSMState)
+    (hmerge : automata.tape_overlaps_fsm.TapeOverlapsFSM.merge fsm = Result.ok r)
+    (hwl : automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset r 0#i64
+      = Result.ok (ast, w))
+    (hacc : Acc tof0 fsm.fsm_states.val)
+    (p : MTP) (pw : WriteMap) (tn : Std.U16) (c : Std.U32)
+    (hp : p ∈ tof0.relevant_input_products.elems)
+    (hsat : automata.tape_overlaps.is_product_satisfiable p tof0.tape_overlaps false
+      = Result.ok true)
+    (hget : automata.product_writes_map.ProductWritesMap.get tof0.product_writes_map p
+      = Result.ok (some pw))
+    (hlook : lookupBy eqU16 tn pw.entries = some c) :
+    KeyMem w (⟨tn, c⟩ : MTState) :=
+  AutomataBuilder.OverlapKeyRoundSpecs.keyMem_create_whitelist_for_offset r 0#i64 (ast, w) hwl
+    (⟨tn, c⟩ : MTState) (keyMem_of_acc fsm r tof0 hmerge hacc p pw tn c hp hsat hget hlook)
+
+/-! ## §5 The round's residue, named -/
+
+/-- **`Carries` from the round** (`round_triple`), with the semantic residue made explicit: every
+relevant, satisfiable product that writes a cell has a **term** whose pair is mutex-free, whose
+input state survives the round, and that the whitelist sanctions.  That is the only thing standing
+between `round_triple` and `hround` (together with the round's own success). -/
+theorem carries_of_round (self : MTB) (prev : TOFSMState) (verbose : Bool) (st' : TOFSMState)
+    (h : automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps self prev verbose
+      = Result.ok (core.result.Result.Ok st'))
+    (hwit : ∀ (sw : SWMap) (opt : OptRes),
+      automata.multi_tape_builder.MultiTapeBuilder.determine_state_written prev verbose
+          = Result.ok sw →
+      automata.multi_tape_builder.MultiTapeBuilder.create_optimizations prev sw verbose
+          = Result.ok (core.result.Result.Ok opt) →
+      ∀ (p : MTP) (pw : WriteMap) (tn : Std.U16) (c : Std.U32),
+        p ∈ prev.relevant_input_products.elems →
+        automata.tape_overlaps.is_product_satisfiable p prev.tape_overlaps false
+            = Result.ok true →
+        automata.product_writes_map.ProductWritesMap.get prev.product_writes_map p
+            = Result.ok (some pw) →
+        lookupBy eqU16 tn pw.entries = some c →
+        ∃ (t : MTT) (off : Std.I64),
+          t ∈ p._terms.val ∧
+          -. t.position = Result.ok off ∧
+          HTME (termState t) (⟨tn, c⟩ : MTState) off = Result.ok false ∧
+          termState t ∉ opt.disappeared_states.elems ∧
+          (∀ (r₀ : TO) (source_state : MTState)
+              (wrow : alloc.collections.btree.map.BTreeMap Std.I64 MTSSet
+                alloc.alloc.Global),
+            lookupBy mtStateBEq source_state opt.whitelist_overlaps.overlaps.entries
+                = some wrow →
+            ∀ (off' : Std.I64) (wos : MTSSet), (off', wos) ∈ wrow.entries →
+              ∀ (t' : MTState),
+                Triple r₀ source_state t' off' → t' ∉ wos.elems →
+                AutomataBuilder.TapeOverlapsTripleRemoveSpecs.NotRemoved source_state off'
+                  t' (termState t) (⟨tn, c⟩ : MTState) off)) :
+    Carries prev st' := by
+  obtain ⟨sw, opt, hsw, hopt, htri⟩ :=
+    AutomataBuilder.OverlapAccSpecs.round_triple self prev verbose st' h
+  intro p pw tn c hp hsat hget hlook
+  obtain ⟨t, off, ht, hneg, hmt, hne, hwl⟩ := hwit sw opt hsw hopt p pw tn c hp hsat hget hlook
+  exact ⟨termState t, off, htri p pw tn c t hp hsat hget hlook ht off hneg hmt hne hwl, hmt⟩
 
 end AutomataBuilder.OverlapAccFixpointSpecs
