@@ -1163,5 +1163,41 @@ theorem href_of_genList_closed {r : MP} (hidx : Indexed r) {sp : MPaths}
   href_of_genList hidx hcov mtsm overlaps ast tns hsp hw
     (AutomataBuilder.OutputPathGlue.allowedClosed_of_states_overlap hst hov) hsp0 hH hV
 
+/-- **`href` with the enumeration's membership supplied for the *one* path**: the form
+`href_of_genList` takes the closure statement (`AllowedClosed`, i.e. `OutputPathGlue` §9's
+`StatesClosed` + `OverlapClosed`) because that is what the walk of `genList` reproduces; but a
+caller that already knows the *specific* reassigned path is one of the enumeration's paths has no
+use for the universal statement.  The closure hypotheses (`hw`, `ha`) and their suppliers are then
+replaced by the single membership `hp` — the residue that `RemapInvariants.mem_reassigned_of_mem`
+turns into, and the honest code-level fact: the analysis hands the product's writes back as a path
+it enumerated (`insert_direct_overlap` at the product's own offsets). -/
+theorem href_of_genList_mem {r : MP} (hidx : Indexed r) {sp : MPaths} (hcov : Covers r sp.val)
+    (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet) (tns : List Std.U16)
+    {pw : AutomataBuilder.ComboLeafSpecs.PWMap}
+    (hsp : sp.val.map (fun x => x.val) =
+      AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tns [])
+    {sp0 : MPV} (hsp0 : sp0 ∈ sp.val)
+    (hp : (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw).val
+      ∈ AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tns [])
+    (hH : AutomataBuilder.ComboLeafSpecs.HaltB
+      (alloc.vec.Vec.deref (AutomataBuilder.ComboAppSpecs.reassignedPath
+        (alloc.vec.Vec.deref sp0) pw)) = false)
+    (hV : AutomataBuilder.ComboLeafSpecs.VoidB
+      (alloc.vec.Vec.deref (AutomataBuilder.ComboAppSpecs.reassignedPath
+        (alloc.vec.Vec.deref sp0) pw)) = false) :
+    ∃ u : Std.U32,
+      AutomataBuilder.ComboLeafSpecs.remapRes r
+        (alloc.vec.Vec.deref (AutomataBuilder.ComboAppSpecs.reassignedPath
+          (alloc.vec.Vec.deref sp0) pw)) = .Ok u ∧
+      (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw, u) ∈
+        r.tape_state_path_remap.entries := by
+  obtain ⟨x, hx, hxv⟩ := exists_mem_of_mem_map hsp hp
+  have hxe : x = AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw :=
+    alloc.vec.Vec.ext x _ hxv
+  obtain ⟨u, hu, hmem⟩ := href_of_covers hidx hcov hx (by rw [hxe]; exact hH)
+    (by rw [hxe]; exact hV)
+  exact ⟨u, by rw [← hxe]; exact hu, by rw [← hxe]; exact hmem⟩
+
 
 end AutomataBuilder.RemapInvariants
