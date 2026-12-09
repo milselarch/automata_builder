@@ -32,6 +32,7 @@ Rust loop is replicated in the four branches of the `min_offset`/`max_offset` ma
 `propagate_overlap` caller always passes `some`/`some`, i.e. only `_loop1` and `_loop3` run.
 -/
 import AutomataBuilder.OverlapKeySpecs
+import AutomataBuilder.CompileTapesCombos
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -795,5 +796,197 @@ theorem keyMem_propagateOverlap (self : TO) (src tgt : MTState) (off : Std.I64)
     split at h14' <;> exact congrArg Prod.snd (Result.ok_injective h14').symm
   rw [hr2]
   exact ⟨hmono, hM2 _ h3src, hM2 _ h3tgt⟩
+
+/-! ## §6 The analysis' round, at the key level
+
+`transition_overlaps` walks `states_written` (state → the products that write it).  Per written
+state it walks the products, and per product its terms, running `propagate_overlap` with the
+term's input state and the written state.  §5 says each such step keeps the old keys and makes
+both its states keys, so the round's *insertion* phase has exactly the property `StatesClosed`
+needs: nothing is lost, and the written states (the keys of `states_written`) are keys.
+
+Stated as "keys are monotone" plus "a written state is a key as soon as the walk touched at least
+one term of one of its products" — the qualification is real: a product with no terms inserts
+nothing (and its write map is then empty, so `href`'s `hkey` is vacuous for it). -/
+
+abbrev MTB := automata.multi_tape_builder.MultiTapeBuilder
+abbrev MTT := automata.terms_multitape.MultiTapeTerm
+abbrev MTProduct := automata.terms_multitape.MultiTapeProduct
+
+/-- **The per-product term loop**: keys are monotone, and the written state is a key after it. -/
+theorem keyMem_transitionLoop0Loop0Loop0 (self : MTB) (output_state : MTState) :
+    ∀ (l : List MTT), ∀ (iter : core.slice.iter.Iter MTT),
+      AutomataBuilder.LoopSpecs.remaining iter = l →
+      ∀ (ou : Bool) (overlaps : TO) (r : MTB × TO × Bool),
+        automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0_loop0
+            iter self overlaps output_state ou = Result.ok r →
+        (∀ s, KeyMem overlaps s → KeyMem r.2.1 s) ∧ (l ≠ [] → KeyMem r.2.1 output_state) := by
+  intro l
+  induction l with
+  | nil =>
+    intro iter hrem ou overlaps r h
+    obtain ⟨it', hnext⟩ := AutomataBuilder.CompileTapesCombos.sliceIter_next_nil iter hrem
+    rw [automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0_loop0.eq_1,
+      hnext, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain rfl : r = (self, overlaps, ou) := (Result.ok_injective h).symm
+    exact ⟨fun s hs => hs, fun hnil => absurd rfl hnil⟩
+  | cons x rest ih =>
+    intro iter hrem ou overlaps r h
+    obtain ⟨it', hnext, hrem'⟩ :=
+      AutomataBuilder.CompileTapesCombos.sliceIter_next_cons iter x rest hrem
+    rw [automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0_loop0.eq_1,
+      hnext, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain ⟨inp, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok
+      (x := automata.terms_multitape.MultiTapeState.new x.state.1 x.state.2) h
+    obtain ⟨toff, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+    obtain ⟨v5, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+    obtain ⟨b, ov1⟩ := v5
+    obtain ⟨hmono, -, htgt⟩ := keyMem_propagateOverlap overlaps inp output_state toff
+      self.leftmost_extent self.rightmost_extent (b, ov1) h5
+    obtain ⟨hmono', -⟩ := ih it' hrem' (ou || b) ov1 r h6
+    exact ⟨fun s hs => hmono' s (hmono s hs), fun _ => hmono' output_state htgt⟩
+
+abbrev BSSet := alloc.collections.btree.set.BTreeSet MTProduct alloc.alloc.Global
+abbrev ProdMap := alloc.collections.btree.map.BTreeMap MTState
+  (alloc.vec.Vec MTProduct) alloc.alloc.Global
+abbrev BTSIterP := alloc.collections.btree.set.Iter MTProduct
+
+/-- **The per-product loop**: keys are monotone, and the written state is a key as soon as one of
+the products the walk visits has a term (a product without terms inserts nothing). -/
+theorem keyMem_transitionLoop0Loop0 (ismap : ProdMap) (output_state : MTState) :
+    ∀ (l : List MTProduct), ∀ (iter : BTSIterP), iter.elems = l →
+      ∀ (self : MTB) (nr : BSSet) (overlaps : TO) (r : MTB × BSSet × TO),
+        automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0
+            iter self ismap nr overlaps output_state = Result.ok r →
+        (∀ s, KeyMem overlaps s → KeyMem r.2.2 s) ∧
+          (∀ p ∈ l, p._terms.val ≠ [] → KeyMem r.2.2 output_state) := by
+  intro l
+  induction l with
+  | nil =>
+    intro iter hiter self nr overlaps r h
+    rw [automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0.eq_1,
+      AutomataBuilder.BuildRemapStatePathsSpecs.btreeSetIter_next_nil iter hiter,
+      Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain rfl : r = (self, nr, overlaps) := (Result.ok_injective h).symm
+    exact ⟨fun s hs => hs, fun p hp => absurd hp List.not_mem_nil⟩
+  | cons x rest ih =>
+    intro iter hiter self nr overlaps r h
+    obtain ⟨it1, helems, hnext⟩ :=
+      AutomataBuilder.BuildRemapStatePathsSpecs.btreeSetIter_next_cons iter x rest hiter
+    rw [automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0.eq_1,
+      hnext, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain ⟨it2, h2, h3⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+    obtain ⟨v4, h4, h5⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h3
+    obtain ⟨self1, ov1, ou⟩ := v4
+    have hit2 : it2 = { slice := x._terms.deref, i := 0#usize } :=
+      Result.ok_injective (by rw [← h2]; exact AutomataBuilder.CompileTapesCombos.slice_iter_eq _)
+    have hstep := keyMem_transitionLoop0Loop0Loop0 self output_state
+      x._terms.val it2 (by
+        rw [hit2]
+        exact (AutomataBuilder.CompileTapesCombos.remaining_zero x._terms.deref).trans
+          (AutomataBuilder.CompileTapesCombos.deref_val _))
+      false overlaps (self1, ov1, ou) h4
+    have hstep1 : ∀ s, KeyMem overlaps s → KeyMem ov1 s := hstep.1
+    have hstep2 : x._terms.val ≠ [] → KeyMem ov1 output_state := hstep.2
+    -- the branch, with the pair-`let` of the destructuring reduced
+    have h5' : (if ou = true then
+        (do
+          let o1 ← alloc.collections.btree.map.BTreeMap.get
+            alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+            (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeState)
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd ismap output_state
+          let o2 ← core.option.OptionShared0T.cloned
+            (core.clone.CloneallocvecVec
+              automata.terms_multitape.MultiTapeProduct.Insts.CoreCloneClone) o1
+          let affected_products ← core.option.Option.unwrap_or_default
+            (alloc.vec.Vec.Insts.CoreDefaultDefault automata.terms_multitape.MultiTapeProduct) o2
+          let iter3 ← core.slice.Slice.iter affected_products.deref
+          let new_relevant_input_products1 ←
+            automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0_loop1
+              iter3 nr
+          automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0
+            it1 self1 ismap new_relevant_input_products1 ov1 output_state)
+        else automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0
+          it1 self1 ismap nr ov1 output_state) = Result.ok r := h5
+    split at h5'
+    · -- the product's terms changed overlaps: the extra bookkeeping keeps `ov1` as it is
+      obtain ⟨o1, h6, h7⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h5'
+      obtain ⟨o2, h8, h9⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h7
+      obtain ⟨aff, h10, h11⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h9
+      obtain ⟨it3, h12, h13⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h11
+      obtain ⟨nr1, h14, h15⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h13
+      obtain ⟨hmono, hkey⟩ := ih it1 helems self1 nr1 ov1 r h15
+      refine ⟨fun s hs => hmono s (hstep.1 s hs), fun p hp hne => ?_⟩
+      rcases List.mem_cons.mp hp with rfl | hp'
+      · exact hmono output_state (hstep2 hne)
+      · exact hkey p hp' hne
+    · obtain ⟨hmono, hkey⟩ := ih it1 helems self1 nr ov1 r h5'
+      refine ⟨fun s hs => hmono s (hstep1 s hs), fun p hp hne => ?_⟩
+      rcases List.mem_cons.mp hp with rfl | hp'
+      · exact hmono output_state (hstep.2 hne)
+      · exact hkey p hp' hne
+
+abbrev BMAPIter := alloc.collections.btree.map.Iter MTState BSSet
+
+/-- **The round's insertion phase (`transition_overlaps_loop0`)**: keys are monotone, and every
+state the walk hands to a product with a term becomes a key.  This is the fact
+`OverlapKeySpecs.keyMem_reassignState` needs about `states_written` — every written state with a
+writing product is a key of the overlap relation after the round. -/
+theorem keyMem_transitionLoop0 (ismap : ProdMap) :
+    ∀ (l : List (MTState × BSSet)), ∀ (iter : BMAPIter), iter.entries = l →
+      ∀ (self : MTB) (nr : BSSet) (overlaps : TO) (r : BSSet × TO),
+        automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0
+            iter self ismap nr overlaps = Result.ok r →
+        (∀ s, KeyMem overlaps s → KeyMem r.2 s) ∧
+          (∀ e ∈ l, ∀ p ∈ e.2.elems, p._terms.val ≠ [] → KeyMem r.2 e.1) := by
+  intro l
+  induction l with
+  | nil =>
+    intro iter hiter self nr overlaps r h
+    rw [automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0.eq_1] at h
+    have hnext :
+        alloc.collections.btree.map.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next
+            (iter : BMAPIter) = Result.ok (none, { entries := [] }) := by
+      rw [show iter = ({ entries := ([] : List (MTState × BSSet)) } : BMAPIter) from by
+        cases iter with
+        | mk es => simp_all]
+      rfl
+    rw [hnext, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain rfl : r = (nr, overlaps) := (Result.ok_injective h).symm
+    exact ⟨fun s hs => hs, fun e he => absurd he List.not_mem_nil⟩
+  | cons kv rest ih =>
+    intro iter hiter self nr overlaps r h
+    obtain ⟨st, ps⟩ := kv
+    rw [automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0.eq_1] at h
+    have hnext :
+        alloc.collections.btree.map.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next
+            (iter : BMAPIter) = Result.ok (some (st, ps), { entries := rest }) := by
+      rw [show iter = ({ entries := ((st, ps) :: rest) } : BMAPIter) from by
+        cases iter with
+        | mk es => simp_all]
+      rfl
+    rw [hnext, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain ⟨it2, h2, h3⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+    obtain ⟨v4, h4, h5⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h3
+    obtain ⟨self1, nr1, ov1⟩ := v4
+    have hit2 : it2 = ({ elems := ps.elems } :
+        alloc.collections.btree.set.Iter MTProduct) :=
+      (Result.ok_injective (show Result.ok ({ elems := ps.elems } :
+        alloc.collections.btree.set.Iter MTProduct) = Result.ok it2 from h2)).symm
+    have hstep := keyMem_transitionLoop0Loop0 ismap st ps.elems it2
+      (by rw [hit2]) self nr overlaps (self1, nr1, ov1) h4
+    obtain ⟨hmono, hkey⟩ := ih { entries := rest } rfl self1 nr1 ov1 r h5
+    refine ⟨fun s hs => hmono s (hstep.1 s hs), fun e he p hp hne => ?_⟩
+    rcases List.mem_cons.mp he with heq | he'
+    · subst heq
+      exact hmono st (hstep.2 p hp hne)
+    · exact hkey e he' p hp hne
 
 end AutomataBuilder.OverlapKeyLoopSpecs
