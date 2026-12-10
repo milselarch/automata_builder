@@ -197,35 +197,38 @@ theorem exists_statesClosed_of_acc (fsm : TOFSM) (r w : TO)
   exact ⟨ast, hget', statesClosed_of_acc (w := w) fsm r wmap tof0 rels pwm hcreate hmerge hwl hacc
     p hp hsat hget hmem⟩
 
-/-! ## §4 The two inputs the assembly still asks for, named
+/-! ## §4 The inputs the assembly still asks for, named
 
 `hp` and `hsat` are the only hypotheses of §3 that are not about the *containers* the analysis
 builds:
 
 * `hp : p ∈ tof0.relevant_input_products.elems`.  `build_overlaps_fsm` builds that set from
   `ProductWritesMap::products prod_to_state_map` (`Funs.lean:19054`: a `Keys` iteration mapped
-  through `build_overlaps_fsm`'s closure and `Iterator::collect`ed into a `BTreeSet`), i.e. *all* of
-  the builder's products.  Stating and proving that prefix of `build_overlaps_fsm` (the `keys`
-  iterator's content and the `collect`) is the remaining work; `RelevantCovers` below is the shape
-  it has to deliver.
+  through `build_overlaps_fsm`'s closure — which is `MultiTapeProduct::clone`, i.e. the identity
+  (`MTProductOrdSpecs.product_clone_id`) — and `Iterator::collect`ed into a `BTreeSet`).  So the
+  prefix spec can deliver exactly the **binding** form: *the map's stored keys are the state's
+  products*.  `RelevantCovers` below is that statement.
 * `hsat : is_product_satisfiable p tof0.tape_overlaps false = ok true`.  A product whose terms are
   mutually exclusive in the *initial* relation writes nothing, so the round makes no triple for it —
   an unsatisfiable product needs no key.  `InitProductsSatisfiable` names the hypothesis in the form
-  the analysis wants (all of the state's products are satisfiable, or the argument is restricted to
-  the satisfiable ones).
+  the analysis wants.
 
-Note on the caller's `pw`: the assembly takes `ProductWritesMap.get pwm p = ok (some pw)`, which is
-how the pipeline obtains a combo's write table (`CompileTapesCombos`, `compile_tapes`).
-`CompileTapesRefinement.WritesBound`'s form — a *binding* `(k, pw) ∈ prod_to_state_map.entries` — is
-weaker: `ProductWritesMap::get` returns the value of the **first** equivalent key of the `indexmap`,
-so a binding does not determine `get` unless the map's keys are unique up to `MultiTapeProduct`'s
-`Eq`.  That is why this module is stated at `get`. -/
+**Why the binding form does not replace `hget`.**  `ProductWritesMap::get` scans the `indexmap`
+for the *first* key `Equivalent` to the query, and the `Equivalent` instance at the product type is
+`MultiTapeProduct`'s `CmpEq`, i.e. `mpBEq` (`MTProductOrdSpecs.mtProduct_cmpEq`) — the pointwise
+term comparison, which **ignores** `_optimized` and `_annotation`.  So (a) a key found by `get` is
+only `mpBEq`-equal to the query, and (b) a binding `(k, pw)` does not determine `get`'s value unless
+the map's keys are unique up to `mpBEq` (`KeyUnique` below).  The accumulator (`Acc`) is stated at
+the `get` level and at *literal* list membership, so the caller owns both facts: the binding
+(`WritesBound`, what the prefix spec gives) **and** the `get` at the same product.  Closing the gap
+is `KeyUnique` plus a scan lemma ("the first `mpBEq`-equal key of a binding list is that binding's
+own key"), which is not proved yet. -/
 
-/-- **The prefix residue of `build_overlaps_fsm`, named**: the initial state's product set covers the
-builder's write map (the map's lookups succeed only for products of the state). -/
+/-- **The prefix residue of `build_overlaps_fsm`, named** (the binding form the prefix spec can
+prove): every pair the builder's write map stores has its product among the state's products. -/
 def RelevantCovers (tof0 : TOFSMState) (pwm : PWM) : Prop :=
-  ∀ p : MTP, (∃ pw : WriteMap,
-    automata.product_writes_map.ProductWritesMap.get pwm p = Result.ok (some pw)) →
+  ∀ (p : MTP) (pw : WriteMap),
+    (p, pw) ∈ pwm.prod_to_state_map.prod_to_state_map.entries →
       p ∈ tof0.relevant_input_products.elems
 
 /-- **The initial-satisfiability residue, named**: every product of the initial state is satisfiable
@@ -234,15 +237,24 @@ def InitProductsSatisfiable (tof0 : TOFSMState) : Prop :=
   ∀ p : MTP, p ∈ tof0.relevant_input_products.elems →
     automata.tape_overlaps.is_product_satisfiable p tof0.tape_overlaps false = Result.ok true
 
-/-- `hp` from `RelevantCovers`. -/
+/-- **The `indexmap`'s key uniqueness, named**: no two of the map's bindings hold `mpBEq`-equal
+keys.  This is the fact that turns a binding into a `get` value; it is an invariant of the
+`indexmap`'s `insert` (an equal key replaces), not of its `get`. -/
+def KeyUnique (pwm : PWM) : Prop :=
+  ∀ (k k' : MTP) (pw pw' : WriteMap),
+    (k, pw) ∈ pwm.prod_to_state_map.prod_to_state_map.entries →
+      (k', pw') ∈ pwm.prod_to_state_map.prod_to_state_map.entries →
+        AutomataBuilder.MTProductOrdSpecs.mpBEq k k' = true → k = k'
+
+/-- `hp` from `RelevantCovers` (the binding form: the caller reads the product out of the map). -/
 theorem mem_relevant_of_covers {tof0 : TOFSMState} {pwm : PWM} {p : MTP} {pw : WriteMap}
     (hcov : RelevantCovers tof0 pwm)
-    (hget : automata.product_writes_map.ProductWritesMap.get pwm p = Result.ok (some pw)) :
+    (hb : (p, pw) ∈ pwm.prod_to_state_map.prod_to_state_map.entries) :
     p ∈ tof0.relevant_input_products.elems :=
-  hcov p ⟨pw, hget⟩
+  hcov p pw hb
 
-/-- **`StatesClosed` from the two named residues** (`RelevantCovers` and
-`InitProductsSatisfiable`), everything else being the fixpoint, `merge` and the whitelist. -/
+/-- **`StatesClosed` from the named residues**: `RelevantCovers` supplies `hp` (from the caller's
+binding), `InitProductsSatisfiable` supplies `hsat`, and the caller's own `get` is `hget`. -/
 theorem statesClosed_of_residues {w : TO} {ast : MTSSet} {pw : WriteMap} {tn : Std.U16}
     (fsm : TOFSM) (r : TO)
     (wmap : automata.tape_overlaps.MultiTapeStatesMap) (tof0 : TOFSMState)
@@ -256,11 +268,12 @@ theorem statesClosed_of_residues {w : TO} {ast : MTSSet} {pw : WriteMap} {tn : S
     (hcov : RelevantCovers tof0 pwm)
     (hsat : InitProductsSatisfiable tof0)
     (p : MTP)
+    (hb : (p, pw) ∈ pwm.prod_to_state_map.prod_to_state_map.entries)
     (hget : automata.product_writes_map.ProductWritesMap.get pwm p = Result.ok (some pw))
     (hast : ∀ x : MTState, x ∈ ast.elems ↔
       (x.tape_no = tn ∧ ∃ v, (x, v) ∈ w.overlaps.entries)) :
     AutomataBuilder.OutputPathGlue.StatesClosed ast pw :=
-  let hp := mem_relevant_of_covers hcov hget
+  let hp := mem_relevant_of_covers hcov hb
   statesClosed_of_acc fsm r wmap tof0 rels pwm hcreate hmerge hwl hacc p hp (hsat p hp) hget hast
 
 end AutomataBuilder.OverlapKeyAssemblySpecs
