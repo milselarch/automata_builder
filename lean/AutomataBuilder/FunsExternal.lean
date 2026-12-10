@@ -311,24 +311,67 @@ axiom core.iter.traits.iterator.Iterator.position.default
     Name pattern: [core::iter::traits::iterator::Iterator::any]
     Visibility: public -/
 @[trait_default, rust_fun "core::iter::traits::iterator::Iterator::any"]
-axiom core.iter.traits.iterator.Iterator.any.default
+/- Modelled: the trait default of `Iterator::any`, dual to `all` above. -/
+def core.iter.traits.iterator.Iterator.anyAux
+  {Self : Type _} {F : Type _} {Item : Type _}
+  (IteratorInst : core.iter.traits.iterator.Iterator Self Item)
+  (inst : core.ops.function.FnMut F Item Bool) :
+  Self → F → Result (Bool × F × Self)
+  | it, f =>
+    Aeneas.Std.bind (IteratorInst.next it) fun pr =>
+      match pr.1 with
+      | none => Result.ok (false, f, pr.2)
+      | some x =>
+        Aeneas.Std.bind (inst.call_mut f x) fun q =>
+          if q.1 then Result.ok (true, q.2, pr.2)
+          else core.iter.traits.iterator.Iterator.anyAux IteratorInst inst pr.2 q.2
+partial_fixpoint
+
+def core.iter.traits.iterator.Iterator.any.default
   {Self : Type _} {F : Type _} {Clause0_Item : Type _} (IteratorInst :
   core.iter.traits.iterator.Iterator Self Clause0_Item)
   (opsfunctionFnMutFTupleClause0_ItemBoolInst : core.ops.function.FnMut F
-  Clause0_Item Bool) :
-  Self → F → Result (Bool × Self)
+  Clause0_Item Bool) (it : Self) (f : F) :
+  Result (Bool × Self) :=
+  Aeneas.Std.bind
+    (core.iter.traits.iterator.Iterator.anyAux IteratorInst
+      opsfunctionFnMutFTupleClause0_ItemBoolInst it f)
+    fun pr => Result.ok (pr.1, pr.2.2)
 
 /-- [core::iter::traits::iterator::Iterator::all]:
     Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 2840:4-2843:64
     Name pattern: [core::iter::traits::iterator::Iterator::all]
     Visibility: public -/
 @[trait_default, rust_fun "core::iter::traits::iterator::Iterator::all"]
-axiom core.iter.traits.iterator.Iterator.all.default
+/- Modelled: the trait default of `Iterator::all` (the crate's iterators that do not
+override it — e.g. `Windows` — are emitted as calls to this declaration).  It runs the
+predicate on the items, stopping at the first `false`, and returns the advanced iterator. -/
+def core.iter.traits.iterator.Iterator.allAux
+  {Self : Type _} {F : Type _} {Item : Type _}
+  (IteratorInst : core.iter.traits.iterator.Iterator Self Item)
+  (inst : core.ops.function.FnMut F Item Bool) :
+  Self → F → Result (Bool × F × Self)
+  | it, f =>
+    Aeneas.Std.bind (IteratorInst.next it) fun pr =>
+      match pr.1 with
+      | none => Result.ok (true, f, pr.2)
+      | some x =>
+        Aeneas.Std.bind (inst.call_mut f x) fun q =>
+          if q.1 then
+            core.iter.traits.iterator.Iterator.allAux IteratorInst inst pr.2 q.2
+          else Result.ok (false, q.2, pr.2)
+partial_fixpoint
+
+def core.iter.traits.iterator.Iterator.all.default
   {Self : Type _} {F : Type _} {Clause0_Item : Type _} (IteratorInst :
   core.iter.traits.iterator.Iterator Self Clause0_Item)
   (opsfunctionFnMutFTupleClause0_ItemBoolInst : core.ops.function.FnMut F
-  Clause0_Item Bool) :
-  Self → F → Result (Bool × Self)
+  Clause0_Item Bool) (it : Self) (f : F) :
+  Result (Bool × Self) :=
+  Aeneas.Std.bind
+    (core.iter.traits.iterator.Iterator.allAux IteratorInst
+      opsfunctionFnMutFTupleClause0_ItemBoolInst it f)
+    fun pr => Result.ok (pr.1, pr.2.2)
 
 /-- [core::iter::traits::iterator::Iterator::skip]:
     Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 1389:4-1391:20
@@ -659,9 +702,11 @@ axiom Usize.Insts.CoreIterTraitsAccumSumUsize.sum
     Name pattern: [core::mem::take]
     Visibility: public -/
 @[rust_fun "core::mem::take"]
-axiom core.mem.take
-  {T : Type _} (defaultDefaultInst : core.default.Default T) :
-  T → Result (T × T)
+/- Modelled: `take` reads the value out and leaves `Default::default()` behind. -/
+def core.mem.take
+  {T : Type _} (defaultDefaultInst : core.default.Default T) (v : T) :
+  Result (T × T) :=
+  Aeneas.Std.bind defaultDefaultInst.default fun d => Result.ok (v, d)
 
 /-- [core::num::error::{impl core::fmt::Debug for core::num::error::TryFromIntError}::fmt]:
     Source: '/rustc/library/core/src/num/error.rs', lines 8:9-8:14
@@ -750,10 +795,10 @@ axiom core.option.Option.Insts.CoreFmtDebug.fmt
     Name pattern: [core::option::{core::hash::Hash<core::option::Option<@T>>}::hash]
     Visibility: public -/
 @[rust_fun "core::option::{core::hash::Hash<core::option::Option<@T>>}::hash"]
-axiom core.option.Option.Insts.CoreHashHash.hash
+/- Modelled like `Vec`'s: the hasher state is irrelevant to the container models. -/
+def core.option.Option.Insts.CoreHashHash.hash
   {T : Type _} {__H : Type _} (hashHashInst : core.hash.Hash T) (hashHasherInst
-  : core.hash.Hasher __H) :
-  Option T → __H → Result __H
+  : core.hash.Hasher __H) (o : Option T) (h : __H) : Result __H := Result.ok h
 
 /-- [core::option::{impl core::cmp::PartialEq<core::option::Option<T>> for core::option::Option<T>}::eq]:
     Source: '/rustc/library/core/src/option.rs', lines 2441:4-2441:38
@@ -1142,9 +1187,12 @@ axiom
     Visibility: public -/
 @[rust_fun
   "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Windows<'a, @T>, &'a [@T]>}::count"]
-axiom
+/- Modelled: the number of windows left. -/
+def
   core.slice.iter.Windows.Insts.CoreIterTraitsIteratorIteratorSharedASlice.count
-  {T : Type _} : core.slice.iter.Windows T → Result Std.Usize
+  {T : Type _} (it : core.slice.iter.Windows T) : Result Std.Usize :=
+  Result.ok (UScalar.ofNatCore (it.windows.length % 2 ^
+    UScalarTy.Usize.numBits) (Nat.mod_lt _ (pow_pos (by decide) _)))
 
 /-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a [T]> for core::slice::iter::Windows<'a, T>}::next]:
     Source: '/rustc/library/core/src/slice/iter.rs', lines 1354:4-1354:41
@@ -1152,11 +1200,14 @@ axiom
     Visibility: public -/
 @[rust_fun
   "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Windows<'a, @T>, &'a [@T]>}::next"]
-axiom
+/- Modelled: `Windows::next` yields the first window and drops it. -/
+def
   core.slice.iter.Windows.Insts.CoreIterTraitsIteratorIteratorSharedASlice.next
-  {T : Type _} :
-  core.slice.iter.Windows T → Result ((Option (Slice T)) ×
-    (core.slice.iter.Windows T))
+  {T : Type _} (it : core.slice.iter.Windows T) :
+  Result ((Option (Slice T)) × (core.slice.iter.Windows T)) :=
+  match it.windows with
+  | [] => Result.ok (none, { windows := [] })
+  | w :: rest => Result.ok (some w, { windows := rest })
 
 /-- [core::slice::{[T]}::first]:
     Source: '/rustc/library/core/src/slice/mod.rs', lines 157:4-157:43
@@ -1170,8 +1221,17 @@ axiom core.slice.Slice.first {T : Type _} : Slice T → Result (Option T)
     Name pattern: [core::slice::{[@T]}::split_first]
     Visibility: public -/
 @[rust_fun "core::slice::{[@T]}::split_first"]
-axiom core.slice.Slice.split_first
-  {T : Type _} : Slice T → Result (Option (T × (Slice T)))
+/- Modelled: `split_first` splits the slice into its head and its tail. -/
+def core.slice.Slice.split_first
+  {T : Type _} (s : Slice T) : Result (Option (T × (Slice T))) :=
+  match hs : s.val with
+  | [] => Result.ok none
+  | x :: xs =>
+    Result.ok (some (x, Slice.from xs (by
+      have h := Slice.property s
+      rw [hs] at h
+      simp only [List.length_cons] at h
+      omega)))
 
 /-- [core::slice::{[T]}::last]:
     Source: '/rustc/library/core/src/slice/mod.rs', lines 283:4-283:42
@@ -1186,8 +1246,20 @@ def core.slice.Slice.last {T : Type _} (s : Slice T) : Result (Option T) :=
     Name pattern: [core::slice::{[@T]}::windows]
     Visibility: public -/
 @[rust_fun "core::slice::{[@T]}::windows"]
-axiom core.slice.Slice.windows
-  {T : Type _} : Slice T → Std.Usize → Result (core.slice.iter.Windows T)
+/- Modelled: `windows(n)` is the list of the contiguous sublists of length `n`. -/
+def core.slice.Slice.windowsAux {T : Type _} (n : Nat) (hn : n ≤ Std.Usize.max) :
+  List T → List (Slice T)
+  | [] => []
+  | x :: xs =>
+    let w := (x :: xs).take n
+    (if hw : w.length = n then [Slice.from w (by omega)] else []) ++
+      core.slice.Slice.windowsAux n hn xs
+
+def core.slice.Slice.windows
+  {T : Type _} (s : Slice T) (n : Std.Usize) :
+  Result (core.slice.iter.Windows T) :=
+  if n.val = 0 then Result.fail .panic
+  else Result.ok { windows := core.slice.Slice.windowsAux n.val (by scalar_tac) s.val }
 
 /-- [core::slice::{[T]}::sort_unstable]:
     Source: '/rustc/library/core/src/slice/mod.rs', lines 3150:4-3152:15
@@ -2567,11 +2639,37 @@ axiom alloc.slice.Slice.sort
     Name pattern: [alloc::slice::{[@T]}::sort_by]
     Visibility: public -/
 @[rust_fun "alloc::slice::{[@T]}::sort_by"]
-axiom alloc.slice.Slice.sort_by
+/- Modelled: a total insertion sort driven by the comparison (the standard library's is a
+pattern-defeating quicksort; only the order, not the algorithm, is observable). -/
+def core.slice.Slice.insertSorted
+  {T : Type _} {F : Type _} (inst : core.ops.function.FnMut F (T × T) Ordering)
+  (f : F) (x : T) : List T → Result (List T)
+  | [] => Result.ok [x]
+  | y :: ys =>
+    Aeneas.Std.bind (inst.call_mut f (x, y)) fun o =>
+      if o.1 = Ordering.gt then
+        Aeneas.Std.bind (core.slice.Slice.insertSorted inst f x ys)
+          fun ys' => Result.ok (y :: ys')
+      else Result.ok (x :: y :: ys)
+
+def core.slice.Slice.sortByList
+  {T : Type _} {F : Type _} (inst : core.ops.function.FnMut F (T × T) Ordering)
+  (f : F) : List T → Result (List T)
+  | [] => Result.ok []
+  | x :: xs =>
+    Aeneas.Std.bind (core.slice.Slice.sortByList inst f xs) fun ys =>
+      core.slice.Slice.insertSorted inst f x ys
+
+def alloc.slice.Slice.sort_by
   {T : Type _} {F : Type _}
   (coreopsfunctionFnMutFPairShared0TSharedTOrderingInst :
-  core.ops.function.FnMut F (T × T) Ordering) :
-  Slice T → F → Result (Slice T)
+  core.ops.function.FnMut F (T × T) Ordering) (s : Slice T) (f : F) :
+  Result (Slice T) :=
+  Aeneas.Std.bind
+    (core.slice.Slice.sortByList coreopsfunctionFnMutFPairShared0TSharedTOrderingInst
+      f s.val)
+    fun l =>
+    if h : l.length ≤ Std.Usize.max then Result.ok (Slice.from l h) else Result.ok s
 
 /-- [alloc::slice::{[T]}::sort_by_key]:
     Source: '/rustc/library/alloc/src/slice.rs', lines 247:4-250:15
@@ -2781,7 +2879,9 @@ def alloc.string.ToString.Blanket.to_string
     Name pattern: [alloc::sync::{alloc::sync::Arc<@T>}::new]
     Visibility: public -/
 @[rust_fun "alloc::sync::{alloc::sync::Arc<@T>}::new"]
-axiom alloc.sync.Arc.new {T : Type _} : T → Result (alloc.sync.Arc T)
+/- Modelled: `Arc::new` wraps the value. -/
+def alloc.sync.Arc.new {T : Type _} (t : T) : Result (alloc.sync.Arc T) :=
+  Result.ok ({ val := t } : alloc.sync.Arc T)
 
 /-- [alloc::sync::{impl core::clone::Clone for alloc::sync::Arc<T>}::clone]:
     Source: '/rustc/library/alloc/src/sync.rs', lines 2521:4-2521:32
@@ -2807,11 +2907,13 @@ axiom alloc.sync.Arc.Insts.CoreOpsDerefDeref.deref
     Name pattern: [alloc::sync::{alloc::sync::Arc<@T>}::make_mut]
     Visibility: public -/
 @[rust_fun "alloc::sync::{alloc::sync::Arc<@T>}::make_mut"]
-axiom alloc.sync.Arc.make_mut
+/- Modelled: `make_mut` yields the inner value and a write-back that re-wraps it. -/
+def alloc.sync.Arc.make_mut
   {T : Type _} {A : Type _} (corecloneCloneToUninitInst :
   core.clone.CloneToUninit T) (coreallocAllocatorCloneInst :
-  core.alloc.AllocatorClone A) :
-  alloc.sync.Arc T → Result (T × (T → alloc.sync.Arc T))
+  core.alloc.AllocatorClone A) (a : alloc.sync.Arc T) :
+  Result (T × (T → alloc.sync.Arc T)) :=
+  Result.ok (a.val, fun t => ({ val := t } : alloc.sync.Arc T))
 
 /-- [alloc::sync::{impl core::fmt::Debug for alloc::sync::Arc<T>}::fmt]:
     Source: '/rustc/library/alloc/src/sync.rs', lines 3891:4-3891:60
@@ -2871,10 +2973,12 @@ def alloc.vec.Vec.is_empty
     Name pattern: [alloc::vec::{core::hash::Hash<alloc::vec::Vec<@T>>}::hash]
     Visibility: public -/
 @[rust_fun "alloc::vec::{core::hash::Hash<alloc::vec::Vec<@T>>}::hash"]
-axiom alloc.vec.Vec.Insts.CoreHashHash.hash
+/- Modelled: the container models store their entries in a list and never consult the hasher,
+so hashing is the identity on the hasher state. -/
+def alloc.vec.Vec.Insts.CoreHashHash.hash
   {T : Type _} (A : Type _) {H : Type _} (corehashHashInst : core.hash.Hash T)
-  (corehashHasherInst : core.hash.Hasher H) :
-  alloc.vec.Vec T → H → Result H
+  (corehashHasherInst : core.hash.Hasher H) (v : alloc.vec.Vec T) (h : H) :
+  Result H := Result.ok h
 
 /-- [alloc::vec::{impl core::iter::traits::collect::IntoIterator<&'a T, core::slice::iter::Iter<'a, T>> for &'a alloc::vec::Vec<T>}::into_iter]:
     Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4088:4-4088:40
@@ -3478,10 +3582,16 @@ def indexmap.set.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.next
     Visibility: public -/
 @[rust_fun
   "indexmap::set::iter::{core::iter::traits::iterator::Iterator<indexmap::set::iter::IntoIter<@T>, @T>}::collect"]
-axiom indexmap.set.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.collect
+/- Modelled: `collect` is the `FromIterator` instance applied to the set iterator. -/
+def indexmap.set.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.collect
   {T : Type _} {C : Type _} (coreitertraitscollectFromIteratorInst :
-  core.iter.traits.collect.FromIterator C T) :
-  indexmap.set.iter.IntoIter T → Result C
+  core.iter.traits.collect.FromIterator C T) (it : indexmap.set.iter.IntoIter T) :
+  Result C :=
+  coreitertraitscollectFromIteratorInst.from_iter
+    { iteratorInst := ({ next :=
+        indexmap.set.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.next } :
+        core.iter.traits.iterator.Iterator (indexmap.set.iter.IntoIter T) T)
+      into_iter := fun x => Result.ok x } it
 
 /-- [indexmap::set::iter::{impl core::iter::traits::collect::IntoIterator<T, indexmap::set::iter::IntoIter<T>> for indexmap::set::IndexSet<T, S>}::into_iter]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set/iter.rs', lines 25:4-25:40
@@ -3489,10 +3599,11 @@ axiom indexmap.set.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.collect
     Visibility: public -/
 @[rust_fun
   "indexmap::set::iter::{core::iter::traits::collect::IntoIterator<indexmap::set::IndexSet<@T, @S>, @T, indexmap::set::iter::IntoIter<@T>>}::into_iter"]
-axiom
+/- Modelled: the element list, in order. -/
+def
   indexmap.set.IndexSet.Insts.CoreIterTraitsCollectIntoIteratorTIntoIter.into_iter
-  {T : Type _} {S : Type _} :
-  indexmap.set.IndexSet T S → Result (indexmap.set.iter.IntoIter T)
+  {T : Type _} {S : Type _} (m : indexmap.set.IndexSet T S) :
+  Result (indexmap.set.iter.IntoIter T) := Result.ok { elems := m.elems }
 
 /-- [indexmap::set::iter::{impl core::iter::traits::iterator::Iterator<&'a T> for indexmap::set::iter::Iter<'a, T>}::collect]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 175:8-177:40; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set/iter.rs', lines 54:4-54:38
@@ -3612,12 +3723,15 @@ def indexmap.set.IndexSet.iter
     Name pattern: [indexmap::set::{indexmap::set::IndexSet<@T, @S>}::insert]
     Visibility: public -/
 @[rust_fun "indexmap::set::{indexmap::set::IndexSet<@T, @S>}::insert"]
-axiom indexmap.set.IndexSet.insert
+/- Modelled: `insert` scans the element list for an equal element (an `IndexSet` keeps
+insertion order and holds no duplicates), returning whether the element was new. -/
+def indexmap.set.IndexSet.insert
   {T : Type _} {S : Type _} {Clause2_Hasher : Type _} (corehashHashInst :
   core.hash.Hash T) (corecmpEqInst : core.cmp.Eq T) (corehashBuildHasherInst :
-  core.hash.BuildHasher S Clause2_Hasher) :
-  indexmap.set.IndexSet T S → T → Result (Bool × (indexmap.set.IndexSet T
-    S))
+  core.hash.BuildHasher S Clause2_Hasher) (m : indexmap.set.IndexSet T S)
+  (t : T) : Result (Bool × (indexmap.set.IndexSet T S)) :=
+  Aeneas.Std.bind (indexmap.set.IndexSet._insertGo corecmpEqInst t m.elems)
+    fun pr => Result.ok (pr.1, { elems := pr.2 })
 
 /-- [indexmap::set::{impl core::iter::traits::collect::FromIterator<T> for indexmap::set::IndexSet<T, S>}::from_iter]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set.rs', lines 1275:4-1275:64
@@ -3625,14 +3739,31 @@ axiom indexmap.set.IndexSet.insert
     Visibility: public -/
 @[rust_fun
   "indexmap::set::{core::iter::traits::collect::FromIterator<indexmap::set::IndexSet<@T, @S>, @T>}::from_iter"]
-axiom indexmap.set.IndexSet.Insts.CoreIterTraitsCollectFromIterator.from_iter
+/- Modelled: insert every yielded item, in order. -/
+def indexmap.set.IndexSet.from_iter_aux
+  {T : Type _} {S : Type _} {IntoIter : Type _} (corecmpEqInst : core.cmp.Eq T)
+  (iterInst : core.iter.traits.iterator.Iterator IntoIter T) (iter : IntoIter)
+  (s : indexmap.set.IndexSet T S) : Result (indexmap.set.IndexSet T S) := do
+  let (o, iter1) ← iterInst.next iter
+  match o with
+  | none => Result.ok s
+  | some x =>
+    let (_, l1) ← indexmap.set.IndexSet._insertGo corecmpEqInst x s.elems
+    indexmap.set.IndexSet.from_iter_aux corecmpEqInst iterInst iter1 { elems := l1 }
+partial_fixpoint
+
+def
+  indexmap.set.IndexSet.Insts.CoreIterTraitsCollectFromIterator.from_iter
   {T : Type _} {S : Type _} {I : Type _} {Clause2_Hasher : Type _}
   {Clause4_IntoIter : Type _} (corehashHashInst : core.hash.Hash T)
   (corecmpEqInst : core.cmp.Eq T) (corehashBuildHasherInst :
   core.hash.BuildHasher S Clause2_Hasher) (coredefaultDefaultInst :
   core.default.Default S) (coreitertraitscollectIntoIteratorInst :
-  core.iter.traits.collect.IntoIterator I T Clause4_IntoIter) :
-  I → Result (indexmap.set.IndexSet T S)
+  core.iter.traits.collect.IntoIterator I T Clause4_IntoIter) (it : I) :
+  Result (indexmap.set.IndexSet T S) :=
+  Aeneas.Std.bind (coreitertraitscollectIntoIteratorInst.into_iter it) fun iter =>
+    indexmap.set.IndexSet.from_iter_aux corecmpEqInst
+      coreitertraitscollectIntoIteratorInst.iteratorInst iter { elems := [] }
 
 /-- [indexmap::set::{impl core::iter::traits::collect::Extend<T> for indexmap::set::IndexSet<T, S>}::extend]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set.rs', lines 1308:4-1308:64

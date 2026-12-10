@@ -101,8 +101,10 @@ axiom core.option.IntoIter (A : Type _) : Type
     Source: '/rustc/library/core/src/slice/iter.rs', lines 1329:0-1329:29
     Name pattern: [core::slice::iter::Windows]
     Visibility: public -/
+/- Modelled: `Windows` is the list of windows still to yield. -/
 @[rust_type "core::slice::iter::Windows"]
-axiom core.slice.iter.Windows (T : Type _) : Type
+structure core.slice.iter.Windows (T : Type _) where
+  windows : List (Slice T)
 
 /-- [core::str::iter::SplitWhitespace]
     Source: '/rustc/library/core/src/str/iter.rs', lines 1268:0-1268:30
