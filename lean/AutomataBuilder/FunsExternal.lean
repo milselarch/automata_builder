@@ -2943,8 +2943,12 @@ def alloc.vec.Vec.Insts.CoreCmpOrd.cmp
     Visibility: public -/
 @[rust_fun
   "alloc::vec::{core::default::Default<alloc::vec::Vec<@T>>}::default"]
-axiom alloc.vec.Vec.Insts.CoreDefaultDefault.default
-  (T : Type _) : Result (alloc.vec.Vec T)
+/- Modelled (session 42): `Vec::default()` is the empty vector (`Vec::new`), as in `alloc`.
+Modelled rather than axiomatised because `IndexMap`'s `Entry::or_default` (an `IndexMap::entry`
+based insertion, e.g. `propagate_to_prod_to_fsm_states`) can only be shown total if its
+`Default` value is. -/
+def alloc.vec.Vec.Insts.CoreDefaultDefault.default
+  (T : Type _) : Result (alloc.vec.Vec T) := Result.ok (alloc.vec.Vec.new T)
 
 /-- [equivalent::{impl equivalent::Equivalent<K> for Q}::equivalent]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/equivalent-1.0.2/src/lib.rs', lines 88:4-88:41
