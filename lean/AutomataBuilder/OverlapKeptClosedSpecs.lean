@@ -22,8 +22,10 @@ iterator, and this session modelled the two containers those residues were about
 What is left of the loop body is the round's own semantics (`hround`, reducible to
 `carries_of_round` plus "the round does not panic") and the two "no panic" facts: `hins`
 (`insert` does not panic) and `hsucc` (the round counter does not overflow, i.e. the fixpoint
-terminates).  See `hins_necessary` below for why `hins` cannot be a theorem about *arbitrary*
-FSMs.
+terminates).  Note that `hins` cannot be a theorem about *arbitrary* FSMs: `insert`'s
+`existing_next_index` branch `Vec::index`es a value taken out of a hash map, so it needs the
+invariant that every stored successor is an index of `fsm_states` (and `Vec::push` needs the list
+to be shorter than `Usize.max`) — see the state file's session-40 finding 4.
 -/
 import AutomataBuilder.IterPositionSpecs
 import AutomataBuilder.OverlapKeepCaseSpecs
