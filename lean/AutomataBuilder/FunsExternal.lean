@@ -2972,11 +2972,17 @@ axiom
     Visibility: public -/
 @[rust_fun
   "indexmap::map::iter::{core::iter::traits::iterator::Iterator<indexmap::map::iter::Iter<'a, @K, @V>, (&'a @K, &'a @V)>}::next"]
-axiom
+/- Modelled (session 39): `Iter` is modelled as its remaining binding list (`TypesExternal.lean`),
+so `next` takes the head off it — indexmap's iterator walks its entries in order and yields
+references to them.  Modelled rather than axiomatised so that an `insert`-loop over an
+`IndexMap` can be specified (its invariant is about the map's binding list). -/
+def
   indexmap.map.iter.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next
-  {K : Type _} {V : Type _} :
-  indexmap.map.iter.Iter K V → Result ((Option (K × V)) ×
-    (indexmap.map.iter.Iter K V))
+  {K : Type _} {V : Type _} (it : indexmap.map.iter.Iter K V) :
+  Result ((Option (K × V)) × (indexmap.map.iter.Iter K V)) :=
+  match it.entries with
+  | [] => Result.ok (none, it)
+  | p :: rest => Result.ok (some p, { entries := rest })
 
 /-- [indexmap::map::iter::{impl core::iter::traits::iterator::Iterator<(&'a K, &'a mut V)> for indexmap::map::iter::IterMut<'a, K, V>}::next]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 155:8-155:48; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/iter.rs', lines 128:4-128:38
