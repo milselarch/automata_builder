@@ -935,12 +935,39 @@ def
     Visibility: public -/
 @[rust_fun
   "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::position"]
-axiom
-  core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.position
+/- Modelled: `Iterator::position` runs the predicate on the remaining items, counting from `0`
+relative to the iterator's current position, and stops at the first `true`; the returned iterator
+is advanced past the item it stopped at (all of it, when the predicate never fires).  This is the
+`try_fold(0, |i, x| if predicate(x) { Break(i) } else { Continue(i + 1) })` the macro generates,
+with the closure's state threaded (`anyAux`/`allAux` below are modelled the same way). -/
+def core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.positionAux
+  {T : Type _} {F : Type _} (inst : core.ops.function.FnMut F T Bool) :
+  List T → F → Nat → Result (Option Nat × F × Nat)
+  | [], f, _ => Result.ok (none, f, 0)
+  | x :: xs, f, n =>
+    Aeneas.Std.bind (inst.call_mut f x) fun pr =>
+      if pr.1 then Result.ok (some n, pr.2, 1)
+      else Aeneas.Std.bind
+        (core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.positionAux inst
+          xs pr.2 (n + 1))
+        fun q => Result.ok (q.1, q.2.1, q.2.2 + 1)
+
+@[rust_fun
+  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::position"]
+def core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.position
   {T : Type _} {P : Type _} (opsfunctionFnMutPTupleSharedATBoolInst :
   core.ops.function.FnMut P T Bool) :
   core.slice.iter.Iter T → P → Result ((Option Std.Usize) ×
-    (core.slice.iter.Iter T))
+    (core.slice.iter.Iter T)) :=
+  fun it p =>
+    Aeneas.Std.bind
+      (core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.positionAux
+        opsfunctionFnMutPTupleSharedATBoolInst (it.slice.val.drop it.i) p 0)
+      fun pr =>
+        Result.ok (Option.map
+          (fun n => UScalar.ofNatCore (n % 2 ^ UScalarTy.Usize.numBits)
+            (Nat.mod_lt _ (pow_pos (by decide) _))) pr.1,
+          { it with i := it.i + pr.2.2 })
 
 /-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a T> for core::slice::iter::Iter<'a, T>}::any]:
     Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 321:12-324:45; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
@@ -2005,12 +2032,40 @@ def
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{core::cmp::PartialEq<alloc::collections::btree::map::BTreeMap<@K, @V, @A>, alloc::collections::btree::map::BTreeMap<@K, @V, @A>>}::eq"]
-axiom alloc.collections.btree.map.BTreeMap.Insts.CoreCmpPartialEqBTreeMap.eq
+/- Modelled: `BTreeMap::eq` compares the two binding lists element by element (key first, then
+value), failing as soon as one comparison does.  The real impl is
+`self.len() == other.len() && self.iter().all(|(k, v)| other.get(k) == Some(v))`; a `BTreeMap`'s
+`entries` are sorted and duplicate-free on the values this model can produce, so there the
+pairwise scan and the real impl agree.  The direction the proofs consume is soundness
+(`ok true` ⇒ the entries are equal), see `BTreeEqSpecs`. -/
+def alloc.collections.btree.map.BTreeMap._eqGo {K : Type _} {V : Type _}
+  (corecmpPartialEqInst : core.cmp.PartialEq K K)
+  (corecmpPartialEqInst1 : core.cmp.PartialEq V V) :
+  List (K × V) → List (K × V) → Result Bool
+  | [], [] => Result.ok true
+  | [], _ :: _ => Result.ok false
+  | _ :: _, [] => Result.ok false
+  | (k1, v1) :: rest1, (k2, v2) :: rest2 =>
+    Aeneas.Std.bind (corecmpPartialEqInst.eq k1 k2) fun b =>
+      if b then
+        Aeneas.Std.bind (corecmpPartialEqInst1.eq v1 v2) fun b1 =>
+          if b1 then
+            alloc.collections.btree.map.BTreeMap._eqGo corecmpPartialEqInst
+              corecmpPartialEqInst1 rest1 rest2
+          else Result.ok false
+      else Result.ok false
+
+@[rust_fun
+  "alloc::collections::btree::map::{core::cmp::PartialEq<alloc::collections::btree::map::BTreeMap<@K, @V, @A>, alloc::collections::btree::map::BTreeMap<@K, @V, @A>>}::eq"]
+def alloc.collections.btree.map.BTreeMap.Insts.CoreCmpPartialEqBTreeMap.eq
   {K : Type _} {V : Type _} {A : Type _} (corecmpPartialEqInst :
   core.cmp.PartialEq K K) (corecmpPartialEqInst1 : core.cmp.PartialEq V V)
   (coreallocAllocatorCloneInst : core.alloc.AllocatorClone A) :
   alloc.collections.btree.map.BTreeMap K V A →
-    alloc.collections.btree.map.BTreeMap K V A → Result Bool
+    alloc.collections.btree.map.BTreeMap K V A → Result Bool :=
+  fun m1 m2 =>
+    alloc.collections.btree.map.BTreeMap._eqGo corecmpPartialEqInst
+      corecmpPartialEqInst1 m1.entries m2.entries
 
 /-- [alloc::collections::btree::map::{impl core::fmt::Debug for alloc::collections::btree::map::BTreeMap<K, V, A>}::fmt]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 2641:4-2641:60
@@ -2109,11 +2164,30 @@ def alloc.collections.btree.map.BTreeMap.is_empty
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{core::cmp::PartialEq<alloc::collections::btree::set::BTreeSet<@T, @A>, alloc::collections::btree::set::BTreeSet<@T, @A>>}::eq"]
-axiom alloc.collections.btree.set.BTreeSet.Insts.CoreCmpPartialEqBTreeSet.eq
+/- Modelled: `BTreeSet::eq` compares the two element lists element by element (same remark as
+`BTreeMap._eqGo`: the real impl checks the length and then `contains`, which coincides with the
+pairwise scan on the sorted, duplicate-free lists a `BTreeSet` holds). -/
+def alloc.collections.btree.set.BTreeSet._eqGo {T : Type _}
+  (corecmpPartialEqInst : core.cmp.PartialEq T T) :
+  List T → List T → Result Bool
+  | [], [] => Result.ok true
+  | [], _ :: _ => Result.ok false
+  | _ :: _, [] => Result.ok false
+  | t :: rest, t' :: rest' =>
+    Aeneas.Std.bind (corecmpPartialEqInst.eq t t') fun b =>
+      if b then
+        alloc.collections.btree.set.BTreeSet._eqGo corecmpPartialEqInst rest rest'
+      else Result.ok false
+
+@[rust_fun
+  "alloc::collections::btree::set::{core::cmp::PartialEq<alloc::collections::btree::set::BTreeSet<@T, @A>, alloc::collections::btree::set::BTreeSet<@T, @A>>}::eq"]
+def alloc.collections.btree.set.BTreeSet.Insts.CoreCmpPartialEqBTreeSet.eq
   {T : Type _} {A : Type _} (corecmpPartialEqInst : core.cmp.PartialEq T T)
   (coreallocAllocatorCloneInst : core.alloc.AllocatorClone A) :
   alloc.collections.btree.set.BTreeSet T A →
-    alloc.collections.btree.set.BTreeSet T A → Result Bool
+    alloc.collections.btree.set.BTreeSet T A → Result Bool :=
+  fun s1 s2 =>
+    alloc.collections.btree.set.BTreeSet._eqGo corecmpPartialEqInst s1.elems s2.elems
 
 /-- [alloc::collections::btree::set::{impl core::clone::Clone for alloc::collections::btree::set::BTreeSet<T, A>}::clone]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 118:4-118:27
