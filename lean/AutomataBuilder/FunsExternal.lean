@@ -3410,7 +3410,30 @@ def indexmap.map.IndexMap.Insts.CoreDefaultDefault.default
     Visibility: public -/
 @[rust_fun
   "indexmap::map::{core::cmp::PartialEq<indexmap::map::IndexMap<@K, @V1, @S1>, indexmap::map::IndexMap<@K, @V2, @S2>>}::eq"]
-axiom indexmap.map.IndexMap.Insts.CoreCmpPartialEqIndexMap.eq
+/- Modelled: `IndexMap::eq` compares the two binding lists element by element (key first, then
+value), failing as soon as one comparison does.  The real impl is
+`self.len() == other.len() && self.iter().zip(other).all(|((k1, v1), (k2, v2))| k1 == k2 && v1 == v2)`;
+an `IndexMap`'s `entries` are duplicate-free on the values this model can produce, so there the
+pairwise scan and the real impl agree.  The direction the proofs consume is soundness
+(`ok true` ⇒ the entries are equal) and totality, see `InsertTotalSpecs`. -/
+def indexmap.map.IndexMap._eqGo {K : Type _} {V1 : Type _} {V2 : Type _}
+  (corecmpEqInst : core.cmp.Eq K) (corecmpPartialEqInst : core.cmp.PartialEq V1 V2) :
+  List (K × V1) → List (K × V2) → Result Bool
+  | [], [] => Result.ok true
+  | [], _ :: _ => Result.ok false
+  | _ :: _, [] => Result.ok false
+  | (k1, v1) :: rest1, (k2, v2) :: rest2 =>
+    Aeneas.Std.bind (corecmpEqInst.partialEqInst.eq k1 k2) fun b =>
+      if b then
+        Aeneas.Std.bind (corecmpPartialEqInst.eq v1 v2) fun b1 =>
+          if b1 then
+            indexmap.map.IndexMap._eqGo corecmpEqInst corecmpPartialEqInst rest1 rest2
+          else Result.ok false
+      else Result.ok false
+
+@[rust_fun
+  "indexmap::map::{core::cmp::PartialEq<indexmap::map::IndexMap<@K, @V1, @S1>, indexmap::map::IndexMap<@K, @V2, @S2>>}::eq"]
+def indexmap.map.IndexMap.Insts.CoreCmpPartialEqIndexMap.eq
   {K : Type _} {V1 : Type _} {S1 : Type _} {V2 : Type _} {S2 : Type _}
   {Clause3_Hasher : Type _} {Clause4_Hasher : Type _} (corehashHashInst :
   core.hash.Hash K) (corecmpEqInst : core.cmp.Eq K) (corecmpPartialEqInst :
@@ -3418,7 +3441,9 @@ axiom indexmap.map.IndexMap.Insts.CoreCmpPartialEqIndexMap.eq
   Clause3_Hasher) (corehashBuildHasherInst1 : core.hash.BuildHasher S2
   Clause4_Hasher) :
   indexmap.map.IndexMap K V1 S1 → indexmap.map.IndexMap K V2 S2 → Result
-    Bool
+    Bool :=
+  fun m1 m2 =>
+    indexmap.map.IndexMap._eqGo corecmpEqInst corecmpPartialEqInst m1.entries m2.entries
 
 /-- [indexmap::set::iter::{impl core::iter::traits::iterator::Iterator<T> for indexmap::set::iter::IntoIter<T>}::count]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 163:8-163:31; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set/iter.rs', lines 114:4-114:34
@@ -3767,13 +3792,39 @@ axiom std.backtrace.Backtrace.Insts.CoreFmtDisplay.fmt
     Visibility: public -/
 @[rust_fun
   "std::collections::hash::map::{core::cmp::PartialEq<std::collections::hash::map::HashMap<@K, @V, @S, @A>, std::collections::hash::map::HashMap<@K, @V, @S, @A>>}::eq"]
-axiom std.collections.hash.map.HashMap.Insts.CoreCmpPartialEqHashMap.eq
+/- Modelled: `HashMap::eq` compares the two binding lists element by element (key first, then
+value).  The real impl is `self.len() == other.len() &&
+self.iter().all(|(k, v)| other.get(k) == Some(v))`; a `HashMap`'s `entries` are duplicate-free on
+the values this model can produce, so there the pairwise scan and the real impl agree.  As with
+`BTreeMap._eqGo`, the model is sound but not complete (two entry lists that are permutations of
+each other answer `false`), which is the direction nothing in the tree consumes. -/
+def std.collections.hash.map.HashMap._eqGo {K : Type _} {V : Type _}
+  (corecmpEqInst : core.cmp.Eq K) (corecmpPartialEqInst : core.cmp.PartialEq V V) :
+  List (K × V) → List (K × V) → Result Bool
+  | [], [] => Result.ok true
+  | [], _ :: _ => Result.ok false
+  | _ :: _, [] => Result.ok false
+  | (k1, v1) :: rest1, (k2, v2) :: rest2 =>
+    Aeneas.Std.bind (corecmpEqInst.partialEqInst.eq k1 k2) fun b =>
+      if b then
+        Aeneas.Std.bind (corecmpPartialEqInst.eq v1 v2) fun b1 =>
+          if b1 then
+            std.collections.hash.map.HashMap._eqGo corecmpEqInst corecmpPartialEqInst rest1 rest2
+          else Result.ok false
+      else Result.ok false
+
+@[rust_fun
+  "std::collections::hash::map::{core::cmp::PartialEq<std::collections::hash::map::HashMap<@K, @V, @S, @A>, std::collections::hash::map::HashMap<@K, @V, @S, @A>>}::eq"]
+def std.collections.hash.map.HashMap.Insts.CoreCmpPartialEqHashMap.eq
   {K : Type _} {V : Type _} {S : Type _} {A : Type _} {Clause3_Hasher : Type _}
   (corecmpEqInst : core.cmp.Eq K) (corehashHashInst : core.hash.Hash K)
   (corecmpPartialEqInst : core.cmp.PartialEq V V) (corehashBuildHasherInst :
   core.hash.BuildHasher S Clause3_Hasher) :
   std.collections.hash.map.HashMap K V S A → std.collections.hash.map.HashMap
-    K V S A → Result Bool
+    K V S A → Result Bool :=
+  fun m1 m2 =>
+    std.collections.hash.map.HashMap._eqGo corecmpEqInst corecmpPartialEqInst
+      m1.entries m2.entries
 
 /-- [alloc::vec::{impl core::convert::From<&'_0 [T]> for alloc::vec::Vec<T>}::from]:
     Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4467:4-4467:30
