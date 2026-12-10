@@ -112,7 +112,9 @@ axiom Bool.Insts.CoreCmpOrd.min : Bool → Bool → Result Bool
     Name pattern: [core::cmp::impls::{core::cmp::Ord<bool>}::cmp]
     Visibility: public -/
 @[rust_fun "core::cmp::impls::{core::cmp::Ord<bool>}::cmp"]
-axiom Bool.Insts.CoreCmpOrd.cmp : Bool → Bool → Result Ordering
+/- Modelled: `bool`'s total order is `false < true`. -/
+def Bool.Insts.CoreCmpOrd.cmp (x y : Bool) : Result Ordering :=
+  Result.ok (compare x y)
 
 /-- [core::convert::num::{impl core::convert::TryFrom<i64, core::num::error::TryFromIntError> for u64}::try_from]:
     Source: '/rustc/library/core/src/convert/num.rs', lines 360:12-360:64; this code is generated from a macro invocation at: '/rustc/library/core/src/convert/num.rs', lines 502:0-502:46
@@ -207,8 +209,10 @@ axiom U16.Insts.CoreHashHash.hash
     Name pattern: [core::hash::impls::{core::hash::Hash<i64>}::hash]
     Visibility: public -/
 @[rust_fun "core::hash::impls::{core::hash::Hash<i64>}::hash"]
-axiom I64.Insts.CoreHashHash.hash
-  {H : Type _} (HasherInst : core.hash.Hasher H) : Std.I64 → H → Result H
+/- Modelled like `Vec`'s: the container models never consult the hasher. -/
+def I64.Insts.CoreHashHash.hash
+  {H : Type _} (HasherInst : core.hash.Hasher H) (x : Std.I64) (h : H) :
+  Result H := Result.ok h
 
 /-- [core::hash::impls::{impl core::hash::Hash for u32}::hash]:
     Source: '/rustc/library/core/src/hash/mod.rs', lines 813:16-813:56; this code is generated from a macro invocation at: '/rustc/library/core/src/hash/mod.rs', lines 831:4-844:5
@@ -239,10 +243,11 @@ axiom Isize.Insts.CoreHashHash.hash
     Name pattern: [core::hash::impls::{core::hash::Hash<(@T, @B)>}::hash]
     Visibility: public -/
 @[rust_fun "core::hash::impls::{core::hash::Hash<(@T, @B)>}::hash"]
-axiom Pair.Insts.CoreHashHash.hash
+/- Modelled like `Vec`'s: the container models never consult the hasher. -/
+def Pair.Insts.CoreHashHash.hash
   {T : Type _} {B : Type _} {S : Type _} (HashInst : core.hash.Hash T)
-  (HashInst1 : core.hash.Hash B) (HasherInst : core.hash.Hasher S) :
-  (T × B) → S → Result S
+  (HashInst1 : core.hash.Hash B) (HasherInst : core.hash.Hasher S)
+  (pr : T × B) (h : S) : Result S := Result.ok h
 
 /-- [core::hash::impls::{impl core::hash::Hash for [T]}::hash]:
     Source: '/rustc/library/core/src/hash/mod.rs', lines 934:8-934:48
@@ -724,7 +729,10 @@ axiom core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt
     Name pattern: [core::num::{i64}::unsigned_abs]
     Visibility: public -/
 @[rust_fun "core::num::{i64}::unsigned_abs"]
-axiom core.num.I64.unsigned_abs : Std.I64 → Result Std.U64
+/- Modelled: `unsigned_abs` is `|x|` as a `u64` (`IScalar.val` is an `Int`). -/
+def core.num.I64.unsigned_abs (x : Std.I64) : Result Std.U64 :=
+  Result.ok (UScalar.ofNatCore (x.val.natAbs % 2 ^ UScalarTy.U64.numBits)
+    (Nat.mod_lt _ (pow_pos (by decide) _)))
 
 /-- [core::ops::arith::{impl core::ops::arith::Add<i64, i64> for i64}::add]:
     Source: '/rustc/library/core/src/ops/arith.rs', lines 104:12-104:41; this code is generated from a macro invocation at: '/rustc/library/core/src/ops/arith.rs', lines 113:0-113:82
@@ -1221,17 +1229,13 @@ axiom core.slice.Slice.first {T : Type _} : Slice T → Result (Option T)
     Name pattern: [core::slice::{[@T]}::split_first]
     Visibility: public -/
 @[rust_fun "core::slice::{[@T]}::split_first"]
-/- Modelled: `split_first` splits the slice into its head and its tail. -/
+/- Modelled: `split_first` splits the slice into its head and its tail (`Slice.drop 1`, so the
+branch needs no length proof and the definition is reducible by `rw`). -/
 def core.slice.Slice.split_first
   {T : Type _} (s : Slice T) : Result (Option (T × (Slice T))) :=
-  match hs : s.val with
+  match s.val with
   | [] => Result.ok none
-  | x :: xs =>
-    Result.ok (some (x, Slice.from xs (by
-      have h := Slice.property s
-      rw [hs] at h
-      simp only [List.length_cons] at h
-      omega)))
+  | x :: _ => Result.ok (some (x, s.drop 1#usize))
 
 /-- [core::slice::{[T]}::last]:
     Source: '/rustc/library/core/src/slice/mod.rs', lines 283:4-283:42
