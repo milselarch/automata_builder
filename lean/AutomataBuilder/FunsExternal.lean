@@ -814,9 +814,17 @@ def core.option.Option.Insts.CoreHashHash.hash
     Visibility: public -/
 @[rust_fun
   "core::option::{core::cmp::PartialEq<core::option::Option<@T>, core::option::Option<@T>>}::eq"]
-axiom core.option.Option.Insts.CoreCmpPartialEqOption.eq
+/- Modelled (session 46): `Option::eq` is `true` on `None`/`None`, the element comparison on
+`Some`/`Some`, and `false` otherwise (as in `core`).  Modelled rather than axiomatised because
+`OffsetGroupedTerms`'s `PartialEq` — an `IndexMap` *key* in `_insert_group_path` — compares its
+`offset : Option I64` this way, and `IndexMap::entry` can only be shown total if that
+comparison is. -/
+def core.option.Option.Insts.CoreCmpPartialEqOption.eq
   {T : Type _} (cmpPartialEqInst : core.cmp.PartialEq T T) :
   Option T → Option T → Result Bool
+  | none, none => Result.ok true
+  | some x, some y => cmpPartialEqInst.eq x y
+  | _, _ => Result.ok false
 
 /-- [core::option::{impl core::cmp::Eq for core::option::Option<T>}::assert_fields_are_eq]:
     Source: '/rustc/library/core/src/option.rs', lines 593:15-593:17

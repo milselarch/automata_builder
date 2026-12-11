@@ -1391,4 +1391,288 @@ theorem create_group_path_total (terms : Slice MTT) :
     simp only [Aeneas.Std.bind_ok, hnew, hpush]
 
 
+/-! ## §7 The trie descent (`_insert_group_path`, `insert_product`)
+
+`Option::eq` is *modelled* in `FunsExternal.lean` (session 46) as the structural comparison, so
+`OffsetGroupedTerms`'s `PartialEq` — an `IndexMap` key here — is total (`ogtEq_total`); that is
+what `IndexMap::entry` needs.  `entry` itself comes from the generic `entryOfGo_spec`
+(`OverlapPropagateTotalSpecs`), `or_insert_with`/`Arc::new`/`Arc.make_mut` are already modelled
+(`FunsExternal.lean`), and `_insert_group_path` is a strong induction on
+`group_path.val.length` (`splitFirst_cons_val` gives the shorter path).
+
+With this, `OverlapInsertTotalSpecs.InsertProductTotal` is **proved unconditionally**
+(`insertProductTotal`).
+-/
+
+abbrev ArcTrie := alloc.sync.Arc Trie
+abbrev NextGroups := indexmap.map.IndexMap OGT ArcTrie std.hash.random.RandomState
+
+theorem optionEq_total {T : Type _} (inst : core.cmp.PartialEq T T)
+    (h : ∀ a b, ∃ c, inst.eq a b = Result.ok c) :
+    ∀ (a b : Option T), ∃ c,
+      core.option.Option.Insts.CoreCmpPartialEqOption.eq inst a b = Result.ok c := by
+  intro a b
+  cases a with
+  | none => cases b with
+    | none => exact ⟨true, rfl⟩
+    | some y => exact ⟨false, rfl⟩
+  | some x => cases b with
+    | none => exact ⟨false, rfl⟩
+    | some y => exact h x y
+
+theorem vecMTTEq_total (a b : alloc.vec.Vec MTT) :
+    ∃ r, alloc.vec.partial_eq.PartialEqVec.eq
+      automata.terms_multitape.MultiTapeTerm.Insts.CoreCmpPartialEqMultiTapeTerm a b
+        = Result.ok r := by
+  rw [show alloc.vec.partial_eq.PartialEqVec.eq
+        automata.terms_multitape.MultiTapeTerm.Insts.CoreCmpPartialEqMultiTapeTerm a b
+      = (if a.length = b.length then
+          List.allM (fun (p : MTT × MTT) =>
+            automata.terms_multitape.MultiTapeTerm.Insts.CoreCmpPartialEqMultiTapeTerm.eq
+              p.1 p.2)
+            (List.zip a.val b.val)
+        else Result.ok false) from rfl]
+  by_cases hl : a.length = b.length
+  · rw [if_pos hl]
+    exact AutomataBuilder.ProductWritesSpecs.allM_total _
+      (fun p => AutomataBuilder.ProductWritesSpecs.mtt_eq_total p.1 p.2)
+      (List.zip a.val b.val)
+  · rw [if_neg hl]
+    exact ⟨false, rfl⟩
+
+theorem ogtEq_total (a b : OGT) :
+    ∃ r,
+      automata.multi_tape_product_trie.OffsetGroupedTerms.Insts.CoreCmpPartialEqOffsetGroupedTerms.eq
+        a b = Result.ok r := by
+  rw [show
+      automata.multi_tape_product_trie.OffsetGroupedTerms.Insts.CoreCmpPartialEqOffsetGroupedTerms.eq
+          a b
+      = (do
+          let c ← alloc.vec.partial_eq.PartialEqVec.eq
+            automata.terms_multitape.MultiTapeTerm.Insts.CoreCmpPartialEqMultiTapeTerm
+            a.terms b.terms
+          if c then
+            core.option.Option.Insts.CoreCmpPartialEqOption.eq core.cmp.PartialEqI64
+              a.offset b.offset
+          else Result.ok false) from rfl]
+  obtain ⟨c, hc⟩ := vecMTTEq_total a.terms b.terms
+  rw [hc, Aeneas.Std.bind_ok]
+  cases c with
+  | true =>
+    simp only [if_pos (by simp : ((true : Bool) = true))]
+    exact optionEq_total core.cmp.PartialEqI64 (fun x y => ⟨_, rfl⟩) a.offset b.offset
+  | false =>
+    simp only [if_neg (by simp : ¬ ((false : Bool) = true))]
+    exact ⟨false, rfl⟩
+
+theorem ogt_clone_id (t : OGT) :
+    automata.multi_tape_product_trie.OffsetGroupedTerms.Insts.CoreCloneClone.clone t
+      = Result.ok t := by
+  obtain ⟨terms, offset⟩ := t
+  simp only [automata.multi_tape_product_trie.OffsetGroupedTerms.Insts.CoreCloneClone.clone,
+    AutomataBuilder.CloneSpecs.vec_clone_id
+      automata.terms_multitape.MultiTapeTerm.Insts.CoreCloneClone multiTapeTerm_clone_id,
+    AutomataBuilder.CloneSpecs.option_clone_id core.clone.CloneI64
+      AutomataBuilder.CloneSpecs.i64_clone_id,
+    Aeneas.Std.bind_ok]
+
+theorem mtp_clone_id (t : MTP) :
+    automata.terms_multitape.MultiTapeProduct.Insts.CoreCloneClone.clone t = Result.ok t := by
+  obtain ⟨terms, opt, ann⟩ := t
+  simp only [automata.terms_multitape.MultiTapeProduct.Insts.CoreCloneClone.clone,
+    AutomataBuilder.CloneSpecs.vec_clone_id
+      automata.terms_multitape.MultiTapeTerm.Insts.CoreCloneClone multiTapeTerm_clone_id,
+    alloc.string.String.Insts.CoreCloneClone.clone, Aeneas.Std.lift, Aeneas.Std.bind_ok,
+    BuiltinClone]
+
+theorem insertGoMTP_total (he : core.cmp.Eq MTP)
+    (hpe : ∀ (a b : MTP), ∃ r, he.partialEqInst.eq a b = Result.ok r) (t : MTP) :
+    ∀ (l : List MTP), ∃ pr, indexmap.set.IndexSet._insertGo he t l = Result.ok pr := by
+  intro l
+  induction l with
+  | nil => exact ⟨_, rfl⟩
+  | cons t' rest ih =>
+    obtain ⟨b, hb⟩ := hpe t t'
+    cases b with
+    | true =>
+      simp only [indexmap.set.IndexSet._insertGo, hb, Aeneas.Std.bind_ok]
+      exact ⟨_, rfl⟩
+    | false =>
+      obtain ⟨pr, hpr⟩ := ih
+      simp only [indexmap.set.IndexSet._insertGo, hb, Aeneas.Std.bind_ok, hpr]
+      exact ⟨_, rfl⟩
+
+theorem insertSetMTP_total (m : indexmap.set.IndexSet MTP std.hash.random.RandomState)
+    (t : MTP) :
+    ∃ r, indexmap.set.IndexSet.insert
+      automata.terms_multitape.MultiTapeProduct.Insts.CoreHashHash
+      automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq
+      std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher m t = Result.ok r := by
+  obtain ⟨pr, hpr⟩ := insertGoMTP_total
+    automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq
+    (fun a b => AutomataBuilder.ProductWritesSpecs.mtp_eq_total a b) t m.elems
+  refine ⟨(pr.1, { elems := pr.2 }), ?_⟩
+  rw [show indexmap.set.IndexSet.insert
+      automata.terms_multitape.MultiTapeProduct.Insts.CoreHashHash
+      automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq
+      std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher m t
+      = Aeneas.Std.bind (indexmap.set.IndexSet._insertGo
+          automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq t m.elems)
+        (fun pr => Result.ok (pr.1, { elems := pr.2 })) from rfl, hpr,
+    Aeneas.Std.bind_ok]
+
+theorem trieNew_total (offset : Option Std.I64) :
+    ∃ t : Trie, automata.multi_tape_product_trie.MultiTapeProductTrie.new offset
+      = Result.ok t := by
+  refine ⟨⟨offset, ⟨[]⟩, ⟨[]⟩⟩, ?_⟩
+  rw [automata.multi_tape_product_trie.MultiTapeProductTrie.new.eq_def]
+  simp only [indexmap.set.IndexSetTRandomState.new, indexmap.map.IndexMapKVRandomState.new,
+    Aeneas.Std.bind_ok]
+
+theorem insClosure_total
+    (c : automata.multi_tape_product_trie.MultiTapeProductTrie._insert_group_path.closure) :
+    ∃ r,
+      (automata.multi_tape_product_trie.MultiTapeProductTrie._insert_group_path.closure.Insts.CoreOpsFunctionFnOnceTupleArcMultiTapeProductTrie).call_once
+        c () = Result.ok r := by
+  obtain ⟨t, ht⟩ := trieNew_total c.offset
+  refine ⟨⟨t⟩, ?_⟩
+  rw [show (automata.multi_tape_product_trie.MultiTapeProductTrie._insert_group_path.closure.Insts.CoreOpsFunctionFnOnceTupleArcMultiTapeProductTrie).call_once
+        c ()
+      = (do
+          let mtpt ← automata.multi_tape_product_trie.MultiTapeProductTrie.new c.offset
+          alloc.sync.Arc.new mtpt) from rfl, ht, Aeneas.Std.bind_ok]
+  rfl
+
+theorem entry_total (m : NextGroups) (k : OGT) :
+    ∃ (e : indexmap.map.core.entry.Entry OGT ArcTrie)
+      (back : indexmap.map.core.entry.Entry OGT ArcTrie → NextGroups),
+      indexmap.map.IndexMap.entry
+        automata.multi_tape_product_trie.OffsetGroupedTerms.Insts.CoreHashHash
+        automata.multi_tape_product_trie.OffsetGroupedTerms.Insts.CoreCmpEq
+        std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher m k
+      = Result.ok (e, back) := by
+  obtain ⟨e, he⟩ : ∃ e, indexmap.map.IndexMap._entryOf
+      automata.multi_tape_product_trie.OffsetGroupedTerms.Insts.CoreCmpEq k m.entries
+      = Result.ok e := by
+    rcases AutomataBuilder.OverlapPropagateTotalSpecs.entryOfGo_spec
+      automata.multi_tape_product_trie.OffsetGroupedTerms.Insts.CoreCmpEq
+      (fun a b => ogtEq_total a b) k m.entries 0 m.entries ⟨[], by simp⟩ with
+      ⟨ve, h1, -⟩ | ⟨oe, h1, -⟩
+    · exact ⟨_, by simpa [indexmap.map.IndexMap._entryOf] using h1⟩
+    · exact ⟨_, by simpa [indexmap.map.IndexMap._entryOf] using h1⟩
+  refine ⟨e, indexmap.map.IndexMap._entryBack, ?_⟩
+  unfold indexmap.map.IndexMap.entry
+  rw [he, Aeneas.Std.bind_ok]
+
+theorem orInsertWith_total (e : indexmap.map.core.entry.Entry OGT ArcTrie)
+    (cur : OGT) :
+    ∃ r, indexmap.map.core.entry.Entry.or_insert_with
+      automata.multi_tape_product_trie.MultiTapeProductTrie._insert_group_path.closure.Insts.CoreOpsFunctionFnOnceTupleArcMultiTapeProductTrie
+      e cur = Result.ok r := by
+  cases e with
+  | Vacant ve =>
+    obtain ⟨v, hv⟩ := insClosure_total cur
+    refine ⟨(v, fun v' => indexmap.map.core.entry.Entry.Vacant
+      (indexmap.map.core.entry.VacantEntry.mk ve.key (ve.entries ++ [(ve.key, v')]))), ?_⟩
+    rw [show indexmap.map.core.entry.Entry.or_insert_with
+        automata.multi_tape_product_trie.MultiTapeProductTrie._insert_group_path.closure.Insts.CoreOpsFunctionFnOnceTupleArcMultiTapeProductTrie
+        (.Vacant ve) cur
+      = Aeneas.Std.bind
+          ((automata.multi_tape_product_trie.MultiTapeProductTrie._insert_group_path.closure.Insts.CoreOpsFunctionFnOnceTupleArcMultiTapeProductTrie).call_once
+            cur ())
+          (fun v => Result.ok (v, fun v' => indexmap.map.core.entry.Entry.Vacant
+            (indexmap.map.core.entry.VacantEntry.mk ve.key
+              (ve.entries ++ [(ve.key, v')])))) from rfl, hv, Aeneas.Std.bind_ok]
+  | Occupied oe =>
+    exact ⟨_, rfl⟩
+
+theorem makeMut_total (a : ArcTrie) :
+    ∃ r, alloc.sync.Arc.make_mut
+      (core.clone.CloneToUninit.Blanket
+        automata.multi_tape_product_trie.MultiTapeProductTrie.Insts.CoreCloneClone)
+      alloc.alloc.Global.Insts.CoreAllocAllocatorClone a = Result.ok r :=
+  ⟨_, rfl⟩
+
+theorem _insert_group_path_total (n : Nat) :
+    ∀ (self : Trie) (group_path : Slice OGT) (product : MTP),
+      group_path.val.length = n →
+      ∃ r, automata.multi_tape_product_trie.MultiTapeProductTrie._insert_group_path
+        self group_path product = Result.ok r := by
+  induction n using Nat.strongRecOn with
+  | ind n ih =>
+    intro self group_path product hlen
+    rw [automata.multi_tape_product_trie.MultiTapeProductTrie._insert_group_path.eq_1]
+    cases hgp : group_path.val with
+    | nil =>
+      rw [TrieExternalsSpecs.splitFirst_nil group_path hgp]
+      simp only [Aeneas.Std.bind_ok]
+      obtain ⟨pr, hpr⟩ := insertSetMTP_total self.end_products product
+      rw [hpr, Aeneas.Std.bind_ok]
+      exact ⟨_, rfl⟩
+    | cons head rest =>
+      obtain ⟨ng, hngval, hsplit⟩ :=
+        TrieExternalsSpecs.splitFirst_cons_val group_path head rest hgp
+      rw [hsplit]
+      simp only [Aeneas.Std.bind_ok]
+      show ∃ r, (do
+          let ogt ←
+            automata.multi_tape_product_trie.OffsetGroupedTerms.Insts.CoreCloneClone.clone
+              head
+          let p ←
+            indexmap.map.IndexMap.entry
+              automata.multi_tape_product_trie.OffsetGroupedTerms.Insts.CoreHashHash
+              automata.multi_tape_product_trie.OffsetGroupedTerms.Insts.CoreCmpEq
+              std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+              self.next_groups ogt
+          let p_1 ←
+            indexmap.map.core.entry.Entry.or_insert_with
+              automata.multi_tape_product_trie.MultiTapeProductTrie._insert_group_path.closure.Insts.CoreOpsFunctionFnOnceTupleArcMultiTapeProductTrie
+              p.1 head
+          let p_2 ←
+            alloc.sync.Arc.make_mut
+              (core.clone.CloneToUninit.Blanket
+                automata.multi_tape_product_trie.MultiTapeProductTrie.Insts.CoreCloneClone)
+              alloc.alloc.Global.Insts.CoreAllocAllocatorClone p_1.1
+          let mtpt1 ←
+            automata.multi_tape_product_trie.MultiTapeProductTrie._insert_group_path
+              p_2.1 ng product
+          Result.ok (automata.multi_tape_product_trie.MultiTapeProductTrie.mk self.offset
+            self.end_products (p.2 (p_1.2 (p_2.2 mtpt1))))) = Result.ok r
+      rw [ogt_clone_id head, Aeneas.Std.bind_ok]
+      obtain ⟨e, back, hentry⟩ := entry_total self.next_groups head
+      rw [hentry, Aeneas.Std.bind_ok]
+      obtain ⟨⟨oiw, oiwback⟩, hoiw⟩ := orInsertWith_total e head
+      rw [hoiw, Aeneas.Std.bind_ok]
+      obtain ⟨⟨mm, mmback⟩, hmm⟩ := makeMut_total oiw
+      rw [hmm, Aeneas.Std.bind_ok]
+      have hlt : ng.val.length < n := by
+        rw [hngval]
+        rw [hgp] at hlen
+        simp at hlen
+        omega
+      obtain ⟨r, hr⟩ := ih ng.val.length hlt mm ng product rfl
+      refine ⟨automata.multi_tape_product_trie.MultiTapeProductTrie.mk self.offset
+        self.end_products (back (oiwback (mmback r))), ?_⟩
+      rw [hr, Aeneas.Std.bind_ok]
+
+theorem insert_product_total (self : Trie) (product : MTP) :
+    ∃ r, automata.multi_tape_product_trie.MultiTapeProductTrie.insert_product
+      self product = Result.ok r := by
+  obtain ⟨gp, hgp⟩ := create_group_path_total
+    (alloc.vec.Vec.deref product._terms)
+  obtain ⟨r, hr⟩ := _insert_group_path_total gp.val.length self
+    (alloc.vec.Vec.deref gp) product (by simp [alloc.vec.Vec.deref])
+  refine ⟨r, ?_⟩
+  rw [automata.multi_tape_product_trie.MultiTapeProductTrie.insert_product.eq_1]
+  simp only [Aeneas.Std.bind_ok]
+  rw [show automata.multi_tape_product_trie.MultiTapeProductTrie.group_path_from_product
+        product
+      = automata.multi_tape_product_trie.MultiTapeProductTrie.create_group_path
+          (alloc.vec.Vec.deref product._terms) from rfl, hgp, Aeneas.Std.bind_ok]
+  rw [mtp_clone_id product, Aeneas.Std.bind_ok, hr]
+
+/-- **`OverlapInsertTotalSpecs.InsertProductTotal`, unconditionally.** -/
+theorem insertProductTotal : AutomataBuilder.OverlapInsertTotalSpecs.InsertProductTotal :=
+  fun t p => insert_product_total t p
+
 end AutomataBuilder.InsertProductTotalSpecs
