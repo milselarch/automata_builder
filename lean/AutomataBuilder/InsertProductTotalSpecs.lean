@@ -289,6 +289,8 @@ theorem sortedByLe_append_left (l1 l2 : List MTT) (h : SortedByLe (l1 ++ l2)) :
 theorem sortedByLe_append_right (l1 l2 : List MTT) (h : SortedByLe (l1 ++ l2)) :
     SortedByLe l2 := (List.pairwise_append.mp h).2.1
 
+theorem usize_two_val : (2#usize).val = 2 := rfl
+
 theorem pairLen_le (a b : MTT) : (a :: b :: []).length ≤ Std.Usize.max := by scalar_tac
 
 /-- `windows(2)` as a plain function on lists (with a canonical proof argument). -/
@@ -447,7 +449,90 @@ theorem allAux_positions :
     simp
 
 /-- `Vec::is_empty` is `val.isEmpty`. -/
-theorem vecIsEmpty_eq {T : Type _} (v : alloc.vec.Vec T) :
-    alloc.vec.Vec.is_empty T v = Result.ok v.val.isEmpty := rfl
+theorem vecIsEmpty_eq {T : Type _} {A : Type _} (v : alloc.vec.Vec T) :
+    alloc.vec.Vec.is_empty A v = Result.ok v.val.isEmpty := rfl
+
+/-! ## §5 `OffsetGroupedTerms::new` -/
+
+/-- **`OffsetGroupedTerms::new` is total** on a `≤`-sorted list whose terms all sit at
+`offset` — the two things its `debug_assert!`s check. -/
+theorem OffsetGroupedTerms.new_total (terms : alloc.vec.Vec MTT) (offset : Std.I64)
+    (hsorted : SortedByLe terms.val)
+    (hpos : ∀ t ∈ terms.val, t.position = offset) :
+    ∃ r, automata.multi_tape_product_trie.OffsetGroupedTerms.new terms offset
+      = Result.ok r := by
+  obtain ⟨f', w, hw⟩ := allAux_windows_le terms.val hsorted ()
+  obtain ⟨c', n, hc⟩ := allAux_positions terms.val offset hpos
+  refine ⟨⟨terms, some offset⟩, ?_⟩
+  unfold automata.multi_tape_product_trie.OffsetGroupedTerms.new
+  simp only []
+  rw [TrieExternalsSpecs.windows_eq (alloc.vec.Vec.deref terms) 2#usize rfl]
+  simp only [usize_two_val, Aeneas.Std.bind_ok, windowsAux_two_eq]
+  rw [show Slice.val (alloc.vec.Vec.deref terms) = terms.val from by
+    simp [alloc.vec.Vec.deref]]
+  rw [show core.iter.traits.iterator.Iterator.all.default WindowsInst WindowsClosureInst
+        ({ windows := windowsTwo terms.val } : core.slice.iter.Windows MTT) ()
+      = Result.ok (true, w) from by
+    simp only [core.iter.traits.iterator.Iterator.all.default, hw, Aeneas.Std.bind_ok]]
+  simp only [Aeneas.Std.bind_ok, uncurry_apply_pair]
+  rw [show core.slice.Slice.iter (alloc.vec.Vec.deref terms)
+      = Result.ok (⟨alloc.vec.Vec.deref terms, 0⟩ : core.slice.iter.Iter MTT) from rfl]
+  simp only [Aeneas.Std.bind_ok]
+  rw [show core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.all PosClosureInst
+        (⟨alloc.vec.Vec.deref terms, 0⟩ : core.slice.iter.Iter MTT) offset
+      = Result.ok (true, ({ slice := alloc.vec.Vec.deref terms, i := 0 + n } :
+          core.slice.iter.Iter MTT)) from by
+    rw [show core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.all PosClosureInst
+          (⟨alloc.vec.Vec.deref terms, 0⟩ : core.slice.iter.Iter MTT) offset
+        = Aeneas.Std.bind
+            (core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.allAux
+              PosClosureInst (List.drop 0 (Slice.val (alloc.vec.Vec.deref terms))) offset)
+            (fun pr => Result.ok (pr.1, ({ slice := alloc.vec.Vec.deref terms, i := 0 + pr.2.2 } :
+              core.slice.iter.Iter MTT))) from rfl]
+    rw [show Slice.val (alloc.vec.Vec.deref terms) = terms.val from by
+      simp [alloc.vec.Vec.deref]]
+    simp only [List.drop_zero, hc, Aeneas.Std.bind_ok]]
+  simp only [Aeneas.Std.bind_ok, uncurry_apply_pair, massert, if_true]
+
+/-! ## §6 (next) The grouping scan
+
+`create_group_path_loop` is *not* done.  Its proof needs strong induction on
+`iter.val.length` (`IntoIter T` is literally `Vec T`, so `GetStatesForTapeSpecs.vecIter_next_cons`
+supplies the shorter iterator) with these four invariants:
+
+* `h1 : ogs.val.length + (if gts.val = [] then 0 else 1) + iter.val.length ≤ Usize.max`
+  — the `offset_groups` push room, *including one for the group still open* (without the `if`
+  the final `Vec::push` in `create_group_path`, on a non-empty `grouped_terms` after the loop,
+  has no room: the loop invariant as a plain sum only gives `ogs.length ≤ Usize.max`);
+* `h2 : gts.val.length + iter.val.length ≤ Usize.max` — the `grouped_terms` push room;
+* `h3 : SortedByLe (gts.val ++ iter.val)` — the open group plus the rest is sorted (this is what
+  keeps `OffsetGroupedTerms::new`'s first assert true, and it is preserved in both branches:
+  the push appends `term` to the group, and the flush restarts the group at `[term]`, since
+  `(gts ++ [term]) ++ rest = gts ++ term :: rest`);
+* `h4 : ∀ t ∈ gts.val, t.position = prev` — the second assert; in the no-flush branch
+  `term.position = prev` (from `term.position != prev = false`), in the flush branch the group
+  restarts at `[term]`.
+
+Toolchain findings from that attempt (they will save the next session the iterations):
+
+* `cases h : e` where `e` is a *projection* (`gts.val.isEmpty`, `term.position != prev`)
+  substitutes the value into the goal, so the goal's `if` becomes `if false = true then …`.
+  `simp only [reduceIte]` and `simp only [Bool.false_eq_true]` do **not** reduce it; `rw [if_neg (by simp : ¬ ((false : Bool) = true))]` does, and `rw [if_pos (by simp : ((true : Bool) = true))]`
+  for the other side.  Do this *before* touching the `Vec::push` — until the two `if`s are
+  unfolded the goal still says `grouped_terms1.push term1` (the let-bound names), so a
+  `rw [hpush]` does not find `gts.push term`.
+* `intro` order after `generalize hn : iter.val.length = n; revert iter ogs gts prev;
+  induction n using Nat.strongRecOn` is `intro iter ogs gts prev h1 h2 h3 h4 hn` — the *length
+  equation comes last*, and the induction hypothesis is
+  `ih : ∀ m < n, ∀ iter ogs gts prev, h1 → h2 → h3 → h4 → iter.val.length = m → ∃ r, …`, so a
+  recursive call is `refine ih rest.length (by omega) iter1 ogs gts2 term.position ?_ ?_ ?_ ?_ (by rw [hiter1])`.
+* Add `have hmax : (0 : Nat) < Std.Usize.max := by scalar_tac` early: `omega` alone cannot
+  prove `1 ≤ Usize.max` (`Usize.max = 2 ^ Usize.numBits - 1` is opaque to it).
+* `rw [a, b] at h` rewrites *only* in `h`; rewriting the goal and a hypothesis in one step
+  silently fails with "did not find an occurrence" on whichever side lost the pattern.
+* `sliceFrom_proof_irrel`-style: two `Slice.from l h1`/`Slice.from l h2` are equal by proof
+  irrelevance (`by simp [Slice.from]`), which is why `windowsTwo` (with a canonical proof
+  argument) is the shape the `windows` lemmas are stated in.
+-/
 
 end AutomataBuilder.InsertProductTotalSpecs
