@@ -574,4 +574,41 @@ theorem bindingsUnique_of_uniq (pwm : PWM)
   rw [hi] at hj
   exact (Prod.mk.inj (Option.some.inj hj)).2
 
+/-! ## §7 `StatesClosed` with the pipeline's invariant as the only map hypothesis -/
+
+abbrev TO := automata.tape_overlaps.TapeOverlaps
+abbrev TOFSM := automata.tape_overlaps_fsm.TapeOverlapsFSM
+abbrev TOFSMState := automata.tape_overlaps_fsm.TapeOverlapsFSMState
+abbrev MTState := automata.terms_multitape.MultiTapeState
+abbrev BSSet := alloc.collections.btree.set.BTreeSet MTP alloc.alloc.Global
+abbrev MTSSet := alloc.collections.btree.set.BTreeSet MTState alloc.alloc.Global
+abbrev STMap := automata.tape_overlaps.MultiTapeStatesMap
+
+/-- **`StatesClosed` from the binding, the prefix residues, and the insert invariant.**
+
+`OverlapProductsSpecs.statesClosed_of_binding` asks for `KeyUnique` and `BindingsUnique`; §6
+derives both from `UniqBEq mpBEq` (the invariant `pwmap_insert_uniq`/`freeze_uniq`/
+`to_unfrozen_uniq` preserve along the pipeline), so this is that theorem with the two map facts
+replaced by the one invariant the run actually maintains. -/
+theorem statesClosed_of_uniq {w : TO} {ast : MTSSet} {pw : WriteMap} {tn : Std.U16}
+    (fsm : TOFSM) (r : TO) (wmap : STMap) (tof0 : TOFSMState)
+    (rels : BSSet) (pwm : PWM) (to0 : TO)
+    (hcreate : automata.tape_overlaps_fsm.TapeOverlapsFSMState.create to0 rels pwm
+      = Result.ok tof0)
+    (hmerge : automata.tape_overlaps_fsm.TapeOverlapsFSM.merge fsm = Result.ok r)
+    (hwl : automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset r 0#i64
+      = Result.ok (wmap, w))
+    (hacc : AutomataBuilder.OverlapAccSpecs.Acc tof0 fsm.fsm_states.val)
+    (hcov : AutomataBuilder.OverlapKeyAssemblySpecs.RelevantCovers tof0 pwm)
+    (huq : UniqBEq mpBEq pwm.prod_to_state_map.prod_to_state_map.entries)
+    (hsat : AutomataBuilder.OverlapKeyAssemblySpecs.InitProductsSatisfiable tof0)
+    (p : MTP)
+    (hb : (p, pw) ∈ pwm.prod_to_state_map.prod_to_state_map.entries)
+    (hast : ∀ x : MTState, x ∈ ast.elems ↔
+      (x.tape_no = tn ∧ ∃ v, (x, v) ∈ w.overlaps.entries)) :
+    AutomataBuilder.OutputPathGlue.StatesClosed ast pw :=
+  AutomataBuilder.OverlapProductsSpecs.statesClosed_of_binding fsm r wmap tof0 rels pwm
+    hcreate hmerge hwl hacc hcov (keyUnique_of_uniq pwm huq) (bindingsUnique_of_uniq pwm huq)
+    hsat p hb hast
+
 end AutomataBuilder.ProductToStateMapUniqSpecs
