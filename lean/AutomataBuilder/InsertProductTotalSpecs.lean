@@ -21,6 +21,11 @@ and this module proves each of those layers total.
 | §1 `exprPosition_clone_id` / `exprDebugInfo_clone_id` / `multiTapeTerm_clone_id` | `Clone` is the identity on terms |
 | §2 `iterToList_setIter` / `setIterCollect_eq` | the `IndexSet`'s `IntoIter` fold and its `collect::<Vec<_>>()` value form |
 | §3 `buildTermPathClosure_call_mut` / **`build_term_path_spec`** | `build_term_path` is total, and its result is no longer than its input |
+| §4 `LeRel` / `SortedByLe` / `windowsTwo` / `allAux_windows_le` / `allAux_positions` | `OffsetGroupedTerms::new`'s two `debug_assert!`s |
+| §5 **`OffsetGroupedTerms.new_total`** | `new` is total on a `≤`-sorted list at one offset |
+| §5b `termKey` / **`zigzag_term_cmp_eq`** / `compareLe_iff` / `ZigLe` / `insertSorted_pairwise` / `sortByList_pairwise` / **`build_term_path_sorted`** / `zigzagCmp_of_pos_eq` / `sortedByLe_of_pairwise_zigLe` | the sort's own order: `zigzag_term_cmp` is `compare` of `(|position|, position < 0, position, state)`, so the modelled sort returns a `ZigLe`-sorted list, and a `ZigLe`-sorted run of equal positions is `SortedByLe` |
+| §6 `loop_nil` / `loop_gts_nil` / `loop_flush` / `loop_noflush` / **`create_group_path_loop_total`** / **`create_group_path_total`** | the grouping scan and `create_group_path` are total |
+| §7 (not done) `_insert_group_path` / `insert_product` | the trie descent |
 -/
 import AutomataBuilder.TrieExternalsSpecs
 import AutomataBuilder.IteratorCollectSpecs
@@ -232,11 +237,12 @@ theorem build_term_path_spec (terms : Slice MTT) :
 and that they all sit at `offset`.  `PartialOrd::le` on terms is "`cmp` is not `Greater`"
 (`le_body` below), so the first assert is `SortedByLe`.
 
-`SortOutSorted` is the one *model-level* fact this file leaves as a hypothesis: the modelled
-`sort_by` (session 43: a total insertion sort, `sortByList`) returns a list that is sorted in
-this sense.  It is not a run-level assumption — it is a statement about `FunsExternal.lean`'s
-sort model, discharged (for the order axioms of the `MultiTapeTerm` comparison chain) by
-`sortByList_sorted`-style reasoning; see the module header of the handover.
+The assertion is *not* the statement "`build_term_path`'s output is sorted in this order": the
+sort compares `(|position|, position < 0, position, state)` (handover session 46, §5b), which
+differs from `LeRel` across a change of sign — e.g. `5` then `-6`.  What is true, and what the
+grouping scan uses, is that at *equal* positions the two orders coincide
+(`zigzagCmp_of_pos_eq`), so a `ZigLe`-sorted run of equal positions is `SortedByLe`
+(`sortedByLe_of_pairwise_zigLe`).
 -/
 
 /-- `PartialOrd::le` on terms is not `Greater` in `cmp`. -/
