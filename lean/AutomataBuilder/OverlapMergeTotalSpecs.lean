@@ -29,10 +29,13 @@ The three global facts about the program's two negations are threaded as one bun
 | 4 | `fsmMergeLoop_ok` | `TapeOverlapsFSM::merge_loop` (the `Vec::push` collection) is total under the run-level bound `len ≤ Usize.max` |
 | 4 | **`fsm_merge_ok`** | **`TapeOverlapsFSM::merge`**: total and `Good`/`RowFun`, because `TapeOverlaps::merge` does not care what it is handed |
 
-What remains of handover item 2 is `create_whitelist_for_offset` (the `keys`/`map`/`collect` chain
-of `OverlapBuildFSMSpecs` §7 plus its two loops, which `touch` the relation — so its accumulator
-invariants are `MutexOK`/`RowFun` grown by one `touch` per state, not this module's uniform
-"only-read inputs" argument).
+What remained of handover item 2 was `create_whitelist_for_offset` (the `keys`/`map`/`collect`
+chain of `OverlapBuildFSMSpecs` §7 plus its two loops, which `touch` the relation) — done in
+`OverlapWhitelistTotalSpecs`, whose write-back turned out to be the *identity* (`touch` then write
+the set it read straight back), so its argument is this module's uniform one after all.
+`OverlapWhitelistChainSpecs` composes the two Ok-forms with
+`OverlapBuildFSMSpecs.build_overlaps_fsm_statesClosed`, so the `merge`/whitelist equations are no
+longer hypotheses there.
 -/
 import AutomataBuilder.OverlapInsertGoodSpecs
 import AutomataBuilder.OverlapInsertTotalSpecs

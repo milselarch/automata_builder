@@ -39,6 +39,10 @@ that unfolds to `alloc.vec.Vec MTState`), so composing it with `Iterator::collec
 `set_option backward.isDefEq.respectTransparency false` at the top of this file (otherwise
 `Aeneas.Std.bind_ok` reports "the target expression is not type-correct under the implicit
 transparency level").
+
+With `OverlapMergeTotalSpecs.fsm_merge_ok`, this closes handover item 2 of session 49;
+`OverlapWhitelistChainSpecs.build_overlaps_fsm_statesClosed_ok` is the composed statement (the
+`merge`/whitelist equations of `OverlapBuildFSMSpecs` §6 derived instead of assumed).
 -/
 import AutomataBuilder.OverlapMergeTotalSpecs
 import AutomataBuilder.IteratorCollectSpecs
