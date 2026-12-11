@@ -89,7 +89,8 @@ theorem build_overlaps_fsm_loop_acc''
           tape_nos := v, leftmost_extent := i, rightmost_extent := i1,
           initial_overlaps := «to» } prev verbose = Result.ok (core.result.Result.Ok val) ∧
       AutomataBuilder.OverlapAccSpecs.Carries prev val)
-    (hins : ∀ (fsm : TOFSM) (idx : Std.Usize) (val : TOFSMState),
+    (hins : ∀ (fsm : TOFSM) (idx : Std.Usize) (val : TOFSMState) (prev : TOFSMState),
+      AutomataBuilder.OverlapAccFixpointSpecs.Inv tof0 fsm idx prev →
       (∃ (ni : Std.Usize) (upd : Bool) (fsm1 : TOFSM),
         automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
           = Result.ok (core.result.Result.Ok (ni, upd), fsm1)) ∨

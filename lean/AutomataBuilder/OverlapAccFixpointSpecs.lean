@@ -303,7 +303,9 @@ The hypotheses are the semantic residues of the loop body:
   the triples (this is the `find_state`/`PartialEq` case: a state that `insert` finds equal to the
   round's result has the same relation);
 * `hpos`: the index `find_state` returns is a valid index (a `Vec` iterated by `position`);
-* `hins`: `insert` does not panic;
+* `hins`: `insert` does not panic at any state satisfying the loop's invariant (session 47:
+  conditioned on `Inv`, so that a run-level bound `RangeInv`/`VecBound` about the *reachable*
+  states can supply it — see `OverlapRunBoundsSpecs.hins_of_runBounds`);
 * `hsucc`: the run-level termination bound `CounterBound tof0` (the round counter stays below
   `Usize.max` on every reachable state). -/
 theorem build_overlaps_fsm_loop_acc
@@ -326,7 +328,8 @@ theorem build_overlaps_fsm_loop_acc
     (hpos : ∀ (fsm : TOFSM) (val : TOFSMState) (idx : Std.Usize),
       automata.tape_overlaps_fsm.TapeOverlapsFSM.find_state fsm val = Result.ok (some idx) →
       ∃ st, fsm.fsm_states.val[idx.val]? = some st)
-    (hins : ∀ (fsm : TOFSM) (idx : Std.Usize) (val : TOFSMState),
+    (hins : ∀ (fsm : TOFSM) (idx : Std.Usize) (val : TOFSMState) (prev : TOFSMState),
+      Inv tof0 fsm idx prev →
       (∃ (ni : Std.Usize) (upd : Bool) (fsm1 : TOFSM),
         automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
           = Result.ok (core.result.Result.Ok (ni, upd), fsm1)) ∨
@@ -361,7 +364,8 @@ theorem build_overlaps_fsm_loop_acc
     obtain ⟨val, hval, hcarries_val⟩ := hround prev
     rw [hv] at hval
     simp only [hval, core.result.Result.Insts.CoreOpsTry.branch, Aeneas.Std.bind_ok]
-    obtain (⟨ni, upd, fsm1, hins1⟩ | ⟨e, fsm1, hins1⟩) := hins fsm prev_idx val
+    obtain (⟨ni, upd, fsm1, hins1⟩ | ⟨e, fsm1, hins1⟩) :=
+      hins fsm prev_idx val prev ⟨hget, hinv'⟩
     · simp only [hins1, Aeneas.Std.bind_ok]
       simp
       exact insertPhase_spec f tof0 fsm prev_idx rn1 prev val ni upd fsm1 hcarries_val hinv'
@@ -389,7 +393,8 @@ theorem build_overlaps_fsm_loop_acc
     obtain ⟨val, hval, hcarries_val⟩ := hround prev
     rw [hv'] at hval
     simp only [hval, core.result.Result.Insts.CoreOpsTry.branch, Aeneas.Std.bind_ok]
-    obtain (⟨ni, upd, fsm1, hins1⟩ | ⟨e, fsm1, hins1⟩) := hins fsm prev_idx val
+    obtain (⟨ni, upd, fsm1, hins1⟩ | ⟨e, fsm1, hins1⟩) :=
+      hins fsm prev_idx val prev ⟨hget, hinv'⟩
     · simp only [hins1, Aeneas.Std.bind_ok]
       simp
       exact insertPhase_spec f tof0 fsm prev_idx rn1 prev val ni upd fsm1 hcarries_val hinv'
