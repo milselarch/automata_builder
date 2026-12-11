@@ -1675,4 +1675,22 @@ theorem insert_product_total (self : Trie) (product : MTP) :
 theorem insertProductTotal : AutomataBuilder.OverlapInsertTotalSpecs.InsertProductTotal :=
   fun t p => insert_product_total t p
 
+open AutomataBuilder.OverlapInsertTotalSpecs (PropagateTotal PropRoomAt RangeInv VecBound
+  hins_of_rangeInv insert_rangeInv)
+
+/-- **`hins` with `InsertProductTotal` discharged** — the hypothesis `hins` of
+`OverlapInsertTotalSpecs.hins_of_rangeInv` / `fsm_insert_total` / `insert_rangeInv` is now a
+theorem (`insertProductTotal`), so only the named run-level bounds remain. -/
+theorem hins_of_rangeInv_unconditional
+    (self : automata.tape_overlaps_fsm.TapeOverlapsFSM) (idx : Std.Usize)
+    (val : automata.tape_overlaps_fsm.TapeOverlapsFSMState)
+    (hrange : RangeInv self) (hlen : VecBound self) (hprop : PropagateTotal)
+    (hroom : ∀ (fsm : automata.tape_overlaps_fsm.TapeOverlapsFSM) (i : Std.Usize),
+      PropRoomAt fsm i) :
+    ∃ (r : core.result.Result (Std.Usize × Bool)
+        automata.tape_overlaps_fsm.TapeOverlapsFSMError) (fsm' : automata.tape_overlaps_fsm.TapeOverlapsFSM),
+      automata.tape_overlaps_fsm.TapeOverlapsFSM.insert self idx val = Result.ok (r, fsm') ∧
+        RangeInv fsm' :=
+  insert_rangeInv self idx val hrange hlen hprop hroom insertProductTotal
+
 end AutomataBuilder.InsertProductTotalSpecs
