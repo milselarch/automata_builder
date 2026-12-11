@@ -541,4 +541,37 @@ theorem to_unfrozen_uniq {self self' : PWM}
   exact hinv
 
 
+/-! ## §6 `KeyUnique` and `BindingsUnique` from the invariant
+
+`OverlapKeyAssemblySpecs.KeyUnique` (no two bindings hold `mpBEq`-equal keys) and
+`OverlapProductsSpecs.BindingsUnique` (a key determines its value) are both immediate
+consequences of `UniqBEq mpBEq`: a `mpBEq`-equal pair of indices is the same index, so the two
+bindings are the same.  These are the two hypotheses `statesClosed_of_binding` asks for beyond the
+prefix residues, so *the invariant that the pipeline's inserts preserve* (`pwmap_insert_uniq`,
+`freeze_uniq`, `to_unfrozen_uniq`) is the only thing the assembly has to carry. -/
+
+/-- **`KeyUnique` from the distinct-key invariant.** -/
+theorem keyUnique_of_uniq (pwm : PWM)
+    (hinv : UniqBEq mpBEq pwm.prod_to_state_map.prod_to_state_map.entries) :
+    AutomataBuilder.OverlapKeyAssemblySpecs.KeyUnique pwm := by
+  intro k k' pw pw' hk hk' heq
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hk
+  obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hk'
+  have hij : i = j := hinv i j (k, pw) (k', pw') hi hj heq
+  subst hij
+  rw [hi] at hj
+  exact (Prod.mk.inj (Option.some.inj hj)).1
+
+/-- **`BindingsUnique` from the distinct-key invariant.** -/
+theorem bindingsUnique_of_uniq (pwm : PWM)
+    (hinv : UniqBEq mpBEq pwm.prod_to_state_map.prod_to_state_map.entries) :
+    AutomataBuilder.OverlapProductsSpecs.BindingsUnique pwm := by
+  intro k v v' h1 h2
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp h1
+  obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp h2
+  have hij : i = j := hinv i j (k, v) (k, v') hi hj (mpBEq_self k)
+  subst hij
+  rw [hi] at hj
+  exact (Prod.mk.inj (Option.some.inj hj)).2
+
 end AutomataBuilder.ProductToStateMapUniqSpecs

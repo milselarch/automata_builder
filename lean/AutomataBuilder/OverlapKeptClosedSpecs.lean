@@ -76,7 +76,11 @@ theorem hkeep (tof0 : TOFSMState) :
 
 /-- **The overlap fixpoint.**  Same statement as
 `OverlapAccFixpointSpecs.build_overlaps_fsm_loop_acc`, with the kept case discharged: the only
-hypotheses left are the round's own (`hround`) and the two "no panic" facts (`hins`, `hsucc`). -/
+hypotheses left are the round's own (`hround`) and the two "no panic" facts (`hins`, `hsucc`).
+
+Since session 47, `hins` is *conditioned on the loop's invariant* `Inv` (it only has to hold at
+the FSMs the loop actually reaches) and `hsucc` is the run-level `CounterBound`; both are then
+discharged by the run-level bounds in `OverlapRunBoundsSpecs.build_overlaps_fsm_loop_acc_run`. -/
 theorem build_overlaps_fsm_loop_acc''
     (pwm : automata.product_writes_map.ProductWritesMap)
     (im : indexmap.map.IndexMap MTP Std.U32 std.hash.random.RandomState)

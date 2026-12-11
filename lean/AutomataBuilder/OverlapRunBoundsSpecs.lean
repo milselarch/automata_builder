@@ -45,6 +45,8 @@ abbrev TOFSMState := automata.tape_overlaps_fsm.TapeOverlapsFSMState
 abbrev TOFErr := automata.tape_overlaps_fsm.TapeOverlapsFSMError
 abbrev PWMap := alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global
 abbrev STMap := automata.tape_overlaps.MultiTapeStatesMap
+abbrev MTSSet := alloc.collections.btree.set.BTreeSet
+  automata.terms_multitape.MultiTapeState alloc.alloc.Global
 
 open AutomataBuilder.OverlapInsertTotalSpecs (RangeInv VecBound PropRoomAt PropagateTotal)
 open AutomataBuilder.OverlapAccFixpointSpecs (Inv CounterBound)
@@ -142,13 +144,12 @@ theorem build_overlaps_fsm_loop_keyMem
           initial_overlaps := «to» } prev verbose = Result.ok (core.result.Result.Ok val) ∧
       AutomataBuilder.OverlapAccSpecs.Carries prev val)
     (hfacts : RunFacts tof0)
-    (p : MTP) (pw : PWMap) (tn : Std.U16) (c : Std.U32)
+    (p : MTP) (pw : PWMap)
     (hp : p ∈ tof0.relevant_input_products.elems)
     (hsat : automata.tape_overlaps.is_product_satisfiable p tof0.tape_overlaps false
       = Result.ok true)
     (hget : automata.product_writes_map.ProductWritesMap.get tof0.product_writes_map p
-      = Result.ok (some pw))
-    (hlook : lookupBy eqU16 tn pw.entries = some c) :
+      = Result.ok (some pw)) :
     ∀ (fsm : TOFSM) (prev_idx round_no : Std.Usize),
       (∃ prev : TOFSMState, fsm.fsm_states.val[prev_idx.val]? = some prev ∧
         (AutomataBuilder.OverlapAccSpecs.Acc tof0 fsm.fsm_states.val ∨
@@ -161,14 +162,68 @@ theorem build_overlaps_fsm_loop_keyMem
           automata.tape_overlaps_fsm.TapeOverlapsFSM.merge fsm' = Result.ok r →
           automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset r 0#i64
             = Result.ok (ast, w) →
-          AutomataBuilder.WhitelistContentSpecs.KeyMem w
-            (⟨tn, c⟩ : automata.terms_multitape.MultiTapeState)) := by
+          ∀ (tn : Std.U16) (c : Std.U32), lookupBy eqU16 tn pw.entries = some c →
+            AutomataBuilder.WhitelistContentSpecs.KeyMem w
+              (⟨tn, c⟩ : automata.terms_multitape.MultiTapeState)) := by
   intro fsm prev_idx round_no hinv
   refine Aeneas.Std.WP.dspec_mono
     (build_overlaps_fsm_loop_acc_run pwm im mttg v i i1 «to» verbose tof0 hround hfacts
       fsm prev_idx round_no hinv) ?_
-  intro x hx fsm' r w ast hres hmerge hwl
+  intro x hx fsm' r w ast hres hmerge hwl tn c hlook
   exact AutomataBuilder.OverlapAccFixpointSpecs.keyMem_whitelist_of_acc fsm' r w ast tof0
     hmerge hwl (hx fsm' hres) p pw tn c hp hsat hget hlook
+
+/-! ## §5 `StatesClosed` from the fixpoint -/
+
+/-- **`StatesClosed` from the fixpoint**, from the run-level bounds: the model-side closure fact
+`OutputPathGlue.StatesClosed` (`href`'s empty-prefix branch, and with `OverlapClosed` half of
+`AllowedClosed`) holds for the state set that `get_states_for_tape` returns from the whitelist
+the loop's final FSM merges to.
+
+This is `OverlapKeySpecs.exists_statesClosed_get_states_for_tape` composed with
+`build_overlaps_fsm_loop_keyMem`; `StatesClosed`'s only code-level input is "the write map's
+images are keys of the analysis", which §4 supplies. -/
+theorem build_overlaps_fsm_loop_statesClosed
+    (pwm : automata.product_writes_map.ProductWritesMap)
+    (im : indexmap.map.IndexMap MTP Std.U32 std.hash.random.RandomState)
+    (mttg : automata.multi_tape_transition.MultiTapeTransitionsGroup)
+    (v : alloc.vec.Vec Std.U16) (i i1 : Std.I64) («to» : TO)
+    (verbose : Bool) (tof0 : TOFSMState)
+    (hround : ∀ (prev : TOFSMState), ∃ (val : TOFSMState),
+      automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps
+        { prod_to_state_map := pwm, prod_priority_map := im, transitions_group := mttg,
+          tape_nos := v, leftmost_extent := i, rightmost_extent := i1,
+          initial_overlaps := «to» } prev verbose = Result.ok (core.result.Result.Ok val) ∧
+      AutomataBuilder.OverlapAccSpecs.Carries prev val)
+    (hfacts : RunFacts tof0)
+    (p : MTP) (pw : PWMap) (tn : Std.U16)
+    (hp : p ∈ tof0.relevant_input_products.elems)
+    (hsat : automata.tape_overlaps.is_product_satisfiable p tof0.tape_overlaps false
+      = Result.ok true)
+    (hget : automata.product_writes_map.ProductWritesMap.get tof0.product_writes_map p
+      = Result.ok (some pw)) :
+    ∀ (fsm : TOFSM) (prev_idx round_no : Std.Usize),
+      (∃ prev : TOFSMState, fsm.fsm_states.val[prev_idx.val]? = some prev ∧
+        (AutomataBuilder.OverlapAccSpecs.Acc tof0 fsm.fsm_states.val ∨
+          (fsm.fsm_states.val = [tof0] ∧ prev = tof0))) →
+      Std.WP.dspec
+        (automata.multi_tape_builder.MultiTapeBuilder.build_overlaps_fsm_loop
+          pwm im mttg v i i1 «to» verbose fsm prev_idx round_no)
+        (fun res => ∀ (fsm' : TOFSM) (r w : TO) (ast : STMap),
+          res = core.result.Result.Ok fsm' →
+          automata.tape_overlaps_fsm.TapeOverlapsFSM.merge fsm' = Result.ok r →
+          automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset r 0#i64
+            = Result.ok (ast, w) →
+          ∃ ast' : MTSSet,
+            automata.tape_overlaps.TapeOverlaps.get_states_for_tape w tn
+              = Result.ok ast' ∧
+            AutomataBuilder.OutputPathGlue.StatesClosed ast' pw) := by
+  intro fsm prev_idx round_no hinv
+  refine Aeneas.Std.WP.dspec_mono
+    (build_overlaps_fsm_loop_keyMem pwm im mttg v i i1 «to» verbose tof0 hround hfacts
+      p pw hp hsat hget fsm prev_idx round_no hinv) ?_
+  intro x hx fsm' r w ast hres hmerge hwl
+  exact AutomataBuilder.OverlapKeySpecs.exists_statesClosed_get_states_for_tape w tn
+    (fun tn' c' hlook => hx fsm' r w ast hres hmerge hwl tn' c' hlook)
 
 end AutomataBuilder.OverlapRunBoundsSpecs
