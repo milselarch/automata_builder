@@ -21,8 +21,10 @@ iterator, and this session modelled the two containers those residues were about
 
 What is left of the loop body is the round's own semantics (`hround`, reducible to
 `carries_of_round` plus "the round does not panic") and the two "no panic" facts: `hins`
-(`insert` does not panic) and `hsucc` (the round counter does not overflow, i.e. the fixpoint
-terminates).  Note that `hins` cannot be a theorem about *arbitrary* FSMs: `insert`'s
+(`insert` does not panic) and `hsucc` (the run-level termination bound
+`OverlapAccFixpointSpecs.CounterBound`: the fixpoint reaches its fixed point in fewer than
+`Usize.max` rounds; session 47 replaced the old `∀ n, ∃ b, n + 1#usize = Result.ok b`, which was
+false at `n = Usize.max`).  Note that `hins` cannot be a theorem about *arbitrary* FSMs: `insert`'s
 `existing_next_index` branch `Vec::index`es a value taken out of a hash map, so it needs the
 invariant that every stored successor is an index of `fsm_states` (and `Vec::push` needs the list
 to be shorter than `Usize.max`) — see the state file's session-40 finding 4.
@@ -94,7 +96,7 @@ theorem build_overlaps_fsm_loop_acc''
       (∃ (e : TOFErr) (fsm1 : TOFSM),
         automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
           = Result.ok (core.result.Result.Err e, fsm1)))
-    (hsucc : ∀ (n : Std.Usize), ∃ b : Std.Usize, n + 1#usize = Result.ok b) :
+    (hsucc : AutomataBuilder.OverlapAccFixpointSpecs.CounterBound tof0) :
     ∀ (fsm : TOFSM) (prev_idx round_no : Std.Usize),
       (∃ prev : TOFSMState, fsm.fsm_states.val[prev_idx.val]? = some prev ∧
         (AutomataBuilder.OverlapAccSpecs.Acc tof0 fsm.fsm_states.val ∨

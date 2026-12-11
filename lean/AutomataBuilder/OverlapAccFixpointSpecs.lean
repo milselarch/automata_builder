@@ -12,6 +12,7 @@ carried as one named hypothesis.
 | `fsm_insert_cases` | **`insert`'s successful branches, refined**: append (with the index), or keep the list — and if the list is kept the returned index either comes from `find_state` or is the already-recorded successor |
 | `usize_add_one_ok` / `Usize_sub_val_of_ok` | the two `Usize` value lemmas the loop body needs |
 | `Inv` | the loop's invariant: the state at `prev_idx` exists, and `Acc` holds *or* the list is still `[tof0]` |
+| `CounterBound` | **the run-level termination bound** that replaces the false old `hsucc`: the round counter is below `Usize.max` on every state reachable with `Inv` |
 | `insertPhase_spec` | **the loop's step**: given the invariant, `insert`, and the induction hypothesis, the `if updated then … else …` that the body reduces to satisfies the post |
 | `build_overlaps_fsm_loop_acc` | **the fixpoint**: from any state list satisfying the invariant, every `Ok` result's state list satisfies `Acc tof0` |
 | `keyMem_of_acc` | `Acc` + `TapeOverlapsFSM::merge` ⇒ both endpoints of every written cell are **keys** of the merged relation (`fsm_merge_key`) |
@@ -33,7 +34,11 @@ carried as one named hypothesis.
   `Slice::Iter::position` has no model;
 * `hpos` — the index `find_state` returns is a valid index (`position` over a `Vec`'s slice);
 * `hins` — `insert` does not panic (it may still report `Err`, which is a value and is handled);
-* `hsucc` — the round counter does not overflow (`round_no + 1#usize`).
+* `hsucc` — the run-level *termination* bound: on every state reachable with the loop's invariant
+the round counter is below `Usize.max`, i.e. the fixpoint reaches its fixed point in fewer than
+`Usize.max` rounds (`CounterBound`).  Session 47: this used to be stated as
+`∀ n, ∃ b, n + 1#usize = Result.ok b`, which is **false** at `n = Usize.max` and so could never be
+instantiated — it is now a satisfiable run-level fact, like `VecBound`.
 
 ### Traps (measured this session)
 
@@ -197,6 +202,19 @@ def Inv (tof0 : TOFSMState) (fsm : TOFSM) (prev_idx : Std.Usize) (prev : TOFSMSt
   fsm.fsm_states.val[prev_idx.val]? = some prev ∧
     (Acc tof0 fsm.fsm_states.val ∨ (fsm.fsm_states.val = [tof0] ∧ prev = tof0))
 
+/-- **The run-level termination bound** (session 47; it replaces the old `hsucc` of
+`build_overlaps_fsm_loop_acc`, which was `∀ n, ∃ b, n + 1#usize = Result.ok b` — *false* at
+`n = Usize.max`, hence never instantiable).
+
+The fixpoint reaches its fixed point in fewer than `Usize.max` rounds: at every state reachable
+with the loop's invariant `Inv`, the round counter is below `Usize.max`.  Like `VecBound` this is a
+property of the *run*, not something the loop's invariant can carry: a round need not append a
+state (the `find_state` hit recurses with the list unchanged), so the counter is *not* bounded by
+the state list's length, and no inductive length bound survives an arbitrary round. -/
+def CounterBound (tof0 : TOFSMState) : Prop :=
+  ∀ (fsm : TOFSM) (prev_idx round_no : Std.Usize) (prev : TOFSMState),
+    Inv tof0 fsm prev_idx prev → round_no.val < Std.Usize.max
+
 /-- **The round's insert phase**, given the accumulator's invariant.
 
 `insert` either appends the round's state — and then the accumulator either survives
@@ -286,7 +304,8 @@ The hypotheses are the semantic residues of the loop body:
   round's result has the same relation);
 * `hpos`: the index `find_state` returns is a valid index (a `Vec` iterated by `position`);
 * `hins`: `insert` does not panic;
-* `hsucc`: the round counter does not overflow. -/
+* `hsucc`: the run-level termination bound `CounterBound tof0` (the round counter stays below
+  `Usize.max` on every reachable state). -/
 theorem build_overlaps_fsm_loop_acc
     (pwm : automata.product_writes_map.ProductWritesMap)
     (im : indexmap.map.IndexMap MTP Std.U32 std.hash.random.RandomState)
@@ -314,7 +333,7 @@ theorem build_overlaps_fsm_loop_acc
       (∃ (e : TOFErr) (fsm1 : TOFSM),
         automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
           = Result.ok (core.result.Result.Err e, fsm1)))
-    (hsucc : ∀ (n : Std.Usize), ∃ b : Std.Usize, n + 1#usize = Result.ok b) :
+    (hsucc : CounterBound tof0) :
     ∀ (fsm : TOFSM) (prev_idx round_no : Std.Usize),
       (∃ prev : TOFSMState, fsm.fsm_states.val[prev_idx.val]? = some prev ∧
         (Acc tof0 fsm.fsm_states.val ∨ (fsm.fsm_states.val = [tof0] ∧ prev = tof0))) →
@@ -329,8 +348,10 @@ theorem build_overlaps_fsm_loop_acc
   · -- verbose: the debug prints are discarded, then the body is the same
     rename_i hv
     simp only [hv, ite_true]
-    obtain ⟨rn1, hadd⟩ := hsucc round_no
     obtain ⟨prev, hget, hinv'⟩ := hpre
+    have hbound : round_no.val + 1 ≤ Std.Usize.max :=
+      by have := hsucc fsm prev_idx round_no prev ⟨hget, hinv'⟩; omega
+    obtain ⟨rn1, hadd, -⟩ := usize_add_one_ok round_no hbound
     simp only [hadd, AutomataBuilder.OverlapKeyFSMSpecs.fsm_get_state_spec, hget,
       core.option.Option.unwrap, Result.ofOption, core.fmt.rt.Argument.new_display,
       core.fmt.Arguments.new, std.io.stdio._print, Aeneas.Std.bind_ok,
@@ -358,8 +379,10 @@ theorem build_overlaps_fsm_loop_acc
     rename_i hv
     have hv' : verbose = false := by cases verbose <;> simp_all
     simp only [hv', ite_false]
-    obtain ⟨rn1, hadd⟩ := hsucc round_no
     obtain ⟨prev, hget, hinv'⟩ := hpre
+    have hbound : round_no.val + 1 ≤ Std.Usize.max :=
+      by have := hsucc fsm prev_idx round_no prev ⟨hget, hinv'⟩; omega
+    obtain ⟨rn1, hadd, -⟩ := usize_add_one_ok round_no hbound
     simp only [hadd, Aeneas.Std.bind_ok,
       AutomataBuilder.OverlapKeyFSMSpecs.fsm_get_state_spec, hget,
       core.option.Option.unwrap, Result.ofOption, Aeneas.Std.bind_ok]

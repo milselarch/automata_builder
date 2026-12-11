@@ -254,7 +254,9 @@ theorem hkeep_of_residues (tof0 : TOFSMState)
 `OverlapAccFixpointSpecs.build_overlaps_fsm_loop_acc`, with `hpos` and `hkeep` replaced by
 `FindStatesRel` (`Slice::Iter::position`'s axiom) and `OverlapsEqSound` (`BTreeMap::eq`'s axiom).
 The remaining hypotheses are the round's own (`hround`) and the two "no panic" facts (`hins`,
-`hsucc`), which are shared by the whole pipeline. -/
+`hsucc`), which are shared by the whole pipeline.  `hsucc` is the run-level termination bound
+`OverlapAccFixpointSpecs.CounterBound` (session 47: the old `∀ n, ∃ b, n + 1#usize = Result.ok b`
+was false at `n = Usize.max`). -/
 theorem build_overlaps_fsm_loop_acc'
     (pwm : automata.product_writes_map.ProductWritesMap)
     (im : indexmap.map.IndexMap MTP Std.U32 std.hash.random.RandomState)
@@ -276,7 +278,7 @@ theorem build_overlaps_fsm_loop_acc'
       (∃ (e : TOFErr) (fsm1 : TOFSM),
         automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
           = Result.ok (core.result.Result.Err e, fsm1)))
-    (hsucc : ∀ (n : Std.Usize), ∃ b : Std.Usize, n + 1#usize = Result.ok b) :
+    (hsucc : AutomataBuilder.OverlapAccFixpointSpecs.CounterBound tof0) :
     ∀ (fsm : TOFSM) (prev_idx round_no : Std.Usize),
       (∃ prev : TOFSMState, fsm.fsm_states.val[prev_idx.val]? = some prev ∧
         (Acc tof0 fsm.fsm_states.val ∨ (fsm.fsm_states.val = [tof0] ∧ prev = tof0))) →
