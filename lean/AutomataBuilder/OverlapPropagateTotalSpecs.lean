@@ -9,15 +9,15 @@ honest statement is.  `propagate_to_prod_to_fsm_states` is
       ->  loop: for each product, `prod_to_fsm_states.entry(product).or_default()`, push `index`
           unless it is already there, and `all_products_trie.insert_product(product)`
 
-so its totality needs *three* things, and only the last of them is a modelling job left:
+so its totality needs *three* things, and the last is now **proved** downstream:
 
 * `index` must be in range for `fsm_states` (`Vec::index`) — the caller has it;
 * `ProdRoomAt` (`§8`): the per-product index lists of `prod_to_fsm_states` have room for as many
   pushes as the state at `index` has products, and that product list is at most `Usize.max` long.
   Like `VecBound` (session 41) this is a *run-level* bound — a push does not preserve it;
-* `InsertProductTotal` (`§5`): `MultiTapeProductTrie::insert_product` is total.  **This is the
-  residue that is left** (`group_path_from_product` + `_insert_group_path`: five nested loops with
-  their own `Vec::push`es).
+* `InsertProductTotal` (`§5`): `MultiTapeProductTrie::insert_product` is total.  It is no longer an
+  assumption: `InsertProductTotalSpecs.insertProductTotal` (session 46) proves it, and that module
+  instantiates `propagateTotal_of_insertProductTotal` as its unconditional `propagateTotal`.
 
 | item | content |
 |---|---|
@@ -30,6 +30,7 @@ so its totality needs *three* things, and only the last of them is a modelling j
 | `mapNext_nil` / `mapNext_cons` / `iterToList_total` | `Iterator::map` over the product map's `Keys`: it yields exactly the keys, so `collect` is that long |
 | `fromIter_total` / `products_total` / `mapStep_eq` / `collectKeys_total` | the `products`/`map`/`collect` prefix: total, and the vector is exactly as long as the key list |
 | **`propagate_total`** | **`propagate_to_prod_to_fsm_states` is total** under `PropRoomAt` + `InsertProductTotal` |
+| `propagateTotal_of_insertProductTotal` | the refined `OverlapInsertTotalSpecs.PropagateTotal`, given `InsertProductTotal` (the unconditional instance is downstream) |
 
 Findings
 
@@ -515,10 +516,12 @@ theorem propagate_total (self : TOFSM) (index : Std.Usize)
   rw [Aeneas.Std.bind_ok]
   exact ⟨_, rfl⟩
 
-/-- The refined `PropagateTotal` of `OverlapInsertTotalSpecs` (which `fsm_insert_total` consumes):
-propagation is total at any in-range index of an FSM whose per-product index lists have room for
-its products' pushes, provided the trie insertion is total. -/
-theorem propagateTotal : AutomataBuilder.OverlapInsertTotalSpecs.PropagateTotal :=
-  fun fsm i hi hroom hins => propagate_total fsm i hi hroom hins
+/-- The refined `PropagateTotal` of `OverlapInsertTotalSpecs` (which `fsm_insert_total` consumes),
+**given** the trie insertion's totality.  The unconditional instance lives downstream, in
+`InsertProductTotalSpecs.propagateTotal` (that module imports this one and proves
+`InsertProductTotal`), so the dependency stays acyclic. -/
+theorem propagateTotal_of_insertProductTotal (hins : InsertProductTotal) :
+    AutomataBuilder.OverlapInsertTotalSpecs.PropagateTotal :=
+  fun fsm i hi hroom => propagate_total fsm i hi hroom hins
 
 end AutomataBuilder.OverlapPropagateTotalSpecs

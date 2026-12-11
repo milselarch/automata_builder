@@ -32,8 +32,11 @@ is *conditional on two invariants of the FSM's construction*:
 `PropagateTotal`: the totality of `propagate_to_prod_to_fsm_states` — a `Vec::index`, a
 `keys → map → collect` prefix, an `IndexMap::entry`/`or_default` and the trie insertion.  Nothing
 there is a modelling question (`IndexMap::entry` and `Entry::or_default` are `def`s; the `HashMap`
-operations are §5; `Vec::push`'s bound is the per-product state list's, not the FSM's).  It is the
-same bookkeeping as §1–§5, with the trie's five nested loops as the bulk.
+operations are §5; `Vec::push`'s bound is the per-product state list's, not the FSM's).  It is
+proved in `OverlapPropagateTotalSpecs.propagate_total`; since §7 of
+`InsertProductTotalSpecs` proves `InsertProductTotal`, that module also supplies the
+*unconditional* instance `InsertProductTotalSpecs.propagateTotal`, so `PropagateTotal` no longer
+contains an `InsertProductTotal` premise and the `hins` layer only needs the run-level bounds.
 
 ### `VecBound` is *not* preserved by `insert` (a finding)
 
@@ -716,17 +719,20 @@ def PropRoomAt (fsm : TOFSM) (index : Std.Usize) : Prop :=
     prodListRoom fsm.prod_to_fsm_states
       st.product_writes_map.prod_to_state_map.prod_to_state_map.entries.length
 
-/-- `propagate_to_prod_to_fsm_states` is total — **the residue of `hins`**, now stated honestly
+/-- `propagate_to_prod_to_fsm_states` is total, under **only** the two run-level bounds
 (`OverlapPropagateTotalSpecs.propagate_total` proves it from the body):
 
 * the index must be in range for `fsm_states` (`Vec::index`) — the caller has it;
 * `PropRoomAt fsm index`: the per-product index lists have room for as many pushes as the state at
   `index` has products (a *run-level* bound, like `VecBound`: `Vec::push` into those lists is not
-  length-preserving, so no inductive invariant survives);
-* `InsertProductTotal`: the trie insertion is total — the one modelling job left. -/
+  length-preserving, so no inductive invariant survives).
+
+The trie insertion (`InsertProductTotal`, session 43–46) is no longer a hypothesis: it is proved
+by `InsertProductTotalSpecs.insertProductTotal`, and the unconditional instance of this definition
+is `InsertProductTotalSpecs.propagateTotal`. -/
 def PropagateTotal : Prop :=
   ∀ (fsm : TOFSM) (i : Std.Usize), i.val < fsm.fsm_states.val.length → PropRoomAt fsm i →
-    InsertProductTotal → ∃ fsm',
+    ∃ fsm',
       automata.tape_overlaps_fsm.TapeOverlapsFSM.propagate_to_prod_to_fsm_states fsm i
         = Result.ok fsm'
 
@@ -739,8 +745,7 @@ false (`existing_next_index` is `Vec::index`ed out of a hash map, and `Vec::push
 `Usize.max`). -/
 theorem fsm_insert_total (self : TOFSM) (state_index : Std.Usize) (next_state : TOFSMState)
     (hrange : RangeInv self) (hlen : VecBound self) (hprop : PropagateTotal)
-    (hroom : ∀ (fsm : TOFSM) (i : Std.Usize), PropRoomAt fsm i)
-    (hins : InsertProductTotal) :
+    (hroom : ∀ (fsm : TOFSM) (i : Std.Usize), PropRoomAt fsm i) :
     ∃ (r : core.result.Result (Std.Usize × Bool)
         automata.tape_overlaps_fsm.TapeOverlapsFSMError) (fsm' : TOFSM),
       automata.tape_overlaps_fsm.TapeOverlapsFSM.insert self state_index next_state
@@ -783,7 +788,7 @@ theorem fsm_insert_total (self : TOFSM) (state_index : Std.Usize) (next_state : 
           rw [alloc.vec.Vec.len_val] at hlenv
           exact hlenv
         obtain ⟨fsm1, hfsm1⟩ := hprop { self with fsm_states := v1, next_fsm_states := hm } ni
-          (by show ni.val < v1.val.length; omega) (hroom _ _) hins
+          (by show ni.val < v1.val.length; omega) (hroom _ _)
         rw [hv1]
         simp only [Aeneas.Std.bind_ok]
         rw [hni]
@@ -838,7 +843,7 @@ theorem fsm_insert_total (self : TOFSM) (state_index : Std.Usize) (next_state : 
         have hbound : index.val < self.fsm_states.val.length :=
           findState_bound self next_state index ho1
         obtain ⟨fsm1, hfsm1⟩ := hprop { self with next_fsm_states := hm } index
-          (by simpa using hbound) (hroom _ _) hins
+          (by simpa using hbound) (hroom _ _)
         rw [Aeneas.Std.bind_ok]
         show ∃ (r : core.result.Result (Std.Usize × Bool)
               automata.tape_overlaps_fsm.TapeOverlapsFSMError) (fsm' : TOFSM),
@@ -915,24 +920,22 @@ theorem fsm_insert_total (self : TOFSM) (state_index : Std.Usize) (next_state : 
 /-- **`hins`, conditional on the two invariants and on `PropagateTotal`** (handover item 2c). -/
 theorem hins_of_rangeInv (self : TOFSM) (idx : Std.Usize) (val : TOFSMState)
     (hrange : RangeInv self) (hlen : VecBound self) (hprop : PropagateTotal)
-    (hroom : ∀ (fsm : TOFSM) (i : Std.Usize), PropRoomAt fsm i)
-    (hins : InsertProductTotal) :
+    (hroom : ∀ (fsm : TOFSM) (i : Std.Usize), PropRoomAt fsm i) :
     ∃ (r : core.result.Result (Std.Usize × Bool)
         automata.tape_overlaps_fsm.TapeOverlapsFSMError) (fsm' : TOFSM),
       automata.tape_overlaps_fsm.TapeOverlapsFSM.insert self idx val = Result.ok (r, fsm') := by
-  obtain ⟨r, fsm', h1, -⟩ := fsm_insert_total self idx val hrange hlen hprop hroom hins
+  obtain ⟨r, fsm', h1, -⟩ := fsm_insert_total self idx val hrange hlen hprop hroom
   exact ⟨r, fsm', h1⟩
 
 /-- **`insert` preserves `RangeInv`** (the invariant the fixpoint's loop has to carry, handover
 item 2d). -/
 theorem insert_rangeInv (self : TOFSM) (idx : Std.Usize) (val : TOFSMState)
     (hrange : RangeInv self) (hlen : VecBound self) (hprop : PropagateTotal)
-    (hroom : ∀ (fsm : TOFSM) (i : Std.Usize), PropRoomAt fsm i)
-    (hins : InsertProductTotal) :
+    (hroom : ∀ (fsm : TOFSM) (i : Std.Usize), PropRoomAt fsm i) :
     ∃ (r : core.result.Result (Std.Usize × Bool)
         automata.tape_overlaps_fsm.TapeOverlapsFSMError) (fsm' : TOFSM),
       automata.tape_overlaps_fsm.TapeOverlapsFSM.insert self idx val = Result.ok (r, fsm') ∧
         RangeInv fsm' :=
-  fsm_insert_total self idx val hrange hlen hprop hroom hins
+  fsm_insert_total self idx val hrange hlen hprop hroom
 
 end AutomataBuilder.OverlapInsertTotalSpecs

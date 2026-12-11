@@ -1678,6 +1678,16 @@ theorem insertProductTotal : AutomataBuilder.OverlapInsertTotalSpecs.InsertProdu
 open AutomataBuilder.OverlapInsertTotalSpecs (PropagateTotal PropRoomAt RangeInv VecBound
   hins_of_rangeInv insert_rangeInv)
 
+/-- **`propagate_to_prod_to_fsm_states` is total, unconditionally.**  This is
+`OverlapPropagateTotalSpecs.propagate_total` with the trie insertion discharged by
+`insertProductTotal`; the only hypotheses left are the two run-level bounds (the index is in
+range, and `PropRoomAt`).  It is the unconditional instance of
+`OverlapInsertTotalSpecs.PropagateTotal`, whose own statement no longer mentions
+`InsertProductTotal`. -/
+theorem propagateTotal : PropagateTotal :=
+  AutomataBuilder.OverlapPropagateTotalSpecs.propagateTotal_of_insertProductTotal
+    insertProductTotal
+
 /-- **`hins` with `InsertProductTotal` discharged** — the hypothesis `hins` of
 `OverlapInsertTotalSpecs.hins_of_rangeInv` / `fsm_insert_total` / `insert_rangeInv` is now a
 theorem (`insertProductTotal`), so only the named run-level bounds remain. -/
@@ -1691,6 +1701,27 @@ theorem hins_of_rangeInv_unconditional
         automata.tape_overlaps_fsm.TapeOverlapsFSMError) (fsm' : automata.tape_overlaps_fsm.TapeOverlapsFSM),
       automata.tape_overlaps_fsm.TapeOverlapsFSM.insert self idx val = Result.ok (r, fsm') ∧
         RangeInv fsm' :=
-  insert_rangeInv self idx val hrange hlen hprop hroom insertProductTotal
+  insert_rangeInv self idx val hrange hlen hprop hroom
+
+/-- **The `hins` shape of `OverlapKeptClosedSpecs.build_overlaps_fsm_loop_acc''`** (`insert` answers
+`Ok` with either the `Ok`/`Err` value and the new FSM — never a panic), under the run-level bounds
+only.  This is the form the fixpoint's loop consumes as its `hins` hypothesis. -/
+theorem insert_no_panic
+    (self : automata.tape_overlaps_fsm.TapeOverlapsFSM) (idx : Std.Usize)
+    (val : automata.tape_overlaps_fsm.TapeOverlapsFSMState)
+    (hrange : RangeInv self) (hlen : VecBound self) (hprop : PropagateTotal)
+    (hroom : ∀ (fsm : automata.tape_overlaps_fsm.TapeOverlapsFSM) (i : Std.Usize),
+      PropRoomAt fsm i) :
+    (∃ (ni : Std.Usize) (upd : Bool) (fsm1 : automata.tape_overlaps_fsm.TapeOverlapsFSM),
+      automata.tape_overlaps_fsm.TapeOverlapsFSM.insert self idx val
+        = Result.ok (core.result.Result.Ok (ni, upd), fsm1)) ∨
+    (∃ (e : automata.tape_overlaps_fsm.TapeOverlapsFSMError)
+      (fsm1 : automata.tape_overlaps_fsm.TapeOverlapsFSM),
+      automata.tape_overlaps_fsm.TapeOverlapsFSM.insert self idx val
+        = Result.ok (core.result.Result.Err e, fsm1)) := by
+  obtain ⟨r, fsm', h, -⟩ := hins_of_rangeInv_unconditional self idx val hrange hlen hprop hroom
+  cases r with
+  | Ok p => exact Or.inl ⟨p.1, p.2, fsm', h⟩
+  | Err e => exact Or.inr ⟨e, fsm', h⟩
 
 end AutomataBuilder.InsertProductTotalSpecs
