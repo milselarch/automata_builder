@@ -42,8 +42,10 @@ Two statements, and they fail in **different places** (51 instances measured,
   (bases 2/3/4/6/7/10 x two write windows x `apply_reduction`/`collapse_reduction_tape`, up to 22
   FSM states), 12 random compiling instances, 5 compiling 3SAT runs and 4 non-compiling ones — 0
   failing states everywhere.  So this is the residue that does *not* need the compiler's checks
-  (its mechanism is handover-58 finding 3: a written state inherits its term state's cross-tape
-  offset-`0` row, and `delete_state`/`apply_whitelist` only remove states resp. non-zero offsets).
+  (its mechanism is handover-58 finding 3 — a written state inherits its term state's cross-tape
+  offset-`0` row — *plus* the round's own insertion accumulation; `delete_state`/`apply_whitelist`
+  only remove states resp. non-zero offsets.  "What is left" records what the measurement says
+  about the inheritance).
 * **`Cohab mtsm sts`** (§2) — *coexistence*: every cross-tape pair of the merged state set occurs
   **together** in some state of the list (a statement about *state sets* only, no relation).  Held
   on every **compiling** instance measured (24 counter automata + 12 random + 5 3SAT) and failed on
@@ -72,18 +74,29 @@ mutex test.
    spec of `build_whitelist_overlaps`' offsets that does not exist yet**
    (`OverlapKeyOptimizationsSpecs` only spec'd its *key* effect); the cheaper route is to take
    `apply_whitelist_triple`'s `NotRemoved` obligation as a residue, as `triple_round_chain` does.
-2. **new state vs. old states.**  `triple_round_chain` at position `0`: the written state `w` gets
-   `(w, q, sso)` from a previous triple `(termState t, q, k)` of the *same product's* term `t`, with
-   `sso = -t.position + k`.  For `sso = 0` we need `k = t.position`; a term at position `0` makes
-   `k = 0` and the previous round's `XTotal` supplies the row — that is handover-58 finding 3's
-   mechanism.  A product **without** a position-`0` term would need a nonzero-offset fact, which
-   `XTotal` does not carry: measure whether every written state has a writing product with a
-   position-`0` term (the remap's combos all sit at offset `0`, so this is plausible for the
-   call site), or strengthen `XTotal` to a set of offsets.
+2. **new state vs. old states.**  `triple_round_chain` gives the written state `w` the triple
+   `(w, q, sso)` from `(termState t, q, k)` of the *same product's* term `t`, with
+   `sso = -t.position + k`; for `sso = 0` we need `k = t.position`.  A term at position `0` makes
+   `k = 0`, and the previous round's `XTotal` supplies the row — handover-58 finding 3's mechanism.
+   **Measured (session 59, `/workspace/measure58/pos0.py`, `pos0c.py`; 44 instances: counters bases
+   2/3/4/6, 3SAT, and the random compiling ones):**
+   * every newly occurring state does have a writing *rule* whose term states are all present in the
+     previous relation **and** which has a term at position `0` (0 failures) — the position-`0`
+     worry is closed at the rule level;
+   * the one-step derivation `∃ term t, Triple prev (termState t) q (-. t.position)` covers ~91% of
+     the (new state, partner) checks.  For the counter automata every miss is a partner **written in
+     the same round** (piece 3); three random instances miss a VOID partner as well.  So the row is
+     *not* just inherited: the round's insertion phase has to be treated as an **accumulation** —
+     each written state's `propagate_overlap` sees what the earlier ones just wrote, and the products
+     include translated (position-shifted) variants that the Python binding does not expose
+     (`get_prod_to_state_map` is not bound, so the measurement is at raw-rule level).  Consequence:
+     the round lemma is an invariant over `transition_overlaps_loop0`'s iterations, not a
+     per-(product, term) one-step lemma.
 3. **two new states of one round.**  These come from composing **two** rounds
    (`PairClosedRoundSpecs.pairTriple_of_rounds`: the pair is chained out of the direct triple the
-   previous round wrote), so this half of `XTotal` cannot be per-state — the invariant has to carry
-   the round's *input* as well, i.e. `ReadyDZ`'s two-state shape.
+   previous round wrote), or from the round's own accumulation (piece 2's misses).  Either way this
+   half of `XTotal` cannot be per-state — the invariant has to carry the round's *input* as well,
+   i.e. `ReadyDZ`'s two-state shape, or an insertion-loop accumulator.
 
 `Cohab` (the state-set half).  This is the statement the compiler's checks have to enter: it fails
 exactly on the non-compiling 3SAT encodings, where a state is deleted in the same round another is
@@ -102,8 +115,10 @@ soundness note: measured on all compiling instances, false on the rejected 3SAT 
 | **`offZeroTotalX_of_acc`** (§3) | the accumulator ⟹ `OffZeroTotalX mtsm (merge fsm)` |
 | `offZeroTotalX_of_xTotal_cohab` (§3) | the two residues ⟹ `OffZeroTotalX` at the merge |
 | `pairClosedX_of_offZeroAcc_whitelist` / **`pairClosedX_of_merge_xTotal_cohab`** (§4) | the assembly-ready form: `PairClosedX` at the relation `compile_tapes` hands to the remap |
+| `WhitelistOk` / **`xTotal_keep_old`** / **`xTotal_of_round`** (§5) | the round step for `XTotal`: the old pairs survive (`round_triple_keep`), so a round's `XTotal` reduces to the pairs involving newly written states |
 -/
 import AutomataBuilder.PairOffZeroSpecs
+import AutomataBuilder.TapeOverlapsTripleRoundSpecs
 import AutomataBuilder.MergeTripleSpecs
 import AutomataBuilder.OverlapKeyFSMSpecs
 
@@ -300,5 +315,95 @@ theorem pairClosedX_of_merge_xTotal_cohab {mtsm : MTStatesMap} {pw : PWMap} {sel
     (hw : WritesWhitelisted mtsm pw) : PairClosedX mtsm w pw :=
   AutomataBuilder.PairOffZeroSpecs.pairClosedX_of_offZeroTotalX_whitelist mtsm0 hwl hw
     (offZeroTotalX_of_xTotal_cohab hmerge hx hco)
+
+/-! ## §5 The round step for `XTotal`
+
+`XTotal`'s step splits into the pairs that were already there and the pairs involving a state the
+round writes:
+
+* **old pairs**: `TapeOverlapsTripleRoundSpecs.round_triple_keep` — the insertion phase is
+  monotone, `transition_overlaps_loop1` keeps what is not disappeared and `apply_whitelist` keeps
+  what its rows sanction.  `xTotal_keep_old` is the `XTotal`-flavoured form: no `StateMem` of the
+  result is needed, only the endpoints' non-disappearance and the whitelist's sanction (both are
+  hypotheses — the whitelist's are the round's semantic residue, and non-disappearance is derivable
+  from `StateMem tof p` only through a spec of `delete_state`'s *occurrence* removal, which the
+  module does not have yet).
+* **new pairs**: the chained triples of `TapeOverlapsTripleChainRoundSpecs`; that is the half whose
+  mechanism is handover-58 finding 3 and whose shape is open (see the module header's "What is
+  left").
+
+`xTotal_of_round` composes the two residues into `XTotal` for the round's output, so a fixpoint
+induction only has to supply them per round. -/
+
+abbrev MTB := automata.multi_tape_builder.MultiTapeBuilder
+abbrev SB := alloc.collections.btree.set.BTreeSet
+abbrev SWMap := alloc.collections.btree.map.BTreeMap MTState
+  (SB automata.terms_multitape.MultiTapeProduct alloc.alloc.Global) alloc.alloc.Global
+abbrev OptRes := automata.multi_tape_builder.TransitionOptimizations
+abbrev NotRemoved := AutomataBuilder.TapeOverlapsTripleRemoveSpecs.NotRemoved
+noncomputable abbrev determine_state_written :=
+  automata.multi_tape_builder.MultiTapeBuilder.determine_state_written
+noncomputable abbrev create_optimizations :=
+  automata.multi_tape_builder.MultiTapeBuilder.create_optimizations
+noncomputable abbrev transition_overlaps :=
+  automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps
+
+/-- **The whitelist sanctions the triple `(p, q, o)`** — `apply_whitelist_triple`'s obligation,
+spelled as a predicate so a round step can carry it per pair. -/
+def WhitelistOk (val : OptRes) (p q : MTState) (o : Std.I64) : Prop :=
+  ∀ (r₀ : TO) (source_state : MTState) (wrow : OffMap),
+    lookupBy mtStateBEq source_state val.whitelist_overlaps.overlaps.entries = some wrow →
+    ∀ (off' : Std.I64) (wos : MTSSet), (off', wos) ∈ wrow.entries → ∀ (t' : MTState),
+      Triple r₀ source_state t' off' → t' ∉ wos.elems →
+      NotRemoved source_state off' t' p q o
+
+/-- **`XTotal` keeps the old pairs across a round**: a cross-tape pair of states that both occur in
+the previous round's relation and survive the round's deletions (with the whitelist's sanction) is an
+offset-`0` triple of the round's output. -/
+theorem xTotal_keep_old (self : MTB) (st : TOFSMState) (verbose : Bool) (sw : SWMap)
+    (val : OptRes) (tof : TOFSMState)
+    (hsw : determine_state_written st verbose = Result.ok sw)
+    (hco : create_optimizations st sw verbose = Result.ok (core.result.Result.Ok val))
+    (h : transition_overlaps self st verbose = Result.ok (core.result.Result.Ok tof))
+    (hx : XTotal st.tape_overlaps) :
+    ∀ (p q : MTState), p.tape_no ≠ q.tape_no →
+      StateMem st.tape_overlaps p → StateMem st.tape_overlaps q →
+      p ∉ val.disappeared_states.elems → q ∉ val.disappeared_states.elems →
+      WhitelistOk val p q 0#i64 →
+      Triple tof.tape_overlaps p q 0#i64 := by
+  intro p q hne hp hq hpd hqd hwl
+  exact AutomataBuilder.TapeOverlapsTripleRoundSpecs.round_triple_keep self st verbose sw val tof
+    hsw hco h p q 0#i64 (hx p q hp hq hne) hpd hqd
+    (fun r₀ source_state wrow hlk off' wos hin t' ht' hnot =>
+      hwl r₀ source_state wrow hlk off' wos hin t' ht' hnot)
+
+/-- **The `XTotal` step of a round**, with the two residues as hypotheses:
+
+* `hr` — the old pairs survive (non-disappearance of both endpoints + the whitelist's sanction);
+* `hnew` — the pairs involving a state the round writes (the chained half; see the module header).
+
+`hr` is where a `delete_state`-occurrence lemma and a `build_whitelist_overlaps`-offsets lemma would
+eventually remove the hypotheses; `hnew` is the open residue. -/
+theorem xTotal_of_round (self : MTB) (st : TOFSMState) (verbose : Bool) (sw : SWMap)
+    (val : OptRes) (tof : TOFSMState)
+    (hsw : determine_state_written st verbose = Result.ok sw)
+    (hco : create_optimizations st sw verbose = Result.ok (core.result.Result.Ok val))
+    (h : transition_overlaps self st verbose = Result.ok (core.result.Result.Ok tof))
+    (hx : XTotal st.tape_overlaps)
+    (hr : ∀ (p q : MTState), StateMem tof.tape_overlaps p → StateMem tof.tape_overlaps q →
+      p.tape_no ≠ q.tape_no → StateMem st.tape_overlaps p → StateMem st.tape_overlaps q →
+      p ∉ val.disappeared_states.elems ∧ q ∉ val.disappeared_states.elems ∧
+        WhitelistOk val p q 0#i64)
+    (hnew : ∀ (p q : MTState), StateMem tof.tape_overlaps p → StateMem tof.tape_overlaps q →
+      p.tape_no ≠ q.tape_no → (¬ StateMem st.tape_overlaps p ∨ ¬ StateMem st.tape_overlaps q) →
+      Triple tof.tape_overlaps p q 0#i64) :
+    XTotal tof.tape_overlaps := by
+  intro p q hp hq hne
+  by_cases hsp : StateMem st.tape_overlaps p
+  · by_cases hsq : StateMem st.tape_overlaps q
+    · obtain ⟨hpd, hqd, hwl⟩ := hr p q hp hq hne hsp hsq
+      exact xTotal_keep_old self st verbose sw val tof hsw hco h hx p q hne hsp hsq hpd hqd hwl
+    · exact hnew p q hp hq hne (Or.inr hsq)
+  · exact hnew p q hp hq hne (Or.inl hsp)
 
 end AutomataBuilder.OffZeroAccSpecs

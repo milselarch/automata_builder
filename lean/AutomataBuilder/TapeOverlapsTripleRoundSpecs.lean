@@ -31,6 +31,7 @@ mutex-free there), and the loop's own success already forces that equation.
 | `transitionLoop0_triple` | **the round's insertion phase** (`transition_overlaps_loop0`) |
 | `transitionLoop1_triple` | the deletions (`transition_overlaps_loop1`) |
 | `triple_round_written` | **the round: a written state keeps a mutex-free triple** |
+| `round_triple_keep` | **the round keeps every triple its endpoints survive** (monotone insertions + `delete_state` + the whitelist's sanction) |
 -/
 import AutomataBuilder.TapeOverlapsTripleRemoveSpecs
 import AutomataBuilder.MTProductOrdSpecs
@@ -539,6 +540,105 @@ theorem triple_round_written (self : MTB) (st : TOFSMState) (verbose : Bool) (sw
         exact hwl ov2 source_state wrow hlk off' wos hin t'' ht'' hnot)
       htri2
   rw [hts] at htri3
+  rw [htof', htof]
+  exact htri3
+
+/-- **The round keeps every triple** — the round's *deletions* are the only thing a triple has to
+survive (plus the whitelist's sanction): the insertion phase is monotone
+(`transitionLoop0_triple`'s first component), `transition_overlaps_loop1` keeps what is not a
+disappeared state (`transitionLoop1_triple`), and `apply_whitelist` keeps what its rows sanction
+(`apply_whitelist_triple`).
+
+`triple_round_written` is the *other* direction (the round establishes triples); this one is what an
+invariant that carries triples across a round needs, and it is what makes "the offset-`0` pairs that
+were already there survive" provable (`OffZeroAccSpecs.xTotal_keep_old`). -/
+theorem round_triple_keep (self : MTB) (st : TOFSMState) (verbose : Bool) (sw : SWMap)
+    (val : OptRes) (tof : TOFSMState)
+    (hsw : automata.multi_tape_builder.MultiTapeBuilder.determine_state_written st verbose
+      = Result.ok sw)
+    (hco : automata.multi_tape_builder.MultiTapeBuilder.create_optimizations st sw verbose
+      = Result.ok (core.result.Result.Ok val))
+    (h : automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps self st verbose
+      = Result.ok (core.result.Result.Ok tof)) :
+    ∀ (p q : MTState) (o : Std.I64),
+      Triple st.tape_overlaps p q o →
+      p ∉ val.disappeared_states.elems →
+      q ∉ val.disappeared_states.elems →
+      (∀ (r₀ : TO) (source_state : MTState) (wrow : OffMap),
+        lookupBy mtStateBEq source_state val.whitelist_overlaps.overlaps.entries = some wrow →
+        ∀ (off' : Std.I64) (wos : MTSSet), (off', wos) ∈ wrow.entries → ∀ (t' : MTState),
+          Triple r₀ source_state t' off' → t' ∉ wos.elems →
+          AutomataBuilder.TapeOverlapsTripleRemoveSpecs.NotRemoved source_state off' t' p q o) →
+      Triple tof.tape_overlaps p q o := by
+  unfold automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps at h
+  obtain ⟨po, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+  obtain ⟨ppm, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+  obtain ⟨istm, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+  have hpo : po = st.tape_overlaps := by
+    simp only [automata.tape_overlaps_fsm.TapeOverlapsFSMState.impl.tape_overlaps] at h1
+    exact (Result.ok_injective h1).symm
+  obtain ⟨u0, h8, h9⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h6
+  obtain ⟨nrip0, h10, h11⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h9
+  obtain ⟨ov, h12, h13⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h11
+  have hov : ov = st.tape_overlaps := by
+    rw [AutomataBuilder.CloneSpecs.tapeOverlaps_clone_id] at h12
+    rw [← hpo]
+    exact (Result.ok_injective h12).symm
+  obtain ⟨swv, h14, h15⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h13
+  have hswv : swv = sw := by
+    rw [hsw] at h14
+    exact (Result.ok_injective h14).symm
+  rw [← hswv] at hco
+  obtain ⟨r, h16, h17⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h15
+  rw [hco] at h16
+  have hr : r = core.result.Result.Ok val := (Result.ok_injective h16).symm
+  rw [hr] at h17
+  rw [hswv] at hco
+  obtain ⟨cf, h18, h19⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h17
+  rw [show core.result.Result.Insts.CoreOpsTry.branch
+      (core.result.Result.Ok val) = Result.ok (core.ops.control_flow.ControlFlow.Continue val)
+    from rfl] at h18
+  have hcf : cf = core.ops.control_flow.ControlFlow.Continue val :=
+    (Result.ok_injective h18).symm
+  rw [hcf] at h19
+  simp only [] at h19
+  -- the insertion phase
+  obtain ⟨iter0, h20, h21⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h19
+  rw [hswv] at h20
+  obtain ⟨v0, h22, h23⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h21
+  obtain ⟨nrip1, ov1⟩ := v0
+  have hiter0 : iter0 = ({ entries := sw.entries } : BMAPIter) := (Result.ok_injective h20).symm
+  rw [hiter0] at h22
+  obtain ⟨hmono1, hkey1⟩ :=
+    transitionLoop0_triple istm sw.entries ({ entries := sw.entries }) rfl self nrip0 _
+      (nrip1, ov1) h22
+  -- the deletions
+  obtain ⟨iter1, h24, h25⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h23
+  have hiter1 : iter1 = ({ elems := val.disappeared_states.elems } :
+      alloc.collections.btree.set.Iter MTState) := (Result.ok_injective h24).symm
+  rw [hiter1] at h25
+  obtain ⟨ov2, h26, h27⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h25
+  obtain ⟨u1, h28, h29⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h27
+  obtain ⟨ov3, h30, h31⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h29
+  obtain ⟨tof', h32, h33⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h31
+  have htof : tof'.tape_overlaps = ov3 := by
+    obtain ⟨v1, h34, h35⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h32
+    obtain ⟨as_, h36, h37⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h35
+    have h38 : tof' = ({ tape_overlaps := ov3, relevant_input_products := nrip1, product_writes_map := v1, all_states := as_ } : automata.tape_overlaps_fsm.TapeOverlapsFSMState) := (Result.ok_injective h37).symm
+    rw [h38]
+  have htof' : tof = tof' := by simpa using (Result.ok_injective h33).symm
+  intro p q o htri hp hq hwl
+  have hov' : Triple ov p q o := by rw [hov]; exact htri
+  have htri1 : Triple ov1 p q o := hmono1 p q o hov'
+  have htri2 : Triple ov2 p q o :=
+    transitionLoop1_triple val.disappeared_states.elems
+      ({ elems := val.disappeared_states.elems } :
+        alloc.collections.btree.set.Iter MTState) rfl ov1 ov2 h26 p q o htri1 hp hq
+  have htri3 : Triple ov3 p q o :=
+    AutomataBuilder.TapeOverlapsTripleRemoveSpecs.apply_whitelist_triple ov2
+      val.whitelist_overlaps verbose ov3 h30 (s := p) (x := q) (o := o)
+      (fun source_state wrow hlk off' wos hin t' ht' hnot =>
+        hwl ov2 source_state wrow hlk off' wos hin t' ht' hnot) htri2
   rw [htof', htof]
   exact htri3
 
