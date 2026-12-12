@@ -323,4 +323,51 @@ theorem chained_pair_of_round
     0#i64 0#i64 hprev neg_zero zero_add_zero (by simpa using hlo) (by simpa using hhi) hmx'
     hnez hwl
 
+
+/-! ## §5 `href` from the pair surface
+
+`RemapInvariants.href_of_genList_mem` asks for exactly one thing (`hp`): the *reassigned* path is
+one of the enumeration's paths.  §3 supplies it from `WritesWhitelisted`, `StatesClosed` and
+`PairClosed`, so the `href` of the remap can be had without `OutputPathGlue.OverlapClosed` — the
+false-for-a-general-automata statement — provided the caller covers `PairClosed`'s same-tape and
+mixed cases (or has no such pairs). -/
+
+/-- **`href` from the three pair-level halves.**  The `OverlapClosed`-free form of
+`RemapInvariants.href_of_genList_closed`. -/
+theorem href_of_genList_pairs {r : AutomataBuilder.RemapInvariants.MP}
+    (hidx : AutomataBuilder.RemapAbstraction.Indexed r)
+    {sp : AutomataBuilder.RemapInvariants.MPaths}
+    (hcov : AutomataBuilder.RemapInvariants.Covers r sp.val)
+    {mtsm : automata.tape_overlaps.MultiTapeStatesMap} {overlaps : TO} {ast : MTSSet}
+    {tns : List Std.U16} {pw : PWMap}
+    (hsp : sp.val.map (fun x => x.val) = genList mtsm overlaps ast tns [])
+    (hw : WritesWhitelisted mtsm pw) (hst : StatesClosed ast pw)
+    (hpair : PairClosed mtsm overlaps pw)
+    {sp0 : AutomataBuilder.RemapInvariants.MPV} (hsp0 : sp0 ∈ sp.val)
+    (hH : AutomataBuilder.ComboLeafSpecs.HaltB
+      (alloc.vec.Vec.deref
+        (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw)) = false)
+    (hV : AutomataBuilder.ComboLeafSpecs.VoidB
+      (alloc.vec.Vec.deref
+        (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw)) = false) :
+    ∃ u : Std.U32,
+      AutomataBuilder.ComboLeafSpecs.remapRes r
+        (alloc.vec.Vec.deref
+          (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw)) = .Ok u ∧
+      (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw, u) ∈
+        r.tape_state_path_remap.entries := by
+  have hmem : sp0.val ∈ genList mtsm overlaps ast tns [] := by
+    rw [← hsp]
+    exact List.mem_map_of_mem hsp0
+  have hrv : (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw).val
+      = sp0.val.map (reassignState pw) := by
+    simp [AutomataBuilder.ComboAppSpecs.reassignedPath, alloc.vec.Vec.from_val,
+      alloc.vec.Vec.deref]
+  have hp : (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw).val
+      ∈ genList mtsm overlaps ast tns [] := by
+    rw [hrv]
+    exact mem_genList_map_reassignState hw hst hpair tns hmem
+  exact AutomataBuilder.RemapInvariants.href_of_genList_mem hidx hcov mtsm overlaps ast tns hsp
+    hsp0 hp hH hV
+
 end AutomataBuilder.OutputPathGluePairsSpecs
