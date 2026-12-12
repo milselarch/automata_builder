@@ -17,17 +17,22 @@ of their tapes.  This module keeps that restriction all the way through the walk
 | lemma | content |
 |---|---|
 | `PairClosed` | the offset-`0` closure for **whitelisted** states (`reassign` on both sides) |
+| **`PairClosedX`** | the **cross-tape** closure — `PairClosed` without the same-tape case, which is the half the walk reads and the one the analysis supplies (handover-58 finding 1: `PairClosed`'s same-tape case is *false* for a compiling instance) |
+| `pairClosedX_of_pairClosed` | the all-pairs closure implies it |
 | `pairClosed_of_cases` | `PairClosed` from `reassignState`'s four cases, each restricted (so the pair case is the one the rounds supply) |
-| `allowed_map_reassign` | `allowed`'s closure for one step, from `StatesClosed` + `PairClosed` |
-| `genPathFrom_map_reassignState` | the walk `GenPathFrom` is preserved (whitelisting of the prefix is what lets `PairClosed` be used) |
+| `allowed_map_reassign` | `allowed`'s closure for one step, from `StatesClosed` + `PairClosedX` + the last state's tape differing (`hne`) |
+| `genPathFrom_map_reassignState` | the walk `GenPathFrom` is preserved (`Nodup` tape list: the prefix's tapes are never among the tapes still to come, which supplies `hne`) |
 | **`mem_genList_map_reassignState`** | the reassigned path is a `genList` path — `RemapInvariants.href_of_genList_mem`'s residue |
 | **`chained_pair_of_round`** (§4) | the rounds' contribution to `PairClosed`: at position `0` the round chains `(termState t, ⟨n₂, v₂⟩, 0)` into `(⟨n₁, v₁⟩, ⟨n₂, v₂⟩, 0)` (`TapeOverlapsTripleChainRoundSpecs.triple_round_chain` at offset `0`); `n₁ = n₂` gives `hsame` too |
 | **`href_of_genList_pairs`** (§5) | `RemapInvariants.href_of_genList_mem` with `hp` supplied by §3: `href` without `OverlapClosed` |
 
 The difference from `OutputPathGlue`'s versions is only in the *hypotheses*: `AllowedClosed`
-(`∀ pfx s`) is replaced by `PairClosed` on whitelisted states, which is exactly
-`triple_round_chain`'s conclusion shape (both endpoints written states) plus the caller's own
-handling of the same-tape and mixed cases.
+(`∀ pfx s`) is replaced by `PairClosedX` on whitelisted states, which is exactly
+`triple_round_chain`'s conclusion shape (both endpoints written states, different tapes) plus the
+caller's own handling of the mixed cases.  `PairClosed` (all pairs) is kept because
+`PairAccFixpointSpecs`' accumulator route produces it; `PairClosedX` is what the walk consumes, and
+`PairOffZeroSpecs.pairClosedX_of_offZeroTotalX` derives it from a single cross-tape totality
+hypothesis for an *arbitrary* write table.
 -/
 import AutomataBuilder.OutputPathGlue
 import AutomataBuilder.OverlapClosedSpecs
@@ -68,6 +73,32 @@ noncomputable def PairClosed (mtsm : automata.tape_overlaps.MultiTapeStatesMap) 
     s.tape_cell_state ∈ cellStates mtsm s.tape_no →
     Triple overlaps prev s 0#i64 →
     Triple overlaps (reassignState pw prev) (reassignState pw s) 0#i64
+
+/-- **The cross-tape offset-`0` closure** — `PairClosed` with the same-tape case dropped, which is
+the half the remap's `allowed` chain reads (`_build_remap_state_paths` appends one state per tape,
+so the prefix's last state and the next state are always on different tapes).
+
+The same-tape half is **not** a theorem about the merged relation: a state produced by a write (and
+absent from `declare_initial_group_overlaps`' group) can lack `(s, s)` at offset `0` while
+`compile_tapes` still succeeds — measured, see `PairOffZeroSpecs`' header and
+`/workspace/measure58/counterexample_s58.txt`.  The cross-tape half held in every instance measured,
+and `PairOffZeroSpecs.pairClosedX_of_offZeroTotalX` derives it from a single totality hypothesis
+(for an *arbitrary* write table). -/
+noncomputable def PairClosedX (mtsm : automata.tape_overlaps.MultiTapeStatesMap) (overlaps : TO)
+    (pw : PWMap) : Prop :=
+  ∀ (prev s : MTState),
+    prev.tape_cell_state ∈ cellStates mtsm prev.tape_no →
+    s.tape_cell_state ∈ cellStates mtsm s.tape_no →
+    prev.tape_no ≠ s.tape_no →
+    Triple overlaps prev s 0#i64 →
+    Triple overlaps (reassignState pw prev) (reassignState pw s) 0#i64
+
+/-- **The all-pairs closure implies the cross-tape one** (forget the same-tape half). -/
+theorem pairClosedX_of_pairClosed {mtsm : automata.tape_overlaps.MultiTapeStatesMap}
+    {overlaps : TO} {pw : PWMap} (h : PairClosed mtsm overlaps pw) :
+    PairClosedX mtsm overlaps pw := by
+  intro prev s hprev hs _ htri
+  exact h prev s hprev hs htri
 
 /-- **`PairClosed` from the four `reassignState` cases, restricted.**  Same case analysis as
 `OverlapClosedSpecs.tripleClosed_of_cases`, with every hypothesis restricted to whitelisted
@@ -134,13 +165,16 @@ theorem getLast?_map {α β : Type _} (f : α → β) :
   | [x] => rfl
   | x :: y :: ys => getLast?_map f (y :: ys)
 
-/-- **`allowed`'s closure for one step.** -/
+/-- **`allowed`'s closure for one step.**  The pair hypothesis is the *cross-tape* closure, so the
+caller supplies that the prefix's last state is on a different tape than `s` (`hne`) — the remap's
+walk gets it from the tape list being `Nodup` (`genPathFrom_map_reassignState`). -/
 theorem allowed_map_reassign {mtsm : automata.tape_overlaps.MultiTapeStatesMap} {overlaps : TO}
     {ast : MTSSet} {pw : PWMap}
-    (hst : StatesClosed ast pw) (hpair : PairClosed mtsm overlaps pw)
+    (hst : StatesClosed ast pw) (hpair : PairClosedX mtsm overlaps pw)
     (pfx : List MTState) (s : MTState)
     (hwl : ∀ x ∈ pfx, x.tape_cell_state ∈ cellStates mtsm x.tape_no)
     (hs : s.tape_cell_state ∈ cellStates mtsm s.tape_no)
+    (hne : ∀ (prev : MTState), pfx.getLast? = some prev → prev.tape_no ≠ s.tape_no)
     (h : allowed overlaps ast pfx s = true) :
     allowed overlaps ast (pfx.map (reassignState pw)) (reassignState pw s) = true := by
   cases hl : pfx.getLast? with
@@ -166,7 +200,7 @@ theorem allowed_map_reassign {mtsm : automata.tape_overlaps.MultiTapeStatesMap} 
         have hmem : s ∈ os.elems := memB_iff s os.elems |>.mp h
         have htri : Triple overlaps prev s 0#i64 :=
           (AutomataBuilder.OverlapClosedSpecs.slot0_of_some prev hm ho s).mpr hmem
-        obtain ⟨m', os', hm', ho', hx⟩ := hpair prev s hprevwl hs htri
+        obtain ⟨m', os', hm', ho', hx⟩ := hpair prev s hprevwl hs (hne prev hl) htri
         rw [show (l' ++ [prev]).map (reassignState pw) =
           l'.map (reassignState pw) ++ [reassignState pw prev] from by simp,
           AutomataBuilder.BuildRemapStatePathsSpecs.allowed_cons]
@@ -180,25 +214,33 @@ its acceptance by `allowed`; §2 handles the last, `reassignState_tape_no` the f
 `mem_cellStates_reassignState` the second.  The prefix's whitelisting is the extra induction
 hypothesis that makes §2 applicable. -/
 
-/-- **The walk is preserved by the reassignment** (whitelisted prefix). -/
+/-- **The walk is preserved by the reassignment** (whitelisted prefix, `Nodup` tape list).
+
+The walk visits the tape list in order, one state per tape, so the prefix's tapes are never among
+the tapes still to come (`hdisj`) — that is what supplies `allowed_map_reassign`'s `hne`.  The
+invariant is preserved because the tape list is `Nodup`. -/
 theorem genPathFrom_map_reassignState {mtsm : automata.tape_overlaps.MultiTapeStatesMap}
     {overlaps : TO} {ast : MTSSet} {pw : PWMap}
     (hw : WritesWhitelisted mtsm pw) (hst : StatesClosed ast pw)
-    (hpair : PairClosed mtsm overlaps pw) :
+    (hpair : PairClosedX mtsm overlaps pw) :
     ∀ (tns : List Std.U16) (pfx rest : List MTState),
+      tns.Nodup →
+      (∀ x ∈ pfx, x.tape_no ∉ tns) →
       (∀ x ∈ pfx, x.tape_cell_state ∈ cellStates mtsm x.tape_no) →
       GenPathFrom mtsm overlaps ast tns pfx rest →
       GenPathFrom mtsm overlaps ast tns (pfx.map (reassignState pw)) (rest.map (reassignState pw)) := by
   intro tns
   induction tns with
   | nil =>
-    intro pfx rest _ h
+    intro pfx rest _ _ _ h
     have h' : rest = [] := h
     show rest.map (reassignState pw) = []
     rw [h']
     rfl
   | cons tn tns ih =>
-    intro pfx rest hwl h
+    intro pfx rest hnd hdisj hwl h
+    have hnd' : tns.Nodup := hnd.of_cons
+    have htn : tn ∉ tns := (List.nodup_cons.mp hnd).1
     match rest with
     | [] => exact h
     | s :: rest' =>
@@ -206,32 +248,47 @@ theorem genPathFrom_map_reassignState {mtsm : automata.tape_overlaps.MultiTapeSt
       refine ⟨?_, ?_, ?_, ?_⟩
       · rw [AutomataBuilder.OutputPathGlue.reassignState_tape_no, h1]
       · exact AutomataBuilder.OutputPathGlue.mem_cellStates_reassignState hw s h1 h2
-      · exact allowed_map_reassign hst hpair pfx s hwl (by rw [h1]; exact h2) h3
+      · refine allowed_map_reassign hst hpair pfx s hwl (by rw [h1]; exact h2) ?_ h3
+        intro prev hl
+        obtain ⟨l', rfl⟩ := List.getLast?_eq_some_iff.mp hl
+        have hnotin : prev.tape_no ∉ tn :: tns :=
+          hdisj prev (List.mem_append_right _ (List.mem_singleton_self prev))
+        intro he
+        rw [h1] at he
+        exact hnotin (by rw [he]; exact List.mem_cons_self)
       · have hmap : (pfx ++ [s]).map (reassignState pw) =
             pfx.map (reassignState pw) ++ [reassignState pw s] := by simp
         rw [← hmap]
-        refine ih (pfx ++ [s]) rest' ?_ h4
-        intro x hx
-        rcases List.mem_append.mp hx with hx' | hx'
-        · exact hwl x hx'
-        · rw [List.mem_singleton] at hx'
-          subst hx'
-          rw [h1]
-          exact h2
+        refine ih (pfx ++ [s]) rest' hnd' ?_ ?_ h4
+        · intro x hx
+          rcases List.mem_append.mp hx with hx' | hx'
+          · exact fun hc => hdisj x hx' (List.mem_cons_of_mem tn hc)
+          · rw [List.mem_singleton] at hx'
+            subst hx'
+            rw [h1]
+            exact htn
+        · intro x hx
+          rcases List.mem_append.mp hx with hx' | hx'
+          · exact hwl x hx'
+          · rw [List.mem_singleton] at hx'
+            subst hx'
+            rw [h1]
+            exact h2
 
 /-- **The reassigned path is a `genList` path.**  This is `RemapInvariants.href_of_genList_mem`'s
 `hp`, with `OutputPathGlue`'s `AllowedClosed` replaced by the whitelisted-state pair closure. -/
 theorem mem_genList_map_reassignState {mtsm : automata.tape_overlaps.MultiTapeStatesMap}
     {overlaps : TO} {ast : MTSSet} {pw : PWMap}
     (hw : WritesWhitelisted mtsm pw) (hst : StatesClosed ast pw)
-    (hpair : PairClosed mtsm overlaps pw) :
-    ∀ (tns : List Std.U16) {l : List MTState},
+    (hpair : PairClosedX mtsm overlaps pw) :
+    ∀ (tns : List Std.U16), tns.Nodup → ∀ {l : List MTState},
       l ∈ genList mtsm overlaps ast tns [] →
       l.map (reassignState pw) ∈ genList mtsm overlaps ast tns [] := by
-  intro tns l hl
+  intro tns hnd l hl
   obtain ⟨rest, hrest, hval⟩ :=
     (AutomataBuilder.GenListPaths.mem_genList_iff mtsm overlaps ast tns []).mp hl
-  have hgen := genPathFrom_map_reassignState hw hst hpair tns [] rest
+  have hgen := genPathFrom_map_reassignState hw hst hpair tns [] rest hnd
+    (by intro x hx; exact absurd hx (by simp))
     (by intro x hx; exact absurd hx (by simp)) hrest
   refine (AutomataBuilder.GenListPaths.mem_genList_iff mtsm overlaps ast tns []).mpr
     ⟨rest.map (reassignState pw), ?_, ?_⟩
@@ -349,8 +406,9 @@ theorem href_of_genList_pairs {r : AutomataBuilder.RemapInvariants.MP}
     {mtsm : automata.tape_overlaps.MultiTapeStatesMap} {overlaps : TO} {ast : MTSSet}
     {tns : List Std.U16} {pw : PWMap}
     (hsp : sp.val.map (fun x => x.val) = genList mtsm overlaps ast tns [])
+    (htnd : tns.Nodup)
     (hw : WritesWhitelisted mtsm pw) (hst : StatesClosed ast pw)
-    (hpair : PairClosed mtsm overlaps pw)
+    (hpair : PairClosedX mtsm overlaps pw)
     {sp0 : AutomataBuilder.RemapInvariants.MPV} (hsp0 : sp0 ∈ sp.val)
     (hH : AutomataBuilder.ComboLeafSpecs.HaltB
       (alloc.vec.Vec.deref
@@ -374,7 +432,7 @@ theorem href_of_genList_pairs {r : AutomataBuilder.RemapInvariants.MP}
   have hp : (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp0) pw).val
       ∈ genList mtsm overlaps ast tns [] := by
     rw [hrv]
-    exact mem_genList_map_reassignState hw hst hpair tns hmem
+    exact mem_genList_map_reassignState hw hst hpair tns htnd hmem
   exact AutomataBuilder.RemapInvariants.href_of_genList_mem hidx hcov mtsm overlaps ast tns hsp
     hsp0 hp hH hV
 

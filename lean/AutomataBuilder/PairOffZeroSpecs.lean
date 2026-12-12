@@ -34,25 +34,44 @@ merged relation's offset-`0` slice is exactly the non-mutex pairs (i.e. all cros
 `(s,s)`), for every instance measured (`/workspace/measure58/measure*.py`, `rand2.py`,
 `search2.py`).
 
+### What `mtsm`/`pw` are at the `compile_tapes` call site (measured this session)
+
+`compile_tapes` calls `build_global_state_path_remap(&self_writes_map, &global_overlaps)`
+(`multi_tape_builder.rs:2095`) — the *covering* map, whose products are one neutral product per
+cartesian combo of the merged relation's per-tape states (`build_self_writes_map` /
+`build_tape_state_combos`, `multi_tape_builder.rs:1211-1219`).  So at that call site
+
+* `cellStates mtsm tn` is **exactly** the merged relation's states on tape `tn` (`mtsm`'s writes and
+  input terms are the combos' states, and every relation state occurs in a combo), and
+* `pw` is **one combo's** write table: one cell state per tape, every state a relation state.
+
+Consequently `OffZeroTotalX mtsm (merge fsm)` is a statement about the relation's own state set (not
+about arbitrary automata states), and the reassigned states are again relation states — which is
+why the measurement above (totality over the relation's states) is the right statement to prove.
+Preexisting/extended products' write tables are **not** passed to the remap, so their write states
+need not be relation states and never enter `PairClosedX`.
+
 So the residue worth carrying is the **cross-tape** one, and that is also the only case the consumer
 reads: `_build_remap_state_paths` appends one state per tape, so `allowed`'s test compares
 `pfx.getLast?` with a state on a *different* tape (`build_remap_state_paths`,
 `multi_tape_builder.rs:1495-1535`), and `genList`'s tape list is a sorted key set (`Nodup`).
 Restating `PairClosed` to quantify only `prev.tape_no ≠ s.tape_no` (and dropping `hsame`) therefore
-loses nothing for `OutputPathGluePairsSpecs`' `allowed`/`genPathFrom` chain - the next session's
-rewiring.
+loses nothing for `OutputPathGluePairsSpecs`' `allowed`/`genPathFrom` chain - and that rewiring is
+done: `PairClosedX` lives in `OutputPathGluePairsSpecs` §1, the walk carries the tape list's
+`Nodup`, and `WhitelistPairsSpecs.href_of_build_global_state_path_remap_pairs` consumes
+`PairClosedX` (§2/§3 below).
 
 This module:
 
 | lemma | content |
 |---|---|
 | `OffZeroTotalX mtsm r` (§1) | every **cross-tape** pair of whitelisted states is a triple of `r` at offset `0` |
-| `PairClosedX mtsm r pw` (§1) | the cross-tape offset-`0` closure (the consumer's real requirement) |
-| **`pairClosedX_of_offZeroTotalX`** (§1) | `PairClosedX` for **every** `pw`, from `OffZeroTotalX` alone |
-| `pairClosedX_of_pairClosed` (§1) | the all-pairs `PairClosed` implies it (bridges `pairClosed_of_acc`) |
-| `offZeroTotalX_of_whitelist` (§2) | `OffZeroTotalX` transported through `create_whitelist_for_offset`'s `touch` |
-| **`pairClosedX_of_offZeroTotalX_whitelist`** (§2) | `PairClosedX` at the relation `compile_tapes` hands to the remap |
-| `OffZeroTotal` / `pairClosed_of_offZeroTotal` (§3) | the *all-pairs* versions, kept as tools: they are true *given* the hypothesis, but the hypothesis is false in general (see above) |
+| **`pairClosedX_of_offZeroTotalX`** (§1) | `PairClosedX` (defined in `OutputPathGluePairsSpecs` §1, together with its bridge `pairClosedX_of_pairClosed`) for **every** `pw`, from `OffZeroTotalX` alone |
+| `offZeroTotalX_of_merge` (§2) | one FSM state's cross-tape totality ⟹ the merged relation's (`fsm_merge_triple`) |
+| `offZeroTotalX_of_whitelist` (§3) | `OffZeroTotalX` transported through `create_whitelist_for_offset`'s `touch` |
+| **`pairClosedX_of_offZeroTotalX_whitelist`** (§3) | `PairClosedX` at the relation `compile_tapes` hands to the remap |
+| **`pairClosedX_of_merge_offZeroTotalX`** (§3) | the same, straight from one FSM state (assembly-ready) |
+| `OffZeroTotal` / `pairClosed_of_offZeroTotal` (§4) | the *all-pairs* versions, kept as tools: they are true *given* the hypothesis, but the hypothesis is false in general (see above) |
 
 Why the cross-tape residue is the right one: `reassignState pw s` only replaces `s`'s *cell state*
 (`reassignState_tape_no`), so the tape numbers of a pair are untouched; a cross-tape pair therefore
@@ -73,6 +92,7 @@ open AutomataBuilder.KeyEqSpecs
 open AutomataBuilder.BuildRemapStatePathsSpecs (MTState MTSSet cellStates)
 open AutomataBuilder.TapeOverlapsTripleInsertSpecs (Triple)
 open AutomataBuilder.OutputPathGlue (WritesWhitelisted)
+open AutomataBuilder.OutputPathGluePairsSpecs (PairClosedX)
 
 namespace AutomataBuilder.PairOffZeroSpecs
 
@@ -80,6 +100,8 @@ abbrev TO := automata.tape_overlaps.TapeOverlaps
 abbrev OffMap := alloc.collections.btree.map.BTreeMap Std.I64 MTSSet alloc.alloc.Global
 abbrev PWMap := alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global
 abbrev MTStatesMap := automata.tape_overlaps.MultiTapeStatesMap
+abbrev TOFSM := automata.tape_overlaps_fsm.TapeOverlapsFSM
+abbrev TOFSMState := automata.tape_overlaps_fsm.TapeOverlapsFSMState
 abbrev reassignState := AutomataBuilder.ComboLeafSpecs.reassignState
 
 /-! ## §1 The cross-tape closure, from cross-tape offset-`0` totality
@@ -98,17 +120,6 @@ noncomputable def OffZeroTotalX (mtsm : MTStatesMap) (r : TO) : Prop :=
     q.tape_cell_state ∈ cellStates mtsm q.tape_no →
     p.tape_no ≠ q.tape_no →
     Triple r p q 0#i64
-
-/-- **The cross-tape offset-`0` closure**: reassigning a cross-tape pair of whitelisted states is
-again a triple at offset `0`.  This is the half of `PairClosed` the remap's `allowed` chain reads
-(`pfx.getLast?` and the next state are on different tapes). -/
-noncomputable def PairClosedX (mtsm : MTStatesMap) (r : TO) (pw : PWMap) : Prop :=
-  ∀ (prev s : MTState),
-    prev.tape_cell_state ∈ cellStates mtsm prev.tape_no →
-    s.tape_cell_state ∈ cellStates mtsm s.tape_no →
-    prev.tape_no ≠ s.tape_no →
-    Triple r prev s 0#i64 →
-    Triple r (reassignState pw prev) (reassignState pw s) 0#i64
 
 /-- **A failed lookup implies a different tape** (the two lookups are on the same map). -/
 theorem lookup_none_ne {pw : PWMap} {n m : Std.U16} {v : Std.U32}
@@ -151,16 +162,27 @@ theorem pairClosedX_of_offZeroTotalX {mtsm : MTStatesMap} {r : TO} {pw : PWMap}
       exact htot ⟨prev.tape_no, v⟩ ⟨s.tape_no, v'⟩
         (hw prev.tape_no v hprev_some) (hw s.tape_no v' hs_some) hne
 
-/-- **The all-pairs `PairClosed` implies the cross-tape one** — this is how the existing
-`pairClosed_of_acc`/`pairClosed_of_merge_whitelist` (and its `PairAcc` fixpoint) feed `PairClosedX`.
-Note the converse is false in general (module docs). -/
-theorem pairClosedX_of_pairClosed {mtsm : MTStatesMap} {r : TO} {pw : PWMap}
-    (h : AutomataBuilder.OutputPathGluePairsSpecs.PairClosed mtsm r pw) :
-    PairClosedX mtsm r pw := by
-  intro prev s hprev hs _ htri
-  exact h prev s hprev hs htri
+/-! ## §2 From an FSM state to the merged relation
 
-/-! ## §2 Through `create_whitelist_for_offset`
+`TapeOverlapsFSM::merge` unions the states' relations (`MergeTripleSpecs.fsm_merge_triple`), so
+cross-tape totality of **one** FSM state's relation suffices for the merged relation.  This is the
+shape the fixpoint can supply: the per-state invariant ("the relation is cross-tape total") is
+preserved by the rounds' insert/delete operations, which is where the residue moves to. -/
+
+/-- **`OffZeroTotalX` for the merge, from one FSM state.**  The merge unions all states'
+relations, so a single state whose relation is cross-tape total already gives every cross-tape
+triple of the merged relation (`fsm_merge_triple`; the mutex test is `HTME_pair`, since the tapes
+differ). -/
+theorem offZeroTotalX_of_merge {mtsm : MTStatesMap} {self : TOFSM} {r : TO}
+    (hmerge : automata.tape_overlaps_fsm.TapeOverlapsFSM.merge self = Result.ok r)
+    {st : TOFSMState} (hst : st ∈ self.fsm_states.val)
+    (h : OffZeroTotalX mtsm st.tape_overlaps) : OffZeroTotalX mtsm r := by
+  intro p q hp hq hne
+  exact AutomataBuilder.MergeTripleSpecs.fsm_merge_triple self r hmerge st hst p q 0#i64
+    (h p q hp hq hne)
+    (AutomataBuilder.PairClosedRoundSpecs.HTME_pair hne p.tape_cell_state q.tape_cell_state 0#i64)
+
+/-! ## §3 Through `create_whitelist_for_offset`
 
 `compile_tapes` hands `global_overlaps` (the merge) through `create_whitelist_for_offset(0)`, whose
 loop only `touch`es rows (`PairAccFixpointSpecs.triple_create_whitelist_for_offset`), so
@@ -187,7 +209,22 @@ theorem pairClosedX_of_offZeroTotalX_whitelist {mtsm : MTStatesMap} {pw : PWMap}
     PairClosedX mtsm w pw :=
   pairClosedX_of_offZeroTotalX hw (offZeroTotalX_of_whitelist mtsm0 hwl htot)
 
-/-! ## §3 The all-pairs versions (hypothesis false in general)
+/-- **`PairClosedX` at the relation `compile_tapes` hands to the remap, from one FSM state's
+cross-tape totality.**  This is the assembly-ready form: `compile_tapes` has the merge equation
+(`build_overlaps_fsm` then `merge`), the whitelist call, and the state list; the remaining
+obligation is the per-state invariant `OffZeroTotalX` (the rounds preserve it). -/
+theorem pairClosedX_of_merge_offZeroTotalX {mtsm : MTStatesMap} {pw : PWMap} {self : TOFSM}
+    {r w : TO} (mtsm0 : MTStatesMap)
+    (hmerge : automata.tape_overlaps_fsm.TapeOverlapsFSM.merge self = Result.ok r)
+    {st : TOFSMState} (hst : st ∈ self.fsm_states.val)
+    (hwl : automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset r 0#i64
+      = Result.ok (mtsm0, w))
+    (hw : WritesWhitelisted mtsm pw) (htot : OffZeroTotalX mtsm st.tape_overlaps) :
+    PairClosedX mtsm w pw :=
+  pairClosedX_of_offZeroTotalX_whitelist mtsm0 hwl hw
+    (offZeroTotalX_of_merge hmerge hst htot)
+
+/-! ## §4 The all-pairs versions (hypothesis false in general)
 
 These are the statements handover-57's plan pointed at.  They are true *from their hypothesis*, and
 `pairClosed_of_offZeroTotal` is a clean replacement for `pairClosed_of_cases`' four residues, but
@@ -197,7 +234,7 @@ a caller can supply totality for the same-tape pairs too (e.g. a seed group cont
 of the transition table, where the measurement shows the offset-`0` slice *is* exactly the non-mutex
 pairs). -/
 
-/-- **Offset-`0` totality, modulo the mutex test** (the all-pairs form; see §3's caveat). -/
+/-- **Offset-`0` totality, modulo the mutex test** (the all-pairs form; see §4's caveat). -/
 noncomputable def OffZeroTotal (mtsm : MTStatesMap) (r : TO) : Prop :=
   ∀ (p q : MTState),
     p.tape_cell_state ∈ cellStates mtsm p.tape_no →

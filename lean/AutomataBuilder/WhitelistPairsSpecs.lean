@@ -25,7 +25,7 @@ open AutomataBuilder.MapSpecs
 open AutomataBuilder.KeyEqSpecs
 open AutomataBuilder.BuildRemapStatePathsSpecs (MTState MTSSet cellStates genList)
 open AutomataBuilder.OutputPathGlue (WritesWhitelisted StatesClosed)
-open AutomataBuilder.OutputPathGluePairsSpecs (PairClosed)
+open AutomataBuilder.OutputPathGluePairsSpecs (PairClosedX)
 
 namespace AutomataBuilder.WhitelistPairsSpecs
 
@@ -38,13 +38,14 @@ abbrev reassignedPath := AutomataBuilder.ComboAppSpecs.reassignedPath
 
 /-- **`href` from the pair surface, as a `dspec` of `build_global_state_path_remap`.**  The
 `OverlapClosed`-free form of `WhitelistContentSpecs.href_of_build_global_state_path_remap`: the
-caller supplies `StatesClosed` and, *after* the map is built, `PairClosed` for it. -/
+caller supplies `StatesClosed`, the tape list's `Nodup`, and — *after* the map is built —
+`PairClosedX` for it. -/
 theorem href_of_build_global_state_path_remap_pairs (hnext : AutomataBuilder.WhitelistContentSpecs.IndexMapIterNextSpec)
     (pwm : PWM) (pw : WriteMap)
     (hb : AutomataBuilder.CompileTapesRefinement.WritesBound pwm pw)
     (hne : AutomataBuilder.WhitelistContentSpecs.ProductStatesNe pwm)
     (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
-    (tns : List Std.U16) (htns : tns ≠ [])
+    (tns : List Std.U16) (htns : tns ≠ []) (htnd : tns.Nodup)
     (hst : StatesClosed ast pw)
     (r : MP) (hidx : AutomataBuilder.RemapAbstraction.Indexed r) :
     Std.WP.dspec
@@ -53,7 +54,7 @@ theorem href_of_build_global_state_path_remap_pairs (hnext : AutomataBuilder.Whi
           automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
             iter mtsm)
       (fun mtsm =>
-        PairClosed mtsm overlaps pw →
+        PairClosedX mtsm overlaps pw →
         ∀ (sp : MPaths), sp.val.map (fun x => x.val) = genList mtsm overlaps ast tns [] →
           AutomataBuilder.RemapInvariants.Covers r sp.val →
           ∀ sp0 ∈ sp.val, ∃ u : Std.U32,
@@ -69,7 +70,7 @@ theorem href_of_build_global_state_path_remap_pairs (hnext : AutomataBuilder.Whi
   intro mtsm ⟨hw, hsent⟩ hpair
   intro sp hsp hcov sp0 hsp0
   obtain ⟨hH, hV⟩ := hsent sp hsp sp0 hsp0
-  exact AutomataBuilder.OutputPathGluePairsSpecs.href_of_genList_pairs hidx hcov hsp hw hst
-    hpair hsp0 hH hV
+  exact AutomataBuilder.OutputPathGluePairsSpecs.href_of_genList_pairs hidx hcov hsp htnd hw
+    hst hpair hsp0 hH hV
 
 end AutomataBuilder.WhitelistPairsSpecs
