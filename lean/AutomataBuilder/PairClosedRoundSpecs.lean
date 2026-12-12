@@ -15,6 +15,7 @@ last two:
 | **`pairTriple_of_rounds`** (§3) | **the two rounds, composed in order**: `prev → st → tof`, the chain reads `st.tape_overlaps`, and the output holds `(⟨n₁,v₁⟩, ⟨n₂,v₂⟩, 0)` for two cells of one write table — `n₁ = n₂` included (that is `PairClosed`'s `hsame`) |
 | `PairCover` / `triple_pair_of_cover` (§4) | the same, per write table: the cover is the enumeration's fact ("each printed pair of cells has a common product with a position-`0` term"), and `triple_pair_of_cover_tape` accepts the handover's stronger `t.state.1 = n₂` form |
 | `pairClosed_of_rounds` (§5) | `PairClosed` from the cover + the two round residues + the caller's mixed cases |
+| `triple_pair_of_cover_merged` / `pairClosed_of_rounds_merged` (§6) | the same at the **merged** relation (`MergeTripleSpecs.fsm_merge_triple`), which is the relation the whitelist and `genList` read |
 
 Two facts worth noting, both of which is why the *pair* route is cheaper than `OverlapClosed`:
 
@@ -32,9 +33,13 @@ The honest residue that remains (nothing below is derivable from the containers)
   term's state surviving the round's deletions, and the whitelist's sanction of the direct triple
   (previous round), resp. of the *pair* (current round);
 * **the mixed cases** — `pairClosed_of_cases`' `hmixedL`/`hmixedR`, false in general.
+
+What is *not* a residue: the mutex test (§1), the chain hypothesis (§2, it is the previous round's
+own `triple_round_written`), and the merge (§6, `MergeTripleSpecs`).
 -/
 import AutomataBuilder.OutputPathGluePairsSpecs
 import AutomataBuilder.OverlapAccSpecs
+import AutomataBuilder.MergeTripleSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -95,6 +100,21 @@ theorem HTME_pair {n1 n2 : Std.U16} (h : n1 ≠ n2) (v1 v2 : Std.U32) (off : Std
     (⟨n1, v1⟩ : MTState) ⟨n2, v2⟩ off = Result.ok false
   unfold automata.tape_overlaps.TapeOverlaps.has_tape_mutual_exclusion
   simp [h]
+
+/-- **The mutex test of two cells of one write table is `false` at offset `0`** — the form both the
+round (§3) and the merge (§6) need: on equal tapes the two lookups agree, otherwise the tape numbers
+differ. -/
+theorem HTME_pair_of_lookup {pw : WriteMap} {n1 n2 : Std.U16} {v1 v2 : Std.U32}
+    (h1 : lookupBy eqU16 n1 pw.entries = some v1)
+    (h2 : lookupBy eqU16 n2 pw.entries = some v2) :
+    HTME (⟨n1, v1⟩ : MTState) ⟨n2, v2⟩ 0#i64 = Result.ok false := by
+  by_cases hnn : n1 = n2
+  · subst hnn
+    have hvv : v1 = v2 :=
+      AutomataBuilder.OverlapClosedSpecs.lookupBy_some_unique eqU16 h1 h2
+    subst hvv
+    exact HTME_self _ 0#i64
+  · exact HTME_pair hnn v1 v2 0#i64
 
 /-! ## §2 The previous round supplies the chain hypothesis
 
@@ -226,14 +246,8 @@ theorem pairTriple_of_rounds (self : MTB) (prev st tof : TOFSMState) (verbose : 
   have hchain : Triple st.tape_overlaps (termState t) (⟨n2, v2⟩ : MTState) 0#i64 :=
     direct_zero_of_round self prev st verbose hprev hp_prev hsat_prev hget_prev h2 ht hpos
       hside_prev
-  have hmx : HTME (⟨n1, v1⟩ : MTState) ⟨n2, v2⟩ 0#i64 = Result.ok false := by
-    by_cases hnn : n1 = n2
-    · subst hnn
-      have hvv : v1 = v2 :=
-        AutomataBuilder.OverlapClosedSpecs.lookupBy_some_unique eqU16 h1 h2
-      subst hvv
-      exact HTME_self _ 0#i64
-    · exact HTME_pair hnn v1 v2 0#i64
+  have hmx : HTME (⟨n1, v1⟩ : MTState) ⟨n2, v2⟩ 0#i64 = Result.ok false :=
+    HTME_pair_of_lookup h1 h2
   obtain ⟨sw, opt, hsw, hopt, -⟩ :=
     AutomataBuilder.OverlapAccSpecs.round_triple self st verbose tof hcur
   obtain ⟨hne, hwl⟩ := hside_cur sw opt hsw hopt
@@ -269,14 +283,8 @@ theorem pairTriple_of_zero (self : MTB) (st tof : TOFSMState) (verbose : Bool)
     Triple tof.tape_overlaps (⟨n1, v1⟩ : MTState) ⟨n2, v2⟩ 0#i64 := by
   have hchain : Triple st.tape_overlaps (termState t) (⟨n2, v2⟩ : MTState) 0#i64 :=
     hzero p pw n2 v2 t hp_prev hsat_prev hget_prev h2 ht hpos
-  have hmx : HTME (⟨n1, v1⟩ : MTState) ⟨n2, v2⟩ 0#i64 = Result.ok false := by
-    by_cases hnn : n1 = n2
-    · subst hnn
-      have hvv : v1 = v2 :=
-        AutomataBuilder.OverlapClosedSpecs.lookupBy_some_unique eqU16 h1 h2
-      subst hvv
-      exact HTME_self _ 0#i64
-    · exact HTME_pair hnn v1 v2 0#i64
+  have hmx : HTME (⟨n1, v1⟩ : MTState) ⟨n2, v2⟩ 0#i64 = Result.ok false :=
+    HTME_pair_of_lookup h1 h2
   obtain ⟨sw, opt, hsw, hopt, -⟩ :=
     AutomataBuilder.OverlapAccSpecs.round_triple self st verbose tof hcur
   obtain ⟨hne, hwl⟩ := hside_cur sw opt hsw hopt
@@ -491,6 +499,131 @@ theorem pairClosed_of_rounds {mtsm : automata.tape_overlaps.MultiTapeStatesMap} 
     exact htri n1 n2 v1 v2 h1 h2
   · intro n v hv
     rw [← hov]
+    exact htri n n v v hv hv
+
+/-! ## §6 Through the merge
+
+`PairClosed`'s `overlaps` is not a state's relation but the **merged** one
+(`TapeOverlapsFSM::merge`, which is where the whitelist comes from), so the pair has to survive the
+union as a *triple*, not merely as a key.  `MergeTripleSpecs.fsm_merge_triple` is exactly that
+transport; composed with §4 it gives the pair surface at the merged relation.
+
+Note that `PairClosed`'s pair case never *reads* the relation it closes (its hypothesis
+`Triple overlaps prev s 0` is discarded by `pairClosed_of_cases` in the both-written case): the pair
+case is a statement about the reassigned states, so this composition needs no hypothesis on the
+merged relation's contents. -/
+
+abbrev TOFSM := automata.tape_overlaps_fsm.TapeOverlapsFSM
+
+/-- **The pair, in the merged relation.** -/
+theorem triple_pair_of_cover_merged (self : MTB) (prev st tof : TOFSMState) (verbose : Bool)
+    {pw : WriteMap} (fsm : TOFSM) (r : TO)
+    (hmerge : automata.tape_overlaps_fsm.TapeOverlapsFSM.merge fsm = Result.ok r)
+    (hmem : tof ∈ fsm.fsm_states.val)
+    (hprev : transition_overlaps self prev verbose = Result.ok (core.result.Result.Ok st))
+    (hcur : transition_overlaps self st verbose = Result.ok (core.result.Result.Ok tof))
+    (hcover : PairCover prev st pw)
+    (hlo : self.leftmost_extent.val ≤ 0) (hhi : 0 ≤ self.rightmost_extent.val)
+    (hres_prev : ∀ (sw : SWMap) (opt : OptRes) (p : MTP) (n2 : Std.U16) (v2 : Std.U32) (t : MTT),
+      determine_state_written prev verbose = Result.ok sw →
+      create_optimizations prev sw verbose = Result.ok (core.result.Result.Ok opt) →
+      p ∈ prev.relevant_input_products.elems →
+      is_product_satisfiable p prev.tape_overlaps false = Result.ok true →
+      PWMget prev.product_writes_map p = Result.ok (some pw) →
+      lookupBy eqU16 n2 pw.entries = some v2 →
+      t ∈ p._terms.val → t.position = 0#i64 →
+      HTME (termState t) (⟨n2, v2⟩ : MTState) 0#i64 = Result.ok false ∧
+      termState t ∉ opt.disappeared_states.elems ∧
+      (∀ (r₀ : TO) (source_state : MTState) (wrow : OffMap),
+        lookupBy mtStateBEq source_state opt.whitelist_overlaps.overlaps.entries = some wrow →
+        ∀ (off' : Std.I64) (wos : MTSSet), (off', wos) ∈ wrow.entries → ∀ (t' : MTState),
+          Triple r₀ source_state t' off' → t' ∉ wos.elems →
+          NotRemoved source_state off' t' (termState t) (⟨n2, v2⟩ : MTState) 0#i64))
+    (hres_cur : ∀ (sw : SWMap) (opt : OptRes) (p : MTP) (n1 n2 : Std.U16) (v1 v2 : Std.U32)
+        (t : MTT),
+      determine_state_written st verbose = Result.ok sw →
+      create_optimizations st sw verbose = Result.ok (core.result.Result.Ok opt) →
+      p ∈ st.relevant_input_products.elems →
+      is_product_satisfiable p st.tape_overlaps false = Result.ok true →
+      PWMget st.product_writes_map p = Result.ok (some pw) →
+      lookupBy eqU16 n1 pw.entries = some v1 →
+      lookupBy eqU16 n2 pw.entries = some v2 →
+      t ∈ p._terms.val → t.position = 0#i64 →
+      (⟨n2, v2⟩ : MTState) ∉ opt.disappeared_states.elems ∧
+      (∀ (r₀ : TO) (source_state : MTState) (wrow : OffMap),
+        lookupBy mtStateBEq source_state opt.whitelist_overlaps.overlaps.entries = some wrow →
+        ∀ (off' : Std.I64) (wos : MTSSet), (off', wos) ∈ wrow.entries → ∀ (t' : MTState),
+          Triple r₀ source_state t' off' → t' ∉ wos.elems →
+          NotRemoved source_state off' t' (⟨n1, v1⟩ : MTState) ⟨n2, v2⟩ 0#i64)) :
+    ∀ (n1 n2 : Std.U16) (v1 v2 : Std.U32),
+      lookupBy eqU16 n1 pw.entries = some v1 →
+      lookupBy eqU16 n2 pw.entries = some v2 →
+      Triple r (⟨n1, v1⟩ : MTState) ⟨n2, v2⟩ 0#i64 := by
+  intro n1 n2 v1 v2 h1 h2
+  exact AutomataBuilder.MergeTripleSpecs.fsm_merge_triple fsm r hmerge tof hmem
+    (⟨n1, v1⟩ : MTState) ⟨n2, v2⟩ 0#i64
+    (triple_pair_of_cover self prev st tof verbose hprev hcur hcover hlo hhi hres_prev hres_cur
+      n1 n2 v1 v2 h1 h2)
+    (HTME_pair_of_lookup h1 h2)
+
+/-- **`PairClosed` at the merged relation, from the two rounds.** -/
+theorem pairClosed_of_rounds_merged {mtsm : automata.tape_overlaps.MultiTapeStatesMap}
+    {pw : WriteMap} {r : TO} (self : MTB) (prev st tof : TOFSMState) (verbose : Bool)
+    (fsm : TOFSM)
+    (hmerge : automata.tape_overlaps_fsm.TapeOverlapsFSM.merge fsm = Result.ok r)
+    (hmem : tof ∈ fsm.fsm_states.val)
+    (hprev : transition_overlaps self prev verbose = Result.ok (core.result.Result.Ok st))
+    (hcur : transition_overlaps self st verbose = Result.ok (core.result.Result.Ok tof))
+    (hw : WritesWhitelisted mtsm pw)
+    (hcover : PairCover prev st pw)
+    (hlo : self.leftmost_extent.val ≤ 0) (hhi : 0 ≤ self.rightmost_extent.val)
+    (hres_prev : ∀ (sw : SWMap) (opt : OptRes) (p : MTP) (n2 : Std.U16) (v2 : Std.U32) (t : MTT),
+      determine_state_written prev verbose = Result.ok sw →
+      create_optimizations prev sw verbose = Result.ok (core.result.Result.Ok opt) →
+      p ∈ prev.relevant_input_products.elems →
+      is_product_satisfiable p prev.tape_overlaps false = Result.ok true →
+      PWMget prev.product_writes_map p = Result.ok (some pw) →
+      lookupBy eqU16 n2 pw.entries = some v2 →
+      t ∈ p._terms.val → t.position = 0#i64 →
+      HTME (termState t) (⟨n2, v2⟩ : MTState) 0#i64 = Result.ok false ∧
+      termState t ∉ opt.disappeared_states.elems ∧
+      (∀ (r₀ : TO) (source_state : MTState) (wrow : OffMap),
+        lookupBy mtStateBEq source_state opt.whitelist_overlaps.overlaps.entries = some wrow →
+        ∀ (off' : Std.I64) (wos : MTSSet), (off', wos) ∈ wrow.entries → ∀ (t' : MTState),
+          Triple r₀ source_state t' off' → t' ∉ wos.elems →
+          NotRemoved source_state off' t' (termState t) (⟨n2, v2⟩ : MTState) 0#i64))
+    (hres_cur : ∀ (sw : SWMap) (opt : OptRes) (p : MTP) (n1 n2 : Std.U16) (v1 v2 : Std.U32)
+        (t : MTT),
+      determine_state_written st verbose = Result.ok sw →
+      create_optimizations st sw verbose = Result.ok (core.result.Result.Ok opt) →
+      p ∈ st.relevant_input_products.elems →
+      is_product_satisfiable p st.tape_overlaps false = Result.ok true →
+      PWMget st.product_writes_map p = Result.ok (some pw) →
+      lookupBy eqU16 n1 pw.entries = some v1 →
+      lookupBy eqU16 n2 pw.entries = some v2 →
+      t ∈ p._terms.val → t.position = 0#i64 →
+      (⟨n2, v2⟩ : MTState) ∉ opt.disappeared_states.elems ∧
+      (∀ (r₀ : TO) (source_state : MTState) (wrow : OffMap),
+        lookupBy mtStateBEq source_state opt.whitelist_overlaps.overlaps.entries = some wrow →
+        ∀ (off' : Std.I64) (wos : MTSSet), (off', wos) ∈ wrow.entries → ∀ (t' : MTState),
+          Triple r₀ source_state t' off' → t' ∉ wos.elems →
+          NotRemoved source_state off' t' (⟨n1, v1⟩ : MTState) ⟨n2, v2⟩ 0#i64))
+    (hmixedL : ∀ (prev' s : MTState) (v : Std.U32), Triple r prev' s 0#i64 →
+      s.tape_cell_state ∈ cellStates mtsm s.tape_no →
+      prev'.tape_cell_state ∈ cellStates mtsm prev'.tape_no →
+      lookupBy eqU16 prev'.tape_no pw.entries = some v →
+      Triple r (⟨prev'.tape_no, v⟩ : MTState) s 0#i64)
+    (hmixedR : ∀ (prev' s : MTState) (v : Std.U32), Triple r prev' s 0#i64 →
+      prev'.tape_cell_state ∈ cellStates mtsm prev'.tape_no →
+      s.tape_cell_state ∈ cellStates mtsm s.tape_no →
+      lookupBy eqU16 s.tape_no pw.entries = some v →
+      Triple r prev' (⟨s.tape_no, v⟩ : MTState) 0#i64) :
+    AutomataBuilder.OutputPathGluePairsSpecs.PairClosed mtsm r pw := by
+  have htri := triple_pair_of_cover_merged self prev st tof verbose fsm r hmerge hmem hprev hcur
+    hcover hlo hhi hres_prev hres_cur
+  refine AutomataBuilder.OutputPathGluePairsSpecs.pairClosed_of_cases hw ?_ ?_ hmixedL hmixedR
+  · exact fun n1 n2 v1 v2 _ h1 h2 => htri n1 n2 v1 v2 h1 h2
+  · intro n v hv
     exact htri n n v v hv hv
 
 end AutomataBuilder.PairClosedRoundSpecs
