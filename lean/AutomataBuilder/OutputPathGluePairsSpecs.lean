@@ -21,7 +21,8 @@ of their tapes.  This module keeps that restriction all the way through the walk
 | `allowed_map_reassign` | `allowed`'s closure for one step, from `StatesClosed` + `PairClosed` |
 | `genPathFrom_map_reassignState` | the walk `GenPathFrom` is preserved (whitelisting of the prefix is what lets `PairClosed` be used) |
 | **`mem_genList_map_reassignState`** | the reassigned path is a `genList` path — `RemapInvariants.href_of_genList_mem`'s residue |
-| **`chained_pair_of_round`** (§4) | the rounds' contribution to `PairClosed`: at position `0` the round chains `(termState t, ⟨n₂, v₂⟩, 0)` into `(⟨n₁, v₁⟩, ⟨n₂, v₂⟩, 0)` (`TapeOverlapsTripleChainRoundSpecs.triple_round_chain` at offset `0`) |
+| **`chained_pair_of_round`** (§4) | the rounds' contribution to `PairClosed`: at position `0` the round chains `(termState t, ⟨n₂, v₂⟩, 0)` into `(⟨n₁, v₁⟩, ⟨n₂, v₂⟩, 0)` (`TapeOverlapsTripleChainRoundSpecs.triple_round_chain` at offset `0`); `n₁ = n₂` gives `hsame` too |
+| **`href_of_genList_pairs`** (§5) | `RemapInvariants.href_of_genList_mem` with `hp` supplied by §3: `href` without `OverlapClosed` |
 
 The difference from `OutputPathGlue`'s versions is only in the *hypotheses*: `AllowedClosed`
 (`∀ pfx s`) is replaced by `PairClosed` on whitelisted states, which is exactly
@@ -255,7 +256,14 @@ Three remarks on the hypotheses, all inherited from `triple_round_chain`:
 * `z = ⟨n₂, v₂⟩` must survive the round's deletions (`delete_state`), i.e. not be a disappeared
   state, and the whitelist must sanction the chained pair (`hwl`);
 * the mutex test is taken in `has_tape_mutual_exclusion`'s form (the analysis' statement) and
-  turned into the loop's inline test by `MutexL_of_HTME`. -/
+  turned into the loop's inline test by `MutexL_of_HTME`.
+
+`n₁ = n₂` is *not* excluded: with `v₁ = v₂ = v` the same lemma gives `(⟨n, v⟩, ⟨n, v⟩, 0)`, which
+is `pairClosed_of_cases`' `hsame` (and there the mutex test is trivially `ok false`, since the two
+states agree).  What is left for a caller is the *mixed* cases — where one side's tape is not a
+key of `pw`, so `reassignState` leaves it alone — and, for `hpair`, the existence of a term of `p`
+on tape `n₂` at position `0` (a fact about the combos the product comes from, not about the
+relation): the round can only chain through a row a *term* of the product touches. -/
 
 /-- The negated zero offset (the round's `-term.position` at position `0`). -/
 theorem neg_zero : (-. (0#i64) : Result Std.I64) = Result.ok 0#i64 := by
