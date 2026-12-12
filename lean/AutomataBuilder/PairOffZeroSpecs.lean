@@ -67,10 +67,10 @@ This module:
 |---|---|
 | `OffZeroTotalX mtsm r` (§1) | every **cross-tape** pair of whitelisted states is a triple of `r` at offset `0` |
 | **`pairClosedX_of_offZeroTotalX`** (§1) | `PairClosedX` (defined in `OutputPathGluePairsSpecs` §1, together with its bridge `pairClosedX_of_pairClosed`) for **every** `pw`, from `OffZeroTotalX` alone |
-| `offZeroTotalX_of_merge` (§2) | one FSM state's cross-tape totality ⟹ the merged relation's (`fsm_merge_triple`) |
+| `offZeroTotalX_of_merge` (§2) | one FSM state's cross-tape totality ⟹ the merged relation's (`fsm_merge_triple`); **its hypothesis is false** over the merged state set — the merge-level route is `OffZeroAccSpecs` (§2's caveat) |
 | `offZeroTotalX_of_whitelist` (§3) | `OffZeroTotalX` transported through `create_whitelist_for_offset`'s `touch` |
 | **`pairClosedX_of_offZeroTotalX_whitelist`** (§3) | `PairClosedX` at the relation `compile_tapes` hands to the remap |
-| **`pairClosedX_of_merge_offZeroTotalX`** (§3) | the same, straight from one FSM state (assembly-ready) |
+| **`pairClosedX_of_merge_offZeroTotalX`** (§3) | the same, straight from one FSM state; the assembly-ready form that does *not* need a single total state is `OffZeroAccSpecs.pairClosedX_of_merge_xTotal_cohab` |
 | `OffZeroTotal` / `pairClosed_of_offZeroTotal` (§4) | the *all-pairs* versions, kept as tools: they are true *given* the hypothesis, but the hypothesis is false in general (see above) |
 
 Why the cross-tape residue is the right one: `reassignState pw s` only replaces `s`'s *cell state*
@@ -165,14 +165,26 @@ theorem pairClosedX_of_offZeroTotalX {mtsm : MTStatesMap} {r : TO} {pw : PWMap}
 /-! ## §2 From an FSM state to the merged relation
 
 `TapeOverlapsFSM::merge` unions the states' relations (`MergeTripleSpecs.fsm_merge_triple`), so
-cross-tape totality of **one** FSM state's relation suffices for the merged relation.  This is the
-shape the fixpoint can supply: the per-state invariant ("the relation is cross-tape total") is
-preserved by the rounds' insert/delete operations, which is where the residue moves to. -/
+cross-tape totality of **one** FSM state's relation suffices for the merged relation.
+
+**Caveat (measured, session 59).**  The per-state hypothesis `OffZeroTotalX mtsm st.tape_overlaps`
+is **false** when `mtsm` is the covering map of the `compile_tapes` call site (`cellStates mtsm tn`
+= the *merged* relation's states on tape `tn`, handover-58 finding 4), even for instances whose
+`compile_tapes` succeeds: a state that `delete_state` removes from a round
+(`multi_tape_builder.rs:998-1004` — `instant_delete` states that are not written that round) stays
+in the merged state set, and the round's relation no longer holds pairs with it
+(`/workspace/measure58/last.py`, `perstate2.py`, `perstate3.py`; counter base 2: the first *and*
+the last of the 6 FSM states each miss 16 cross-tape pairs of the 10-state merged state set, while
+the merged relation itself misses none).  So this lemma is a *tool*, not the route.  What a round
+preserves is totality over the relation's **own** state set, and the merged state set is recovered
+by an accumulator over the FSM's state list — `AutomataBuilder.OffZeroAccSpecs` (`XTotal` per
+state + `Cohab`, then `offZeroTotalX_of_acc`). -/
 
 /-- **`OffZeroTotalX` for the merge, from one FSM state.**  The merge unions all states'
 relations, so a single state whose relation is cross-tape total already gives every cross-tape
 triple of the merged relation (`fsm_merge_triple`; the mutex test is `HTME_pair`, since the tapes
-differ). -/
+differ).  See §2's caveat: no state of a counter automaton's FSM is total over the merged state
+set, so the assembly uses `OffZeroAccSpecs.pairClosedX_of_merge_xTotal_cohab` instead. -/
 theorem offZeroTotalX_of_merge {mtsm : MTStatesMap} {self : TOFSM} {r : TO}
     (hmerge : automata.tape_overlaps_fsm.TapeOverlapsFSM.merge self = Result.ok r)
     {st : TOFSMState} (hst : st ∈ self.fsm_states.val)
