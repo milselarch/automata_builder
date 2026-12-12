@@ -171,8 +171,9 @@ cross-tape totality of **one** FSM state's relation suffices for the merged rela
 is **false** when `mtsm` is the covering map of the `compile_tapes` call site (`cellStates mtsm tn`
 = the *merged* relation's states on tape `tn`, handover-58 finding 4), even for instances whose
 `compile_tapes` succeeds: a state that `delete_state` removes from a round
-(`multi_tape_builder.rs:998-1004` — `instant_delete` states that are not written that round) stays
-in the merged state set, and the round's relation no longer holds pairs with it
+(`tape_overlaps.rs:315-322`, from the round's deletion loop, `multi_tape_builder.rs:969-971` —
+`instant_delete` states that are not written that round) stays in the merged state set, and the
+round's relation no longer holds pairs with it
 (`/workspace/measure58/last.py`, `perstate2.py`, `perstate3.py`; counter base 2: the first *and*
 the last of the 6 FSM states each miss 16 cross-tape pairs of the 10-state merged state set, while
 the merged relation itself misses none).  So this lemma is a *tool*, not the route.  What a round

@@ -25,9 +25,11 @@ counter base 2 (apply_reduction false):   fsm states 6, merged per-tape states 1
 ```
 
 So neither the first nor the last state is total over the merged state set, and no single state is:
-`delete_state` (`multi_tape_builder.rs:998-1004`) removes a disappeared state from every row, and a
-*disappeared* state is one with `instant_delete` that is not written this round — exactly the
-transient states the counter automata produce.
+`delete_state` (`tape_overlaps.rs:315-322`, called from the round's deletion loop,
+`multi_tape_builder.rs:969-971`) removes a disappeared state from every row, and a *disappeared*
+state is one with `instant_delete` that is not written this round
+(`create_optimizations`, `multi_tape_builder.rs:807-826`) — exactly the transient states the counter
+automata produce.
 
 ### What is true (measured) — the decomposition this module proves
 
@@ -53,6 +55,42 @@ Two statements, and they fail in **different places** (51 instances measured,
 Together they give the accumulator `OffZeroAcc mtsm sts` (§2), and the accumulator plus the merge
 gives `OffZeroTotalX mtsm r` (§3) — one `fsm_merge_triple` per pair, with `HTME_pair` supplying the
 mutex test.
+
+### What is left — the two residues, and what each needs
+
+`XTotal` (the semantics half).  Unfold `transition_overlaps` the way
+`TapeOverlapsTripleChainRoundSpecs.triple_round_chain` does; the round is *insertions* (one
+`propagate_overlap` per term of each satisfiable product writing a new state) → *deletions*
+(`delete_state` on the disappeared states) → `apply_whitelist`.  Three pieces:
+
+1. **old pairs survive.**  Insertions are monotone (`insertOverlapsFor_mono`;
+   `transitionLoop0_chain`'s first component is the insertion phase's monotonicity), a deleted state
+   leaves no occurrence behind (its row *and* its occurrences elsewhere are removed), and
+   `apply_whitelist` rewrites only the slots whose offsets its rows mention — and
+   `_insert_whitelisted_overlaps` is only called for `write_offset != 0`
+   (`multi_tape_builder.rs:785`), so offset-`0` triples are untouched.  **That last step needs a
+   spec of `build_whitelist_overlaps`' offsets that does not exist yet**
+   (`OverlapKeyOptimizationsSpecs` only spec'd its *key* effect); the cheaper route is to take
+   `apply_whitelist_triple`'s `NotRemoved` obligation as a residue, as `triple_round_chain` does.
+2. **new state vs. old states.**  `triple_round_chain` at position `0`: the written state `w` gets
+   `(w, q, sso)` from a previous triple `(termState t, q, k)` of the *same product's* term `t`, with
+   `sso = -t.position + k`.  For `sso = 0` we need `k = t.position`; a term at position `0` makes
+   `k = 0` and the previous round's `XTotal` supplies the row — that is handover-58 finding 3's
+   mechanism.  A product **without** a position-`0` term would need a nonzero-offset fact, which
+   `XTotal` does not carry: measure whether every written state has a writing product with a
+   position-`0` term (the remap's combos all sit at offset `0`, so this is plausible for the
+   call site), or strengthen `XTotal` to a set of offsets.
+3. **two new states of one round.**  These come from composing **two** rounds
+   (`PairClosedRoundSpecs.pairTriple_of_rounds`: the pair is chained out of the direct triple the
+   previous round wrote), so this half of `XTotal` cannot be per-state — the invariant has to carry
+   the round's *input* as well, i.e. `ReadyDZ`'s two-state shape.
+
+`Cohab` (the state-set half).  This is the statement the compiler's checks have to enter: it fails
+exactly on the non-compiling 3SAT encodings, where a state is deleted in the same round another is
+written (no round contains both).  Route: `is_product_satisfiable`'s consequences plus
+`purge_unsatisfiable_products`' (the products that would need both states alive).  If it turns out to
+need more than that, state it as an explicit hypothesis of the `compile_tapes` theorem (with the
+soundness note: measured on all compiling instances, false on the rejected 3SAT encodings).
 
 | lemma | content |
 |---|---|
