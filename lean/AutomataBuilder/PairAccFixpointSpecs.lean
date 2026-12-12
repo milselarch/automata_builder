@@ -18,11 +18,14 @@ mutex-free triple `(x, ⟨tn,c⟩, off)` for every written cell lives in *some* 
 | `pairAcc_mono` / `pairAcc_insert` / `pairAcc_push` / `pairAcc_of_here` (§1) | the container layer: monotone in the list, preserved by `TapeOverlapsFSM::insert`, established by an appended `PairHere` state |
 | `ReadyDZ pw pred prev` (§2) | the pair route's **two-state** readiness: `DirectZero pred prev` (the chain's input, handover-55) **and** `PairCover pred prev pw` |
 | `pairHere_of_ready` (§2) | readiness + one round ⟹ `PairHere` of the round's output (`PairClosedRoundSpecs.pairTriple_of_zero`) |
+| `pairCover_of_product` (§2) | the cover from **one product** (`pw` is a single product's write table): its per-pair existential collapses, so the item-3 residue is per-round facts about that product |
 | `directZero_step` (§2) | the round's direct triples, uniformly in the state (`directZero_of_round`): the loop's `hdz` |
 | `Inv` / `CounterBound` (§3) | the loop's invariant and the run-level termination bound |
 | `insertPhase_pair_spec` (§3) | the loop's step: `insert` + the induction hypothesis |
 | **`build_overlaps_fsm_loop_pairAcc`** (§3) | **the fixpoint**: from `Inv` at the start, every `Ok` result's state list satisfies `PairAcc pw` |
 | `triple_pair_of_acc` / **`pairClosed_of_acc`** (§4) | `PairAcc` + `fsm_merge_triple` + `pairClosed_of_cases` ⟹ **`PairClosed` at the merged relation** |
+| `triple_create_whitelist_for_offset` (§6) | `create_whitelist_for_offset` only `touch`es (empty rows), so it keeps every triple |
+| **`pairClosed_of_merge_whitelist`** (§6) | the same at the relation `compile_tapes` actually hands to the remap (the merge transported through `create_whitelist_for_offset`'s `touch` write-backs) |
 
 ### Why the accumulator needs *two* states (`ReadyDZ`)
 
@@ -205,6 +208,24 @@ theorem pairHere_of_ready (self : MTB) (verbose : Bool) {pw : WriteMap}
   exact AutomataBuilder.PairClosedRoundSpecs.pairTriple_of_zero self prev val verbose hcur hzero
     hp_st hp_prev hsat_st hsat_prev hget_st hget_prev h1 h2 ht hpos hlo hhi
     (fun sw opt hsw hopt => hres prev sw opt n1 n2 v1 v2 hsw hopt)
+
+/-- **The cover from a single product** — the form the pipeline has (handover 56's item 3): `pw` is
+*one* product's write table (`CompileTapesRefinement.WritesBound`), so the cover's per-pair
+existential is discharged by the same product `p` (and the same position-`0` term) for every pair of
+`pw`'s cells.  What is left of the cover is then a per-round statement about `p` alone: it is
+relevant and satisfiable at both rounds and still writes `pw` there (handover 56's finding 3: the
+write map is a sub-map of the previous round's, relevance is recomputed). -/
+theorem pairCover_of_product {pred prev : TOFSMState} {p : MTP} {pw : WriteMap} {t : MTT}
+    (hp_prev : p ∈ prev.relevant_input_products.elems)
+    (hp_pred : p ∈ pred.relevant_input_products.elems)
+    (hsat_prev : is_product_satisfiable p prev.tape_overlaps false = Result.ok true)
+    (hsat_pred : is_product_satisfiable p pred.tape_overlaps false = Result.ok true)
+    (hget_prev : PWMget prev.product_writes_map p = Result.ok (some pw))
+    (hget_pred : PWMget pred.product_writes_map p = Result.ok (some pw))
+    (ht : t ∈ p._terms.val) (hpos : t.position = 0#i64) :
+    PairCover pred prev pw := by
+  intro n1 n2 v1 v2 _ _
+  exact ⟨p, t, hp_prev, hp_pred, hsat_prev, hsat_pred, hget_prev, hget_pred, ht, hpos⟩
 
 /-- **The round's direct triples, uniformly in the state** — `directZero_of_round` with the per-term
 residue pulled out, in the form the fixpoint's `hdz` uses. -/
@@ -508,5 +529,118 @@ theorem pairClosed_of_acc {mtsm : automata.tape_overlaps.MultiTapeStatesMap} {pw
   · exact fun n1 n2 v1 v2 _ h1 h2 => htri n1 n2 v1 v2 h1 h2
   · intro n v hv
     exact htri n n v v hv hv
+
+/-! ## §6 Through `create_whitelist_for_offset`
+
+The caller of everything above is `compile_tapes`
+(`src/automata/multi_tape_builder.rs:2033-2100`):
+
+```
+let tape_overlaps_fsm = self.build_overlaps_fsm(verbose)?;
+let mut global_overlaps = tape_overlaps_fsm.merge();
+let all_tape_states_per_tape = global_overlaps.create_whitelist_for_offset(0);
+...
+let global_state_path_remap =
+    Self::build_global_state_path_remap(&self_writes_map, &global_overlaps);
+```
+
+So **the relation every downstream consumer reads is the merge's result** — there is no
+whitelist-*filtered* relation (`build_whitelist_overlaps`/`apply_whitelist` are the FSM's internal
+step, not `compile_tapes`'s call), and `create_whitelist_for_offset` is only the
+`MultiTapeStatesMap` (`cellStates`, `genList`'s per-tape domain) plus the `touch` write-backs.  That
+settles handover 56's item 2: the whitelist bridge is *not* needed; the pair half goes through the
+merged relation, and the only transport left is `touch` (which inserts empty rows, so triples are
+unchanged — `touchBack_triple_idem`).
+
+(`_build_remap_state_paths`'s empty-prefix branch reads `tape_overlaps.get_states_for_tape tape_no`
+— the `ast` of `StatesClosed` — while its per-tape domain is
+`multi_tape_states_map.get_ref tape_no` = `cellStates mtsm tn`.  That `mtsm` is
+`build_global_state_path_remap`'s own map: every write *and every input term* of every product of
+`product_writes_map` (`build_global_state_path_remap`, `multi_tape_builder.rs:1564-1585`) — it is
+**not** the whitelist map, so `pairClosed_of_merge_whitelist` keeps it a free parameter.) -/
+
+open AutomataBuilder.GetStatesForTapeSpecs (vecIter_next_nil vecIter_next_cons)
+
+abbrev MTStatesMap := automata.tape_overlaps.MultiTapeStatesMap
+abbrev IVState := alloc.vec.into_iter.IntoIter MTState
+
+/-- **`create_whitelist_for_offset_loop0` keeps every triple**: each iteration `touch`es one source
+state at `offset` and writes back the *same* set it got, so `touchBack_triple_idem` leaves the
+triples unchanged (the slot projection into the whitelist does not touch the relation at all). -/
+theorem triple_createWhitelistLoop0 :
+    ∀ (l : List MTState), ∀ (iter : IVState), iter.val = l →
+      ∀ (self : TO) (offset : Std.I64) (whitelist : MTStatesMap) (r : MTStatesMap × TO),
+      automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset_loop0 iter self offset
+          whitelist = Result.ok r →
+      ∀ (s x : MTState) (o : Std.I64), Triple self s x o → Triple r.2 s x o := by
+  intro l
+  induction l with
+  | nil =>
+    intro iter hiter self offset whitelist r h s x o hs
+    rw [automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset_loop0.eq_1,
+      vecIter_next_nil iter hiter, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    rw [← Result.ok_injective h]
+    exact hs
+  | cons x tl ih =>
+    intro iter hiter self offset whitelist r h s y o hs
+    obtain ⟨it1, hnext, hval⟩ := vecIter_next_cons iter x tl hiter
+    rw [automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset_loop0.eq_1, hnext,
+      Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain ⟨p, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+    obtain ⟨bs, tb⟩ := p
+    simp only [Aeneas.Std.uncurry_apply_pair] at h2
+    obtain ⟨it2, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+    obtain ⟨wl1, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+    have h6' : automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset_loop0 it1
+        (tb bs) offset wl1 = Result.ok r := h6
+    exact ih it1 hval (tb bs) offset wl1 r h6' s y o
+      ((AutomataBuilder.TapeOverlapsTripleInsertSpecs.touchBack_triple_idem self x offset bs tb h1
+        s y o).mpr hs)
+
+/-- **`create_whitelist_for_offset`: the whitelist projection keeps every triple.** -/
+theorem triple_create_whitelist_for_offset (self : TO) (offset : Std.I64)
+    (r : MTStatesMap × TO)
+    (h : automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset self offset
+      = Result.ok r) :
+    ∀ (s x : MTState) (o : Std.I64), Triple self s x o → Triple r.2 s x o := by
+  unfold automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset at h
+  obtain ⟨wl, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+  obtain ⟨k, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+  obtain ⟨m, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+  obtain ⟨ss, h7, h8⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h6
+  obtain ⟨iter, h9, h10⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h8
+  exact triple_createWhitelistLoop0 iter.val iter rfl self offset wl r h10
+
+/-- **`PairClosed` at the relation `compile_tapes` hands to the remap**: the merge's pairs
+(`pairClosed_of_acc`) transported through `create_whitelist_for_offset`, at the whitelist
+`MultiTapeStatesMap` the enumeration itself uses. -/
+theorem pairClosed_of_merge_whitelist {mtsm : MTStatesMap} {pw : WriteMap}
+    (fsm : TOFSM) (r w : TO) (mtsm0 : MTStatesMap)
+    (hmerge : automata.tape_overlaps_fsm.TapeOverlapsFSM.merge fsm = Result.ok r)
+    (hacc : PairAcc pw fsm.fsm_states.val)
+    (hwl : automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset r 0#i64
+      = Result.ok (mtsm0, w))
+    (hw : WritesWhitelisted mtsm pw)
+    (hmixedL : ∀ (prev' s : MTState) (v : Std.U32), Triple w prev' s 0#i64 →
+      s.tape_cell_state ∈ cellStates mtsm s.tape_no →
+      prev'.tape_cell_state ∈ cellStates mtsm prev'.tape_no →
+      lookupBy eqU16 prev'.tape_no pw.entries = some v →
+      Triple w (⟨prev'.tape_no, v⟩ : MTState) s 0#i64)
+    (hmixedR : ∀ (prev' s : MTState) (v : Std.U32), Triple w prev' s 0#i64 →
+      prev'.tape_cell_state ∈ cellStates mtsm prev'.tape_no →
+      s.tape_cell_state ∈ cellStates mtsm s.tape_no →
+      lookupBy eqU16 s.tape_no pw.entries = some v →
+      Triple w prev' (⟨s.tape_no, v⟩ : MTState) 0#i64) :
+    AutomataBuilder.OutputPathGluePairsSpecs.PairClosed mtsm w pw := by
+  have htri := triple_pair_of_acc fsm r hmerge hacc
+  refine AutomataBuilder.OutputPathGluePairsSpecs.pairClosed_of_cases hw ?_ ?_ hmixedL hmixedR
+  · intro n1 n2 v1 v2 _ h1 h2
+    exact triple_create_whitelist_for_offset r 0#i64 (mtsm0, w) hwl _ _ _
+      (htri n1 n2 v1 v2 h1 h2)
+  · intro n v hv
+    exact triple_create_whitelist_for_offset r 0#i64 (mtsm0, w) hwl _ _ _
+      (htri n n v v hv hv)
 
 end AutomataBuilder.PairAccFixpointSpecs
