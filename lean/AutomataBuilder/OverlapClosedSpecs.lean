@@ -16,6 +16,7 @@ the same style:
 | **`overlapClosed_of_tripleClosed`** | `OverlapClosed` from three container facts: rows of reassigned keys, an offset-`0` slot at every key, and `TripleClosed` |
 | `overlapClosed_of_keyImages` | the same with the row half replaced by `OverlapKeySpecs`' `hkey` ("the write map's images are keys") |
 | `tripleClosed_of_cases` (§3) | `TripleClosed` from the four `reassignState` cases, i.e. the exact surface a caller has to cover |
+| `exists_row_slot0_of_touch` (§1) | the `hslot` half: a `touch` at offset `0` gives the state a row with an offset-`0` slot (so `create_whitelist_for_offset` hands it out on every key) |
 
 ### What is *not* here, and why (read this before planning the round-side proof)
 
@@ -92,6 +93,18 @@ theorem slot0_of_some {r : TO} (s : MTState) {m : OffMap} {os : MTSSet}
     subst hoo
     exact hx
   · exact fun hx => triple_of_slots hm ho hx
+
+/-- **A `touch` at offset `0` gives the state a row with an offset-`0` slot** — the `hslot`
+hypothesis of `overlapClosed_of_tripleClosed`, for any relation a `touch` was written back on (so
+`create_whitelist_for_offset`, which `touch`es offset `0` on every key it walks, hands it out). -/
+theorem exists_row_slot0_of_touch (self : TO) (st : MTState) (bs : MTSSet) (tb : MTSSet → TO)
+    (h : automata.tape_overlaps.TapeOverlaps.touch self st 0#i64 = Result.ok (bs, tb))
+    (y : MTSSet) :
+    ∃ m os, lookupBy mtStateBEq st (tb y).overlaps.entries = some m ∧
+      lookupBy eqI64 0#i64 m.entries = some os := by
+  obtain ⟨om, hrow, hoff⟩ :=
+    AutomataBuilder.TapeOverlapsTripleSpecs.touchBack_set self st 0#i64 bs tb h y
+  exact ⟨om, y, hrow, hoff⟩
 
 /-! ## §2 `OverlapClosed` from the triple-level closure
 
