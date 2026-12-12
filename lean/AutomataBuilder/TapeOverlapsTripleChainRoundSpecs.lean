@@ -30,6 +30,7 @@ the value equations):
 
 | lemma | content |
 |---|---|
+| `MutexL_of_HTME` (§0) | the converse of `HTME_of_MutexL`: the analysis' `has_tape_mutual_exclusion = false` gives the loop's inline test (with `⟨i, scs⟩` as the source) |
 | `transitionLoop0Loop0Loop0_chain` | the term loop: keeps every triple, and chains the visited term's row |
 | `transitionLoop0Loop0_chain` | the per-product loop |
 | `transitionLoop0_chain` | **the round's insertion phase**, chained |
@@ -64,8 +65,46 @@ abbrev ProdMap := alloc.collections.btree.map.BTreeMap MTState
   (alloc.vec.Vec MTP) alloc.alloc.Global
 abbrev BTSIterP := alloc.collections.btree.set.Iter MTP
 abbrev BMAPIter := alloc.collections.btree.map.Iter MTState BSSet
-abbrev MutexL := AutomataBuilder.TapeOverlapsTripleChainSpecs.MutexL
+open AutomataBuilder.TapeOverlapsTripleChainSpecs (MutexL HTME_of_MutexL)
 open AutomataBuilder.TapeOverlapsTripleRoundSpecs (termState)
+
+/-! ## §0 The two directions of the mutex test
+
+`TapeOverlapsTripleChainSpecs.HTEM_of_MutexL` reads the loop's inline test as
+`has_tape_mutual_exclusion`; the converse is what a caller holding the analysis' statement
+(`has_tape_mutual_exclusion src tgt offset = ok false`) needs to feed the chained lemmas.  Both
+speak about `⟨i, scs⟩` as the source state, and the two tests agree on **every** input: at offset
+`0` the loop asks "same tape and a different cell state", which is exactly
+`has_tape_mutual_exclusion`'s "different cell state and offset `0`", and away from `0` both are
+`false`. -/
+
+/-- **`MutexL` from `has_tape_mutual_exclusion`**: the converse of `HTME_of_MutexL`. -/
+theorem MutexL_of_HTME (i : Std.U16) (scs : Std.U32) (sso : Std.I64) (w : MTState)
+    (h : HTME ⟨i, scs⟩ w sso = Result.ok false) : MutexL i scs sso w = false := by
+  unfold MutexL
+  unfold HTME automata.tape_overlaps.TapeOverlaps.has_tape_mutual_exclusion at h
+  by_cases hs : sso = 0#i64
+  · rw [if_pos hs]
+    by_cases hc : (w.tape_cell_state != scs) = true
+    · rw [if_pos hc]
+      by_cases hi : i = w.tape_no
+      · exfalso
+        subst hi
+        rw [if_pos rfl] at h
+        have hc' : (scs != w.tape_cell_state) = true := by
+          simp only [bne_iff_ne] at hc ⊢
+          exact fun he => hc he.symm
+        rw [if_pos hc'] at h
+        have hv : ¬ (sso = 0#i64) := by
+          have h' := Result.ok_injective h
+          simpa using h'
+        exact absurd hs hv
+      · have hne : w.tape_no ≠ i := fun he => hi he.symm
+        simp [hne]
+    · have hc' : (w.tape_cell_state != scs) = false := by
+        cases hv : (w.tape_cell_state != scs) <;> simp_all
+      rw [if_neg (by rw [hc']; simp)]
+  · rw [if_neg hs]
 
 /-! ## §1 The term loop
 
