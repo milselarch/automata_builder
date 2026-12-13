@@ -48,6 +48,7 @@ the first one through the fixpoint, so that the remaining residue is one stateme
 -/
 import AutomataBuilder.OffZeroAccSpecs
 import AutomataBuilder.OverlapBuildFSMSpecs
+import AutomataBuilder.TapeOverlapsSetNodupSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -61,6 +62,7 @@ open AutomataBuilder.BuildRemapStatePathsSpecs (MTState MTSSet cellStates)
 open AutomataBuilder.OutputPathGlue (WritesWhitelisted)
 open AutomataBuilder.TapeOverlapsTripleInsertSpecs (Triple)
 open AutomataBuilder.PairOffZeroSpecs (OffZeroTotalX)
+open AutomataBuilder.TapeOverlapsSetNodupSpecs (Wf)
 open AutomataBuilder.OffZeroAccSpecs (StateMem XTotal OffZeroAcc Cohab xTotal_triple
   offZeroAcc_of_xTotal_cohab offZeroTotalX_of_acc pairClosedX_of_merge_xTotal_cohab
   xTotal_of_round WhitelistOk)
@@ -122,6 +124,48 @@ theorem xAll_singleton {st : TOFSMState} (h : XTotal st.tape_overlaps) : XAll [s
 theorem xAll_mem {sts : List TOFSMState} (h : XAll sts) {st : TOFSMState} (hst : st ∈ sts) :
     XTotal st.tape_overlaps :=
   h st hst
+
+/-- **The second, representation-level invariant**: every state of the FSM's list is a well-formed
+relation (`TapeOverlapsSetNodupSpecs.Wf`).  It is what `OldPairsKeep`'s non-disappearance half
+needs (`TapeOverlapsRoundOccSpecs.round_disappeared_not_occurs`), and it is *not* implied by
+`XAll` — `XTotal` is a semantic statement about the round's closure, `Wf` a statement about the
+association lists the model stands in for the real containers.  The two are carried together
+(`WfAll` alongside `XAll`), because the round's step needs its *input's* `Wf`. -/
+def WfAll (sts : List TOFSMState) : Prop := ∀ st ∈ sts, Wf st.tape_overlaps
+
+/-- **`WfAll` shrinks with the state list** (`xAll_mono`'s shape). -/
+theorem wfAll_mono {sts sts' : List TOFSMState} (hsub : ∀ st, st ∈ sts → st ∈ sts')
+    (h : WfAll sts') : WfAll sts :=
+  fun st hst => h st (hsub st hst)
+
+/-- **An appended state keeps the invariant**, provided it is itself well-formed. -/
+theorem wfAll_append {sts : List TOFSMState} {st : TOFSMState}
+    (h : WfAll sts) (hst : Wf st.tape_overlaps) : WfAll (sts ++ [st]) := by
+  intro s hs
+  rcases List.mem_append.mp hs with hs' | hs'
+  · exact h s hs'
+  · rw [List.mem_singleton.mp hs']
+    exact hst
+
+/-- **The invariant at a member.** -/
+theorem wfAll_mem {sts : List TOFSMState} (h : WfAll sts) {st : TOFSMState} (hst : st ∈ sts) :
+    Wf st.tape_overlaps :=
+  h st hst
+
+/-- **`WfAll` survives `insert`** (`xAll_insert`'s shape: the list is unchanged or gains the
+inserted state at its end). -/
+theorem wfAll_insert {fsm : TOFSM} {idx : Std.Usize} {val : TOFSMState}
+    {r : core.result.Result (Std.Usize × Bool) automata.tape_overlaps_fsm.TapeOverlapsFSMError}
+    {fsm' : TOFSM}
+    (h : automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val = Result.ok (r, fsm'))
+    (hw : WfAll fsm.fsm_states.val) (hval : Wf val.tape_overlaps) :
+    WfAll fsm'.fsm_states.val := by
+  obtain hkeep | hpush :=
+    AutomataBuilder.OverlapKeyFSMSpecs.fsm_insert_spec fsm idx val r fsm' h
+  · rw [hkeep]
+    exact hw
+  · rw [hpush]
+    exact wfAll_append hw hval
 
 /-! ## §2 The round's step
 
