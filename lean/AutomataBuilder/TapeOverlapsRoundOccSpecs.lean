@@ -305,7 +305,12 @@ theorem apply_whitelist_subset (self : TO) (whitelist_overlaps : TO) (verbose : 
 residue (`transition_overlaps_loop0` only inserts, so this holds; proving it needs the
 `touch`/`insert_direct_overlap`/`insert_overlaps_for` layer's `Wf` preservation).  The loop's input
 is the state's own relation: `TapeOverlaps::clone` is the identity
-(`CloneSpecs.tapeOverlaps_clone_id`). -/
+(`CloneSpecs.tapeOverlaps_clone_id`).
+
+Note for the proof: the insertion layer will need `Wf` of the loop's *input*, so the statement is
+expected to be restated as `… → Wf st.tape_overlaps → … → Wf ov1`, which turns the input's `Wf` into
+a fixpoint invariant (`OffZeroAccFixpointSpecs`'s `XAll` is the model for that) and adds it to
+`round_disappeared_not_occurs`/`oldPairsKeep_of_whitelist` as a hypothesis. -/
 def InsWf (self : MTB) (st : TOFSMState) (verbose : Bool) (sw : SWMap) : Prop :=
   ∀ (istm : ProdMap) (nrip0 : BSSet) (iter0 : BMAPIter) (nrip1 : BSSet) (ov1 : TO),
     iter0.entries = sw.entries →
