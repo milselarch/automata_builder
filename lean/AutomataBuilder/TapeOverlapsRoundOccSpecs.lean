@@ -18,16 +18,16 @@ round's output.  The three steps of `transition_overlaps` contribute
 | **`transitionLoop1_no_occurs`** | **a state of the deleted list does not occur in the fold's output** |
 | `applyWhitelistLoop0_subset` / `apply_whitelist_subset` | `apply_whitelist` only removes triples |
 
-| `round_disappeared_not_occurs` | the round assembled: `StateMem tof p → p ∉ disappeared`, from
-`InsWf` (the insertion phase's `Wf`) and the input state's `Wf` |
+| `insWf` / `round_disappeared_not_occurs` | the insertion phase's `Wf` (proved by
+`TapeOverlapsWfInsertSpecs`), and the round assembled: `StateMem tof p → p ∉ disappeared` |
 
-The insertion phase's `Wf` is the honest residue here: `propagate_overlap`/`insert_overlaps_for`/
-`transition_overlaps_loop0` only *insert* (`BTreeSet::insert` deduplicates, and the write-backs either
-hand back the set they read or one element bigger), so `Wf` does survive a round — but proving that
-is a separate (large) piece of the insertion layer, and this module keeps it a hypothesis rather
-than an axiom.
+The insertion phase's `Wf` is *proved* in `TapeOverlapsWfInsertSpecs`
+(`propagate_overlap`/`insert_overlaps_for`/`transition_overlaps_loop0` only insert: `BTreeSet::insert`
+deduplicates, and every write-back hands back either the set it read or one element bigger), so the
+only thing left on this side is the input's `Wf` — a fixpoint invariant, not a residue.
 -/
 import AutomataBuilder.TapeOverlapsSetNodupSpecs
+import AutomataBuilder.TapeOverlapsWfInsertSpecs
 import AutomataBuilder.TapeOverlapsTripleRoundSpecs
 import AutomataBuilder.OffZeroAccFixpointSpecs
 
@@ -301,22 +301,27 @@ theorem apply_whitelist_subset (self : TO) (whitelist_overlaps : TO) (verbose : 
 (`loop1`) → `apply_whitelist`; the assembly below is the same peel `TapeOverlapsTripleRoundSpecs
 .round_triple_keep` does, with the occurrence reasoning above in place of its whitelist sanction. -/
 
-/-- **The insertion phase leaves a well-formed relation** — the round's one remaining structural
-residue (`transition_overlaps_loop0` only inserts, so this holds; proving it needs the
-`touch`/`insert_direct_overlap`/`insert_overlaps_for` layer's `Wf` preservation).  The loop's input
-is the state's own relation: `TapeOverlaps::clone` is the identity
-(`CloneSpecs.tapeOverlaps_clone_id`).
-
-Note for the proof: the insertion layer will need `Wf` of the loop's *input*, so the statement is
-expected to be restated as `… → Wf st.tape_overlaps → … → Wf ov1`, which turns the input's `Wf` into
-a fixpoint invariant (`OffZeroAccFixpointSpecs`'s `XAll` is the model for that) and adds it to
-`round_disappeared_not_occurs`/`oldPairsKeep_of_whitelist` as a hypothesis. -/
+/-- **The insertion phase leaves a well-formed relation** (`transition_overlaps_loop0` only
+inserts).  The loop's input is the state's own relation — `TapeOverlaps::clone` is the identity
+(`CloneSpecs.tapeOverlaps_clone_id`) — and the layer's preservation is
+`TapeOverlapsWfInsertSpecs.wf_transitionLoop0`; `insWf` below discharges the statement, so the
+only thing a caller has to supply is the input's `Wf` (a fixpoint invariant:
+`OffZeroAccFixpointSpecs`'s `XAll` is the model). -/
 def InsWf (self : MTB) (st : TOFSMState) (verbose : Bool) (sw : SWMap) : Prop :=
   ∀ (istm : ProdMap) (nrip0 : BSSet) (iter0 : BMAPIter) (nrip1 : BSSet) (ov1 : TO),
     iter0.entries = sw.entries →
     automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0 iter0 self istm nrip0
         st.tape_overlaps = Result.ok (nrip1, ov1) →
-    Wf ov1
+    Wf st.tape_overlaps → Wf ov1
+
+/-- **`InsWf` holds**: the insertion phase only inserts, so it keeps the relation's
+representation invariants (`TapeOverlapsWfInsertSpecs.wf_transitionLoop0`).  The `Wf` of the
+input is the `WfAll` fixpoint invariant (`OffZeroAccFixpointSpecs`, mirroring `XAll`). -/
+theorem insWf (self : MTB) (st : TOFSMState) (verbose : Bool) (sw : SWMap) :
+    InsWf self st verbose sw := by
+  intro istm nrip0 iter0 nrip1 ov1 hiter hcode hwf
+  exact AutomataBuilder.TapeOverlapsWfInsertSpecs.wf_transitionLoop0 istm sw.entries iter0 hiter
+    self nrip0 st.tape_overlaps (nrip1, ov1) hcode hwf
 
 /-- **The round's deletions and whitelist remove no occurrence of a disappeared state**: a state
 that occurs in the round's output (`Triple tof.tape_overlaps p _ _`, i.e. `StateMem tof p`) is not
@@ -329,7 +334,7 @@ theorem round_disappeared_not_occurs (self : MTB) (st : TOFSMState) (verbose : B
       = Result.ok (core.result.Result.Ok val))
     (h : automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps self st verbose
       = Result.ok (core.result.Result.Ok tof))
-    (hins : InsWf self st verbose sw) :
+    (hwf : Wf st.tape_overlaps) :
     ∀ p : MTState, (∃ (y : MTState) (o : Std.I64), Triple tof.tape_overlaps p y o) →
       p ∉ val.disappeared_states.elems := by
   unfold automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps at h
@@ -387,7 +392,8 @@ theorem round_disappeared_not_occurs (self : MTB) (st : TOFSMState) (verbose : B
   have htof' : tof = tof' := by simpa using (Result.ok_injective h33).symm
   -- the insertion phase's `Wf`, from the residue
   rw [hiter0, hov] at h22
-  have hwf1 : Wf ov1 := hins istm nrip0 ({ entries := sw.entries } : BMAPIter) nrip1 ov1 rfl h22
+  have hwf1 : Wf ov1 := insWf self st verbose sw istm nrip0
+    ({ entries := sw.entries } : BMAPIter) nrip1 ov1 rfl h22 hwf
   intro p hp
   obtain ⟨y, o, htri⟩ := hp
   rw [htof', htof] at htri
@@ -401,16 +407,16 @@ theorem round_disappeared_not_occurs (self : MTB) (st : TOFSMState) (verbose : B
 
 `OffZeroAccFixpointSpecs.OldPairsKeep` asks for three things per surviving pair: that both endpoints
 are not disappeared states, and that the whitelist sanctions the pair.  §4 gives the first two
-(from `InsWf`, the insertion phase's residue); only the whitelist sanction stays a residue. -/
+(from `Wf`, which the insertion layer preserves); only the whitelist sanction stays a residue. -/
 
 open AutomataBuilder.OffZeroAccSpecs (StateMem WhitelistOk)
 open AutomataBuilder.OffZeroAccFixpointSpecs (OldPairsKeep)
 
 /-- **`OldPairsKeep` from the whitelist's sanction alone.**  The non-disappearance conjuncts are
-`round_disappeared_not_occurs`; `hins` is the insertion phase's `Wf` (the structural residue of
-`TapeOverlapsSetNodupSpecs`), `hwl` the whitelist's semantic one. -/
+`round_disappeared_not_occurs`, which needs only `Wf` of the relation the round starts from
+(`hwf`, the fixpoint invariant); `hwl` is the whitelist's semantic residue. -/
 theorem oldPairsKeep_of_whitelist (self : MTB) (verbose : Bool)
-    (hins : ∀ (st : TOFSMState) (sw : SWMap), InsWf self st verbose sw)
+    (hwf : ∀ (st : TOFSMState), Wf st.tape_overlaps)
     (hwl : ∀ (st : TOFSMState) (sw : SWMap) (val : OptRes) (tof : TOFSMState),
       automata.multi_tape_builder.MultiTapeBuilder.determine_state_written st verbose
         = Result.ok sw →
@@ -425,8 +431,8 @@ theorem oldPairsKeep_of_whitelist (self : MTB) (verbose : Bool)
   intro st sw val tof hsw hco h p q hp hq hne hsp hsq
   refine ⟨?_, ?_, hwl st sw val tof hsw hco h p q hp hq hne hsp hsq⟩
   · exact round_disappeared_not_occurs self st verbose sw val tof hsw hco h
-      (hins st sw) p hp
+      (hwf st) p hp
   · exact round_disappeared_not_occurs self st verbose sw val tof hsw hco h
-      (hins st sw) q hq
+      (hwf st) q hq
 
 end AutomataBuilder.TapeOverlapsRoundOccSpecs
