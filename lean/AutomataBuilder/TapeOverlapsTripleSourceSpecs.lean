@@ -19,7 +19,7 @@ nor `target` is a triple of its input:
 | `insertDirect_stateMem` | the `StateMem` form: a state occurring in the output either occurred in the input, or is one of the two inserted states |
 
 
-### The rest of the specification, and why it is not here
+### The rest of the specification: where it now is
 
 The round calls `propagate_overlap` (`insert_overlaps_for source target off` twice + the two
 validations), and `insert_overlaps_for` chains: for each offset `k` of `target`'s row and each `z`
@@ -35,10 +35,23 @@ the intended statement is
       Triple self s x o ∨ s = source ∨ s = target ∨ ∃ z k, Triple self target z k ∧ s = z
 
 and it is the same induction as `TapeOverlapsTripleInsertSpecs`'s monotonicity lemmas
-(`insertOverlapsFor`, four loop levels) with the row-`k` set carried through.  With that and the same
-statement for `transition_overlaps_loop0`'s three levels, `NewPairsIns`'s "new endpoint" becomes
-"a state the round writes, or a state the input's relation already mentions", which is the form the
-product layer can attack.
+(`insertOverlapsFor`, four loop levels) with the row-`k` set carried through.  Session 68 proved
+it, and its round-level twin:
+
+* `TapeOverlapsTripleSourceLoopSpecs.insertOverlapsFor_cov` / `propagate_overlap_cov` — this
+  statement for `insert_overlaps_for` (whose `(some, some)` window only reaches the loop levels
+  `loop0`/`loop0_loop3`, exactly as for the monotonicity lemma) and for `propagate_overlap`
+  (whose second call walks `source`'s row, hence `Allowed2`);
+* `TapeOverlapsTripleSourceRoundSpecs.transitionLoop0_source` — the same through the round's three
+  loops: a triple of `transition_overlaps_loop0`'s output whose source is new is sourced at a
+  state the round writes, or at an entry of one of those states' rows in the round's input.
+
+So `NewPairsIns`'s "new endpoint" now reads "a state the round writes, or a state the input's
+relation already mentions", which is the form the product layer can attack.  The one thing still
+missing for consuming it is the *state-occurrence* (`StateMem`) form — my statements are about the
+**source** of a triple, and `NewPairsIns` asks about a state that may occur only as a target; the
+target side needs the dual component ("a target of a new triple is one of the inserted pair's two
+states", `insertDirect_triple_new`'s content in the target direction).
 -/
 import AutomataBuilder.TapeOverlapsTripleInsertSpecs
 import AutomataBuilder.OverlapKeyLoopSpecs
