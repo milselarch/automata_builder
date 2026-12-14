@@ -39,15 +39,24 @@ open Aeneas Aeneas.Std automata_builder
 open AutomataBuilder.BuildRemapStatePathsSpecs (MTState MTSSet)
 open AutomataBuilder.TapeOverlapsTripleInsertSpecs (Triple)
 open AutomataBuilder.TapeOverlapsSetNodupSpecs (Wf)
-open AutomataBuilder.OffZeroAccSpecs (StateMem XTotal WhitelistOk xTotal_of_round)
+open AutomataBuilder.OffZeroAccSpecs (StateMem XTotal Cohab WhitelistOk xTotal_of_round)
 open AutomataBuilder.OffZeroAccFixpointSpecs
-  (OldPairsKeep OldPairsKeepWl NewPairs RoundStepXW round_peel xTotal_round round_spec)
+  (OldPairsKeep OldPairsKeepWl NewPairs RoundStepXW round_peel xTotal_round round_spec
+   InvX CounterBoundX)
 
 namespace AutomataBuilder.OffZeroAccFixpointWfSpecs
 
 abbrev TO := automata.tape_overlaps.TapeOverlaps
 abbrev MTB := automata.multi_tape_builder.MultiTapeBuilder
 abbrev TOFSMState := automata.tape_overlaps_fsm.TapeOverlapsFSMState
+abbrev TOFSM := automata.tape_overlaps_fsm.TapeOverlapsFSM
+abbrev MTStatesMap := automata.tape_overlaps.MultiTapeStatesMap
+abbrev PWM := automata.product_writes_map.ProductWritesMap
+abbrev PWMap := alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global
+abbrev BSSet := alloc.collections.btree.set.BTreeSet automata.terms_multitape.MultiTapeProduct
+  alloc.alloc.Global
+abbrev CTErr := automata.multi_tape_builder.CompileTapesError
+abbrev TOFErr := automata.tape_overlaps_fsm.TapeOverlapsFSMError
 abbrev SWMap := alloc.collections.btree.map.BTreeMap MTState
   (alloc.collections.btree.set.BTreeSet automata.terms_multitape.MultiTapeProduct
     alloc.alloc.Global) alloc.alloc.Global
@@ -138,5 +147,55 @@ theorem roundStepXW_of_rounds (self : MTB) (verbose : Bool)
   obtain ⟨sw, opt, hsw, hco⟩ := round_peel self prev verbose val hval
   exact AutomataBuilder.TapeOverlapsWfWhitelistSpecs.round_wf self prev verbose sw opt val hsw hco
     hval hwf
+
+/-! ## §4 The assembly, with the residues named
+
+`OffZeroAccFixpointSpecs.pairClosedX_of_build_overlaps_fsm_wf` takes the loop's `RoundStepXW`; §3
+builds it from the round's success and the step's two semantic residues.  The lemma below is the
+composition, so the remaining work on this route is exactly
+
+* `hwl` — `OldPairsKeepWl`: the whitelist's sanction of a surviving old pair (`WhitelistOk`, i.e.
+  `apply_whitelist_triple`'s `NotRemoved` plus the whitelist's symmetry
+  `SingleTapeCompilationCoverage.Whitelist.closed`);
+* `hnew` — `NewPairs`: the insertion phase's accumulation (a pair of the round's output involving a
+  newly written state is an offset-`0` triple of that output);
+* `hco` — `Cohab mtsm fsm.fsm_states.val`, and the run-level container facts `hpos`/`hins`/`hsucc`.
+-/
+
+/-- **The assembly, modulo the two semantic residues.**  `hok` (every round succeeds), `hwl`
+(`OldPairsKeepWl`) and `hnew` (`NewPairs`) give `RoundStepXW` (§3), which
+`pairClosedX_of_build_overlaps_fsm_wf` composes with the fixpoint, the final FSM's `Cohab`, the merge
+and the whitelist projection. -/
+theorem pairClosedX_of_build_overlaps_fsm_wl {self : MTB} {verbose : Bool} {fsm : TOFSM}
+    {mtsm : MTStatesMap} {pw : PWMap} {r w : TO} {mtsm0 : MTStatesMap}
+    (hres : automata.multi_tape_builder.MultiTapeBuilder.build_overlaps_fsm self verbose
+      = Result.ok (core.result.Result.Ok fsm))
+    (hx0 : ∀ (to_ : TO) (rels : BSSet) (pwm0 : PWM) (initial : TOFSMState),
+      automata.tape_overlaps_fsm.TapeOverlapsFSMState.create to_ rels pwm0
+        = Result.ok initial → XTotal initial.tape_overlaps)
+    (hwf0 : Wf self.initial_overlaps)
+    (hok : ∀ (prev : TOFSMState), ∃ (val : TOFSMState),
+      transition_overlaps self prev verbose = Result.ok (core.result.Result.Ok val))
+    (hwl : OldPairsKeepWl self verbose) (hnew : NewPairs self verbose)
+    (hpos : ∀ (fsm : TOFSM) (val : TOFSMState) (idx : Std.Usize),
+      automata.tape_overlaps_fsm.TapeOverlapsFSM.find_state fsm val = Result.ok (some idx) →
+      ∃ st, fsm.fsm_states.val[idx.val]? = some st)
+    (hins : ∀ (fsm : TOFSM) (idx : Std.Usize) (val : TOFSMState),
+      InvX fsm idx →
+      (∃ (ni : Std.Usize) (upd : Bool) (fsm1 : TOFSM),
+        automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
+          = Result.ok (core.result.Result.Ok (ni, upd), fsm1)) ∨
+      (∃ (e : TOFErr) (fsm1 : TOFSM),
+        automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
+          = Result.ok (core.result.Result.Err e, fsm1)))
+    (hsucc : CounterBoundX)
+    (hco : Cohab mtsm fsm.fsm_states.val)
+    (hmerge : automata.tape_overlaps_fsm.TapeOverlapsFSM.merge fsm = Result.ok r)
+    (hwlr : automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset r 0#i64
+      = Result.ok (mtsm0, w))
+    (hw : AutomataBuilder.OutputPathGlue.WritesWhitelisted mtsm pw) :
+    AutomataBuilder.OutputPathGluePairsSpecs.PairClosedX mtsm w pw :=
+  AutomataBuilder.OffZeroAccFixpointSpecs.pairClosedX_of_build_overlaps_fsm_wf hres hx0 hwf0
+    (roundStepXW_of_rounds self verbose hok hwl hnew) hpos hins hsucc hco hmerge hwlr hw
 
 end AutomataBuilder.OffZeroAccFixpointWfSpecs
