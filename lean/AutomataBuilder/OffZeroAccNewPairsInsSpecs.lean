@@ -46,7 +46,9 @@ proved by this module):
   input), not about the containers: nothing in the tree relates `t.position` to the offsets in
   `st.tape_overlaps`, so the old half of `NewPairsIns` is provable only on top of the product layer
   (session-48 item 4's `hwf`/`ComboWellFormed`, ho‑59's "position-`0` term in a writing rule", the
-  half that measured *zero* failures).
+  half that measured *zero* failures).  `TapeOverlapsTripleSourceSpecs` starts the *other*
+  prerequisite — "which states can the insertion make rows" — at its bottom
+  (`insertDirect_triple_source`: at most the inserted pair's own two states).
 * **both endpoints new.**  `(*)` needs an input triple, so it is useless for a pair whose *other*
   endpoint is also created by this round; and a state absent from `st.tape_overlaps`'s rows cannot
   be the target of a `st` triple either (`insert_direct_overlap` writes both rows, so the relation's
