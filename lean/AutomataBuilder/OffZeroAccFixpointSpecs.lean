@@ -167,6 +167,12 @@ theorem wfAll_insert {fsm : TOFSM} {idx : Std.Usize} {val : TOFSMState}
   · rw [hpush]
     exact wfAll_append hw hval
 
+/-- **The initial singleton list**, representation half (`xAll_singleton`'s mirror). -/
+theorem wfAll_singleton {st : TOFSMState} (h : Wf st.tape_overlaps) : WfAll [st] := by
+  intro s hs
+  rw [List.mem_singleton.mp hs]
+  exact h
+
 /-! ## §2 The round's step
 
 `OffZeroAccSpecs.xTotal_of_round` is the round's lemma; here it is composed into the shape the
@@ -217,6 +223,21 @@ def OldPairsKeep (self : MTB) (verbose : Bool) : Prop :=
       p.tape_no ≠ q.tape_no → StateMem st.tape_overlaps p → StateMem st.tape_overlaps q →
       p ∉ val.disappeared_states.elems ∧ q ∉ val.disappeared_states.elems ∧
         AutomataBuilder.OffZeroAccSpecs.WhitelistOk val p q 0#i64
+
+/-- **`OldPairsKeep`'s residue**: only the whitelist's sanction.  Its other two conjuncts (`p`/`q`
+not a disappeared state) are *not* residue — they follow from `Wf` of the relation the round starts
+from (`TapeOverlapsRoundOccSpecs.round_disappeared_not_occurs`), which the fixpoint's `WfAll`
+invariant supplies.  Splitting the definition this way is what lets the round step take
+`Wf st.tape_overlaps` instead of the global `∀ st, Wf st.tape_overlaps` that
+`TapeOverlapsRoundOccSpecs.oldPairsKeep_of_whitelist` used to need. -/
+def OldPairsKeepWl (self : MTB) (verbose : Bool) : Prop :=
+  ∀ (st : TOFSMState) (sw : SWMap) (val : OptRes) (tof : TOFSMState),
+    determine_state_written st verbose = Result.ok sw →
+    create_optimizations st sw verbose = Result.ok (core.result.Result.Ok val) →
+    transition_overlaps self st verbose = Result.ok (core.result.Result.Ok tof) →
+    ∀ (p q : MTState), StateMem tof.tape_overlaps p → StateMem tof.tape_overlaps q →
+      p.tape_no ≠ q.tape_no → StateMem st.tape_overlaps p → StateMem st.tape_overlaps q →
+      AutomataBuilder.OffZeroAccSpecs.WhitelistOk val p q 0#i64
 
 /-- **The round's new pairs** (`xTotal_of_round`'s `hnew`), uniformly in the state: a pair of the
 round's output, both states present in it, of which at least one is absent from the round's input,
@@ -592,5 +613,341 @@ theorem pairClosedX_of_build_overlaps_fsm {self : MTB} {verbose : Bool} {fsm : T
     AutomataBuilder.OutputPathGluePairsSpecs.PairClosedX mtsm w pw :=
   pairClosedX_of_merge_xTotal_cohab mtsm0 hmerge
     (build_overlaps_fsm_xAll self verbose fsm hres hx0 hround hpos hins hsucc) hco hwl hw
+
+/-! ## §6 The fixpoint with the representation invariant (`WfAll`)
+
+`XAll` (§1) is the semantic invariant, `WfAll` the representation one; §6 restates §3–§5 for the
+pair.  `WfAll` is *needed* — the round step is `xTotal_round_wf`
+(`TapeOverlapsRoundOccSpecs`), which takes `Wf` of the round's **input** — and *produced*: the
+round's output is appended to the list (`wfAll_append`), so the loop's per-round hypothesis
+(`RoundStepXW`) carries both halves of the step, semantic and representation.  Nothing else changes:
+`hpos`, `hins` and `hsucc` stay stated at `InvX`, which `invX_of_invXW` recovers from `InvXW`, so a
+caller's existing hypotheses are reused as they are. -/
+
+/-- **The loop's pair invariant**: the index points at a state, and every state of the list is both
+total (`XAll`) and well-formed (`WfAll`). -/
+def InvXW (fsm : TOFSM) (prev_idx : Std.Usize) : Prop :=
+  ∃ prev : TOFSMState, fsm.fsm_states.val[prev_idx.val]? = some prev ∧
+    XAll fsm.fsm_states.val ∧ WfAll fsm.fsm_states.val
+
+/-- **`InvXW` forgets the representation half** — what `hins` and `hsucc` (stated at `InvX`) want. -/
+theorem invX_of_invXW {fsm : TOFSM} {prev_idx : Std.Usize} (h : InvXW fsm prev_idx) :
+    InvX fsm prev_idx := by
+  obtain ⟨prev, hget, hx, -⟩ := h
+  exact ⟨prev, hget, hx⟩
+
+/-- **The loop's per-state hypothesis, with the representation step.**  Every round succeeds and,
+given `Wf` of the round's input, keeps `XTotal` (the semantic half, `xTotal_round_wf`) *and* `Wf`
+(the representation half: the round's deletions are `deleteState_wf` and its whitelist step only
+removes).  The two halves are bundled so that a call site states one hypothesis per round. -/
+abbrev RoundStepXW (self : MTB) (verbose : Bool) : Prop :=
+  ∀ (prev : TOFSMState), ∃ (val : TOFSMState),
+    transition_overlaps self prev verbose = Result.ok (core.result.Result.Ok val) ∧
+      (Wf prev.tape_overlaps → XTotal prev.tape_overlaps → XTotal val.tape_overlaps) ∧
+      (Wf prev.tape_overlaps → Wf val.tape_overlaps)
+
+/-- **`XAll` and `WfAll` survive `insert`** (the pair form of `xAll_insert`). -/
+theorem insertPhase_xWfAll
+    (f : TOFSM → Std.Usize → Std.Usize → Result (core.result.Result TOFSM CTErr))
+    (fsm : TOFSM) (prev_idx rn1 : Std.Usize) (val : TOFSMState)
+    (hvalx : XTotal val.tape_overlaps) (hvalw : Wf val.tape_overlaps)
+    (ni : Std.Usize) (upd : Bool) (fsm1 : TOFSM)
+    (hinv : InvXW fsm prev_idx)
+    (hins1 : automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm prev_idx val
+      = Result.ok (core.result.Result.Ok (ni, upd), fsm1))
+    (hpos : ∀ (fsm : TOFSM) (val : TOFSMState) (idx : Std.Usize),
+      automata.tape_overlaps_fsm.TapeOverlapsFSM.find_state fsm val = Result.ok (some idx) →
+      ∃ st, fsm.fsm_states.val[idx.val]? = some st)
+    (hf : ∀ (fsm : TOFSM) (prev_idx round_no : Std.Usize), InvXW fsm prev_idx →
+      Std.WP.dspec (f fsm prev_idx round_no)
+        (fun res => ∀ fsm', res = core.result.Result.Ok fsm' →
+          XAll fsm'.fsm_states.val ∧ WfAll fsm'.fsm_states.val)) :
+    Std.WP.dspec (if upd = true then f fsm1 ni rn1
+        else Result.ok (core.result.Result.Ok fsm1))
+      (fun res => ∀ fsm', res = core.result.Result.Ok fsm' →
+        XAll fsm'.fsm_states.val ∧ WfAll fsm'.fsm_states.val) := by
+  obtain ⟨prev, hget, hxall, hwall⟩ := hinv
+  have hcases := AutomataBuilder.OverlapAccFixpointSpecs.fsm_insert_cases fsm prev_idx val ni upd
+    fsm1 hins1
+  split
+  · -- the loop continues: the index has to be in range
+    rename_i hupd
+    have hnext : InvXW fsm1 ni := by
+      rcases hcases with ⟨hpush, hni, -⟩ | ⟨hframe, hkeepcase⟩
+      · refine ⟨val, ?_, ?_, ?_⟩
+        · rw [hpush, hni]; simp
+        · rw [hpush]; exact xAll_append hxall hvalx
+        · rw [hpush]; exact wfAll_append hwall hvalw
+      · rcases hkeepcase with hfalse | ⟨i0, hfind, hni⟩
+        · rw [hfalse] at hupd
+          exact absurd hupd (by simp)
+        · obtain ⟨st, hst⟩ := hpos fsm val i0 hfind
+          refine ⟨st, ?_, ?_, ?_⟩
+          · rw [hframe, hni]; exact hst
+          · rw [hframe]; exact hxall
+          · rw [hframe]; exact hwall
+    exact hf fsm1 ni rn1 hnext
+  · -- the loop stops with the list `insert` left
+    rename_i hupd
+    have hx1 : XAll fsm1.fsm_states.val := by
+      rcases hcases with ⟨hpush, -, hupdt⟩ | ⟨hframe, -⟩
+      · rw [hupdt] at hupd
+        exact absurd rfl hupd
+      · rw [hframe]; exact hxall
+    have hw1 : WfAll fsm1.fsm_states.val := by
+      rcases hcases with ⟨hpush, -, hupdt⟩ | ⟨hframe, -⟩
+      · rw [hupdt] at hupd
+        exact absurd rfl hupd
+      · rw [hframe]; exact hwall
+    simp only [Std.WP.dspec_ok]
+    intro fsm' h
+    simp only [core.result.Result.Ok.injEq] at h
+    subst h
+    exact ⟨hx1, hw1⟩
+
+/-- **The fixpoint's `XAll` and `WfAll`.**  From `InvXW` at the start, every `Ok` result's state list
+satisfies both (§3's `build_overlaps_fsm_loop_xAll` with the representation invariant carried
+alongside). -/
+theorem build_overlaps_fsm_loop_xWfAll
+    (pwm : PWM)
+    (im : indexmap.map.IndexMap MTP Std.U32 std.hash.random.RandomState)
+    (mttg : automata.multi_tape_transition.MultiTapeTransitionsGroup)
+    (v : alloc.vec.Vec Std.U16) (i i1 : Std.I64) («to» : TO)
+    (verbose : Bool)
+    (hround : RoundStepXW
+      { prod_to_state_map := pwm, prod_priority_map := im, transitions_group := mttg,
+        tape_nos := v, leftmost_extent := i, rightmost_extent := i1,
+        initial_overlaps := «to» } verbose)
+    (hpos : ∀ (fsm : TOFSM) (val : TOFSMState) (idx : Std.Usize),
+      automata.tape_overlaps_fsm.TapeOverlapsFSM.find_state fsm val = Result.ok (some idx) →
+      ∃ st, fsm.fsm_states.val[idx.val]? = some st)
+    (hins : ∀ (fsm : TOFSM) (idx : Std.Usize) (val : TOFSMState),
+      InvX fsm idx →
+      (∃ (ni : Std.Usize) (upd : Bool) (fsm1 : TOFSM),
+        automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
+          = Result.ok (core.result.Result.Ok (ni, upd), fsm1)) ∨
+      (∃ (e : TOFErr) (fsm1 : TOFSM),
+        automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
+          = Result.ok (core.result.Result.Err e, fsm1)))
+    (hsucc : CounterBoundX) :
+    ∀ (fsm : TOFSM) (prev_idx round_no : Std.Usize),
+      InvXW fsm prev_idx →
+      Std.WP.dspec
+        (automata.multi_tape_builder.MultiTapeBuilder.build_overlaps_fsm_loop
+          pwm im mttg v i i1 «to» verbose fsm prev_idx round_no)
+        (fun res => ∀ fsm', res = core.result.Result.Ok fsm' →
+          XAll fsm'.fsm_states.val ∧ WfAll fsm'.fsm_states.val) := by
+  dspec_induction automata.multi_tape_builder.MultiTapeBuilder.build_overlaps_fsm_loop
+  intros f hf fsm prev_idx round_no hpre
+  simp only
+  split
+  · -- verbose: the debug prints are discarded, then the body is the same
+    rename_i hv
+    simp only [hv, ite_true]
+    unfold RoundStepXW at hround
+    rw [hv] at hround
+    have hbound : round_no.val + 1 ≤ Std.Usize.max :=
+      hsucc fsm prev_idx round_no (invX_of_invXW hpre)
+    obtain ⟨prev, hget, hxall, hwall⟩ := hpre
+    obtain ⟨rn1, hadd, -⟩ :=
+      AutomataBuilder.OverlapAccFixpointSpecs.usize_add_one_ok round_no hbound
+    simp only [hadd, AutomataBuilder.OverlapKeyFSMSpecs.fsm_get_state_spec, hget,
+      core.option.Option.unwrap, Result.ofOption, core.fmt.rt.Argument.new_display,
+      core.fmt.Arguments.new, std.io.stdio._print, Aeneas.Std.bind_ok,
+      AutomataBuilder.ComboLeafSpecs.bind_ok_bind,
+      automata.tape_overlaps_fsm.TapeOverlapsFSM.len,
+      AutomataBuilder.IndexMapSpecs.hashmap_len_eq]
+    obtain ⟨val, hval, hstepx, hstepw⟩ := hround prev
+    have hprevmem : prev ∈ fsm.fsm_states.val :=
+      AutomataBuilder.OverlapKeyFSMSpecs.fsm_get_state_mem fsm prev_idx prev
+        (by rw [AutomataBuilder.OverlapKeyFSMSpecs.fsm_get_state_spec, hget])
+    have hwfprev : Wf prev.tape_overlaps := wfAll_mem hwall hprevmem
+    have hxval : XTotal val.tape_overlaps := hstepx hwfprev (xAll_mem hxall hprevmem)
+    have hwval : Wf val.tape_overlaps := hstepw hwfprev
+    simp only [hval, core.result.Result.Insts.CoreOpsTry.branch, Aeneas.Std.bind_ok]
+    obtain (⟨ni, upd, fsm1, hins1⟩ | ⟨e, fsm1, hins1⟩) :=
+      hins fsm prev_idx val (invX_of_invXW ⟨prev, hget, hxall, hwall⟩)
+    · simp only [hins1, Aeneas.Std.bind_ok]
+      simp
+      exact insertPhase_xWfAll f fsm prev_idx rn1 val hxval hwval ni upd fsm1
+        ⟨prev, hget, hxall, hwall⟩ hins1 hpos hf
+    · simp only [hins1, Aeneas.Std.bind_ok]
+      simp
+      simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        automata.multi_tape_builder.CompileTapesError.Insts.CoreConvertFromTapeOverlapsFSMError,
+        automata.multi_tape_builder.CompileTapesError.Insts.CoreConvertFromTapeOverlapsFSMError.from,
+        Aeneas.Std.bind_ok]
+      simp only [AutomataBuilder.ComboLeafSpecs.bind_ok_bind, Aeneas.Std.bind_ok, Std.WP.dspec_ok]
+      intro fsm' h
+      exact absurd h (by simp)
+  · -- non-verbose
+    rename_i hv
+    have hv' : verbose = false := by cases verbose <;> simp_all
+    simp only [hv', ite_false]
+    unfold RoundStepXW at hround
+    rw [hv'] at hround
+    have hbound : round_no.val + 1 ≤ Std.Usize.max :=
+      hsucc fsm prev_idx round_no (invX_of_invXW hpre)
+    obtain ⟨prev, hget, hxall, hwall⟩ := hpre
+    obtain ⟨rn1, hadd, -⟩ :=
+      AutomataBuilder.OverlapAccFixpointSpecs.usize_add_one_ok round_no hbound
+    simp only [hadd, Aeneas.Std.bind_ok,
+      AutomataBuilder.OverlapKeyFSMSpecs.fsm_get_state_spec, hget,
+      core.option.Option.unwrap, Result.ofOption, Aeneas.Std.bind_ok]
+    obtain ⟨val, hval, hstepx, hstepw⟩ := hround prev
+    have hprevmem : prev ∈ fsm.fsm_states.val :=
+      AutomataBuilder.OverlapKeyFSMSpecs.fsm_get_state_mem fsm prev_idx prev
+        (by rw [AutomataBuilder.OverlapKeyFSMSpecs.fsm_get_state_spec, hget])
+    have hwfprev : Wf prev.tape_overlaps := wfAll_mem hwall hprevmem
+    have hxval : XTotal val.tape_overlaps := hstepx hwfprev (xAll_mem hxall hprevmem)
+    have hwval : Wf val.tape_overlaps := hstepw hwfprev
+    simp only [hval, core.result.Result.Insts.CoreOpsTry.branch, Aeneas.Std.bind_ok]
+    obtain (⟨ni, upd, fsm1, hins1⟩ | ⟨e, fsm1, hins1⟩) :=
+      hins fsm prev_idx val (invX_of_invXW ⟨prev, hget, hxall, hwall⟩)
+    · simp only [hins1, Aeneas.Std.bind_ok]
+      simp
+      exact insertPhase_xWfAll f fsm prev_idx rn1 val hxval hwval ni upd fsm1
+        ⟨prev, hget, hxall, hwall⟩ hins1 hpos hf
+    · simp only [hins1, Aeneas.Std.bind_ok]
+      simp
+      simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        automata.multi_tape_builder.CompileTapesError.Insts.CoreConvertFromTapeOverlapsFSMError,
+        automata.multi_tape_builder.CompileTapesError.Insts.CoreConvertFromTapeOverlapsFSMError.from,
+        Aeneas.Std.bind_ok]
+      simp only [AutomataBuilder.ComboLeafSpecs.bind_ok_bind, Aeneas.Std.bind_ok, Std.WP.dspec_ok]
+      intro fsm' h
+      exact absurd h (by simp)
+
+/-- **`XAll` and `WfAll` for the FSM `build_overlaps_fsm` builds.**  The base case is the seed
+relation: `XTotal` is `hx0` (§4) and `Wf` is `hwf0`, both taken at `self.initial_overlaps`
+(`create` stores the relation it is handed, `create_tape_overlaps`, and `clone` is the identity,
+`clone_eq`). -/
+theorem build_overlaps_fsm_xWfAll (self : MTB) (verbose : Bool) (fsm : TOFSM)
+    (hres : automata.multi_tape_builder.MultiTapeBuilder.build_overlaps_fsm self verbose
+      = Result.ok (core.result.Result.Ok fsm))
+    (hx0 : ∀ (to_ : TO) (rels : BSSet) (pwm0 : PWM) (initial : TOFSMState),
+      automata.tape_overlaps_fsm.TapeOverlapsFSMState.create to_ rels pwm0
+        = Result.ok initial → XTotal initial.tape_overlaps)
+    (hwf0 : Wf self.initial_overlaps)
+    (hround : RoundStepXW
+      { prod_to_state_map := self.prod_to_state_map,
+        prod_priority_map := self.prod_priority_map,
+        transitions_group := self.transitions_group,
+        tape_nos := self.tape_nos,
+        leftmost_extent := self.leftmost_extent,
+        rightmost_extent := self.rightmost_extent,
+        initial_overlaps := self.initial_overlaps } verbose)
+    (hpos : ∀ (fsm : TOFSM) (val : TOFSMState) (idx : Std.Usize),
+      automata.tape_overlaps_fsm.TapeOverlapsFSM.find_state fsm val = Result.ok (some idx) →
+      ∃ st, fsm.fsm_states.val[idx.val]? = some st)
+    (hins : ∀ (fsm : TOFSM) (idx : Std.Usize) (val : TOFSMState),
+      InvX fsm idx →
+      (∃ (ni : Std.Usize) (upd : Bool) (fsm1 : TOFSM),
+        automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
+          = Result.ok (core.result.Result.Ok (ni, upd), fsm1)) ∨
+      (∃ (e : TOFErr) (fsm1 : TOFSM),
+        automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
+          = Result.ok (core.result.Result.Err e, fsm1)))
+    (hsucc : CounterBoundX) :
+    XAll fsm.fsm_states.val ∧ WfAll fsm.fsm_states.val := by
+  obtain ⟨pwm0, k, m, rels, to_, initial, fsm0, huf, hprod, hmap, hcoll, hclone, hcreate, hnew,
+    hloop⟩ := AutomataBuilder.OverlapBuildFSMSpecs.build_overlaps_fsm_peel self verbose fsm hres
+  have hxinit : XTotal initial.tape_overlaps := hx0 to_ rels pwm0 initial hcreate
+  have hwfinit : Wf initial.tape_overlaps := by
+    rw [AutomataBuilder.OverlapKeyAssemblySpecs.create_tape_overlaps to_ rels pwm0 initial hcreate,
+      AutomataBuilder.OverlapBuildFSMSpecs.clone_eq self to_ hclone]
+    exact hwf0
+  have hst : fsm0.fsm_states.val = [initial] :=
+    AutomataBuilder.OverlapKeyFSMSpecs.fsm_new_states initial fsm0 hnew
+  refine AutomataBuilder.OverlapBuildFSMSpecs.dspec_at_ok
+    (build_overlaps_fsm_loop_xWfAll self.prod_to_state_map self.prod_priority_map
+      self.transitions_group self.tape_nos self.leftmost_extent self.rightmost_extent
+      self.initial_overlaps verbose hround hpos hins hsucc fsm0
+      automata.tape_overlaps_fsm.TapeOverlapsFSM.INITIAL_STATE_INDEX 0#usize ?_) hloop fsm rfl
+  refine ⟨initial, ?_, ?_, ?_⟩
+  · rw [hst]
+    simp [automata.tape_overlaps_fsm.TapeOverlapsFSM.INITIAL_STATE_INDEX]
+  · rw [hst]
+    exact xAll_singleton hxinit
+  · rw [hst]
+    exact wfAll_singleton hwfinit
+
+/-- **The accumulator at the FSM `build_overlaps_fsm` builds** (the pair-invariant form of
+`offZeroAcc_of_build_overlaps_fsm`). -/
+theorem offZeroAcc_of_build_overlaps_fsm_wf {self : MTB} {verbose : Bool} {fsm : TOFSM}
+    {mtsm : MTStatesMap}
+    (hres : automata.multi_tape_builder.MultiTapeBuilder.build_overlaps_fsm self verbose
+      = Result.ok (core.result.Result.Ok fsm))
+    (hx0 : ∀ (to_ : TO) (rels : BSSet) (pwm0 : PWM) (initial : TOFSMState),
+      automata.tape_overlaps_fsm.TapeOverlapsFSMState.create to_ rels pwm0
+        = Result.ok initial → XTotal initial.tape_overlaps)
+    (hwf0 : Wf self.initial_overlaps)
+    (hround : RoundStepXW
+      { prod_to_state_map := self.prod_to_state_map,
+        prod_priority_map := self.prod_priority_map,
+        transitions_group := self.transitions_group,
+        tape_nos := self.tape_nos,
+        leftmost_extent := self.leftmost_extent,
+        rightmost_extent := self.rightmost_extent,
+        initial_overlaps := self.initial_overlaps } verbose)
+    (hpos : ∀ (fsm : TOFSM) (val : TOFSMState) (idx : Std.Usize),
+      automata.tape_overlaps_fsm.TapeOverlapsFSM.find_state fsm val = Result.ok (some idx) →
+      ∃ st, fsm.fsm_states.val[idx.val]? = some st)
+    (hins : ∀ (fsm : TOFSM) (idx : Std.Usize) (val : TOFSMState),
+      InvX fsm idx →
+      (∃ (ni : Std.Usize) (upd : Bool) (fsm1 : TOFSM),
+        automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
+          = Result.ok (core.result.Result.Ok (ni, upd), fsm1)) ∨
+      (∃ (e : TOFErr) (fsm1 : TOFSM),
+        automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
+          = Result.ok (core.result.Result.Err e, fsm1)))
+    (hsucc : CounterBoundX)
+    (hco : Cohab mtsm fsm.fsm_states.val) :
+    OffZeroAcc mtsm fsm.fsm_states.val :=
+  offZeroAcc_of_xTotal_cohab
+    (build_overlaps_fsm_xWfAll self verbose fsm hres hx0 hwf0 hround hpos hins hsucc).1 hco
+
+/-- **The assembly with the representation invariant carried**: `build_overlaps_fsm`'s
+`XAll ∧ WfAll` + the final FSM's `Cohab` + the merge and the whitelist projection ⟹ `PairClosedX`
+at the relation `compile_tapes` hands to the remap.  This is
+`pairClosedX_of_build_overlaps_fsm` with the round's `Wf` step in the loop instead of a global
+`∀ st, Wf st.tape_overlaps` hypothesis, so the `OldPairsKeep` half reduces to the whitelist's
+sanction (`OldPairsKeepWl`) alone. -/
+theorem pairClosedX_of_build_overlaps_fsm_wf {self : MTB} {verbose : Bool} {fsm : TOFSM}
+    {mtsm : MTStatesMap} {pw : PWMap} {r w : TO} {mtsm0 : MTStatesMap}
+    (hres : automata.multi_tape_builder.MultiTapeBuilder.build_overlaps_fsm self verbose
+      = Result.ok (core.result.Result.Ok fsm))
+    (hx0 : ∀ (to_ : TO) (rels : BSSet) (pwm0 : PWM) (initial : TOFSMState),
+      automata.tape_overlaps_fsm.TapeOverlapsFSMState.create to_ rels pwm0
+        = Result.ok initial → XTotal initial.tape_overlaps)
+    (hwf0 : Wf self.initial_overlaps)
+    (hround : RoundStepXW
+      { prod_to_state_map := self.prod_to_state_map,
+        prod_priority_map := self.prod_priority_map,
+        transitions_group := self.transitions_group,
+        tape_nos := self.tape_nos,
+        leftmost_extent := self.leftmost_extent,
+        rightmost_extent := self.rightmost_extent,
+        initial_overlaps := self.initial_overlaps } verbose)
+    (hpos : ∀ (fsm : TOFSM) (val : TOFSMState) (idx : Std.Usize),
+      automata.tape_overlaps_fsm.TapeOverlapsFSM.find_state fsm val = Result.ok (some idx) →
+      ∃ st, fsm.fsm_states.val[idx.val]? = some st)
+    (hins : ∀ (fsm : TOFSM) (idx : Std.Usize) (val : TOFSMState),
+      InvX fsm idx →
+      (∃ (ni : Std.Usize) (upd : Bool) (fsm1 : TOFSM),
+        automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
+          = Result.ok (core.result.Result.Ok (ni, upd), fsm1)) ∨
+      (∃ (e : TOFErr) (fsm1 : TOFSM),
+        automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
+          = Result.ok (core.result.Result.Err e, fsm1)))
+    (hsucc : CounterBoundX)
+    (hco : Cohab mtsm fsm.fsm_states.val)
+    (hmerge : automata.tape_overlaps_fsm.TapeOverlapsFSM.merge fsm = Result.ok r)
+    (hwl : automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset r 0#i64
+      = Result.ok (mtsm0, w))
+    (hw : WritesWhitelisted mtsm pw) :
+    AutomataBuilder.OutputPathGluePairsSpecs.PairClosedX mtsm w pw :=
+  pairClosedX_of_merge_xTotal_cohab mtsm0 hmerge
+    (build_overlaps_fsm_xWfAll self verbose fsm hres hx0 hwf0 hround hpos hins hsucc).1 hco hwl hw
 
 end AutomataBuilder.OffZeroAccFixpointSpecs
