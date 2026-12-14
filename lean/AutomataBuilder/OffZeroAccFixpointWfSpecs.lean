@@ -29,6 +29,7 @@ in the tree, so the layer is a transcription of `TapeOverlapsWfInsertSpecs` with
 -/
 import AutomataBuilder.TapeOverlapsRoundOccSpecs
 import AutomataBuilder.OffZeroAccSpecs
+import AutomataBuilder.TapeOverlapsWfWhitelistSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -119,5 +120,23 @@ theorem roundStepXW (self : MTB) (verbose : Bool)
   obtain ⟨val, hval⟩ := hok prev
   exact ⟨val, hval, fun hwf hx => xTotal_round_wf self verbose hwl hnew hval hwf hx,
     fun hwf => hwfround prev val hval hwf⟩
+
+/-! ## §3 `RoundStepXW`, discharged from the round's success -/
+
+/-- **`RoundStepXW` from the round's success alone.**  The semantic half is `xTotal_round_wf` (§2),
+the representation half is `TapeOverlapsWfWhitelistSpecs.round_wf` (the round keeps `Wf`: insertion →
+deletions → whitelist), and both take the round's `Wf` of the input.  With this, the fixpoint's only
+residues are the two of the semantic step: `OldPairsKeepWl` (the whitelist's sanction) and
+`NewPairs`. -/
+theorem roundStepXW_of_rounds (self : MTB) (verbose : Bool)
+    (hok : ∀ (prev : TOFSMState), ∃ (val : TOFSMState),
+      transition_overlaps self prev verbose = Result.ok (core.result.Result.Ok val))
+    (hwl : OldPairsKeepWl self verbose) (hnew : NewPairs self verbose) :
+    RoundStepXW self verbose := by
+  refine roundStepXW self verbose hok hwl hnew ?_
+  intro prev val hval hwf
+  obtain ⟨sw, opt, hsw, hco⟩ := round_peel self prev verbose val hval
+  exact AutomataBuilder.TapeOverlapsWfWhitelistSpecs.round_wf self prev verbose sw opt val hsw hco
+    hval hwf
 
 end AutomataBuilder.OffZeroAccFixpointWfSpecs
