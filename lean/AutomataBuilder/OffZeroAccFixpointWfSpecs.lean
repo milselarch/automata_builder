@@ -156,7 +156,11 @@ composition, so the remaining work on this route is exactly
 
 * `hwl` — `OldPairsKeepWl`: the whitelist's sanction of a surviving old pair (`WhitelistOk`, i.e.
   `apply_whitelist_triple`'s `NotRemoved` plus the whitelist's symmetry
-  `SingleTapeCompilationCoverage.Whitelist.closed`);
+  `SingleTapeCompilationCoverage.Whitelist.closed`).  **Superseded (session 64)**: `WhitelistOk`'s
+  second conjunct is offset-free, i.e. stronger than what `remove_overlaps_for` does, and not
+  payable by a real whitelist — `OffZeroAccWhitelistZeroSpecs.pairClosedX_of_build_overlaps_fsm_zero`
+  replaces it by the whitelist's *content* (`NoOffsetZero`), with the sharp (`NotRemovedNeg`) form
+  of the removal layer;
 * `hnew` — `NewPairs`: the insertion phase's accumulation (a pair of the round's output involving a
   newly written state is an offset-`0` triple of that output);
 * `hco` — `Cohab mtsm fsm.fsm_states.val`, and the run-level container facts `hpos`/`hins`/`hsucc`.

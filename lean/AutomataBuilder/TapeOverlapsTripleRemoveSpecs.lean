@@ -15,31 +15,42 @@ The function (`Funs.lean:16196`, `tape_overlaps.rs:294`) is a `remove`-flavoured
   `(tgt, -off)`;
 * two validations (slot-identity, `validate_triple`).
 
-So exactly two triples can die: `(src, tgt, off)` and `(tgt, src, -off)`.  The statement below is
-the "unless" form, and it deliberately does *not* mention the negated offset: `-. off` is an
-**axiom** (`FunsExternal.I64.Insts.CoreOpsArithNegI64.neg`), so `i` never surfaces at a call site
-and no hypothesis can compare an offset with it.  The price is that the second exclusion is stated
-as `s = tgt → x ≠ src` (independent of the offset), which is sound because it is stronger than
-what the second removal needs.
+So exactly two triples can die: `(src, tgt, off)` and `(tgt, src, -off)`.  Both forms below are
+"unless" statements; they differ in how the *second* removal is excluded:
+
+* the **offset-aware** form (`…_neg`, §1 and §4) says `s = tgt → o = i → x ≠ src`, where `i` is the
+  code's own negated offset, i.e. it excludes exactly the triples the second removal targets.  This
+  is the sharp form: a caller whose triple sits at `o = 0#i64` discharges it by knowing `i ≠ 0`
+  (`NegSpec` in `OverlapInsertInvSpecs`: the axiom is total, involutive and `i = 0 ↔ off = 0`);
+* the **offset-free** form drops `o = i` (the negation `-. off` is an **axiom**,
+  `FunsExternal.I64.Insts.CoreOpsArithNegI64.neg`, so `i` is not comparable with anything at a call
+  site).  It is *strictly stronger*: it excludes `(tgt, src, ·)` at every offset, which a caller can
+  only supply for a triple whose state is neither `src` nor `tgt` — or, as
+  `OffZeroAccWhitelistZeroSpecs` shows, when the whitelist it walks has no slot at the offset that
+  `-. o` could name.
 
 | lemma | content |
 |---|---|
-| `removeOverlapsFor_triple` | **a triple survives unless it is `(src, tgt, off)` or `(tgt, src, ·)`** |
+| `removeOverlapsFor_triple_neg` | **a triple survives unless it is `(src, tgt, off)` or `(tgt, src, i)`** (offset kept) |
+| `removeOverlapsFor_triple` | the offset-free form (from the sharp one) |
 | `removeOverlapsFor_triple_ne` | the special case a loop call site has: the triple's state is neither |
 | `touchBack_triple_rev` / `validate_triple_rev` | the reverse dispatches (a write-back of a *subset* loses nothing) |
 | `removeOverlapsFor_triple_subset` | **a removal only shrinks the relation** |
 | `closure1_wl_call_mut` / `snapshot_collect_wl` | the whitelist loop's `touch → iter → map → collect` is the set `touch` handed out |
-| `NotRemoved` | the two triples a whitelist call may kill: `(source_state, t, off)`, `(t, source_state, ·)` |
-| `applyWhitelistLoop0Loop0Loop0_triple` / `…_subset` | the innermost loop (one slot's states) |
-| `applyWhitelistLoop0Loop0_triple` / `…_subset` | the offset loop (the whitelist row's slots) |
-| `applyWhitelistLoop0_triple` | the source-state loop |
-| `apply_whitelist_triple` | **`apply_whitelist` keeps every triple its whitelist row sanctions** |
+| `NotRemoved` / `NotRemovedNeg` | the two triples a whitelist call may kill: `(source_state, t, off)`, `(t, source_state, ·)` / `(t, source_state, i)` |
+| `applyWhitelistLoop0Loop0Loop0_triple_neg` / `…_triple` / `…_subset` | the innermost loop (one slot's states) |
+| `applyWhitelistLoop0Loop0_triple_neg` / `…_triple` / `…_subset` | the offset loop (the whitelist row's slots) |
+| `applyWhitelistLoop0_triple_neg` / `…_triple` | the source-state loop |
+| `apply_whitelist_triple_neg` / `apply_whitelist_triple` | **`apply_whitelist` keeps every triple its whitelist row sanctions** |
 
 A caller-facing note: the loops only *remove* members the whitelist's set at that offset does not
 contain, so the exclusion hypotheses are conditional on `t ∉ wos.elems`; a caller whose member is
-in `wos` (the whitelist claims the overlap) discharges them by contradiction.  The second conjunct
-of `NotRemoved` (the `(t, source_state, ·)` triple) additionally needs the whitelist's *symmetry*;
-that is the semantic residue of the round (`SingleTapeCompilationCoverage.Whitelist.closed`).
+in `wos` (the whitelist claims the overlap) discharges them by contradiction.  The *first* conjunct
+is what a whitelist built by `build_whitelist_overlaps` makes vacuous at `off = 0` (it only ever
+inserts at `write_offset != 0`); the *second* conjunct is what the round used to carry as its
+semantic residue (`SingleTapeCompilationCoverage.Whitelist.closed`, the whitelist's symmetry) — with
+the offset kept it follows from the same "no offset-`0` slot" fact, which is
+`OffZeroAccWhitelistZeroSpecs`.
 -/
 import AutomataBuilder.TapeOverlapsTripleDeleteSpecs
 
@@ -71,15 +82,15 @@ abbrev allocInst : core.alloc.AllocatorClone alloc.alloc.Global :=
 /-- **`remove_overlaps_for` keeps every triple except the two it removes.**
 
 `hsrc` excludes the triple removed from `src`'s slot (the `(src, tgt, off)` one) and `htgt` the
-one removed from `tgt`'s slot (the `(tgt, src, -off)` one; stated without the offset, see the
-module header). -/
-theorem removeOverlapsFor_triple (self : TO) (src tgt : MTState) (off : Std.I64)
+one removed from `tgt`'s slot (the `(tgt, src, -. off)` one, with the code's own negated offset `i`
+named by the hypothesis). -/
+theorem removeOverlapsFor_triple_neg (self : TO) (src tgt : MTState) (off : Std.I64)
     (r : Bool × TO)
     (hr : automata.tape_overlaps.TapeOverlaps.remove_overlaps_for self src tgt off
       = Result.ok r)
     {s x : MTState} {o : Std.I64} (ht : Triple self s x o)
     (hsrc : s = src → o = off → x ≠ tgt)
-    (htgt : s = tgt → x ≠ src) :
+    (htgt : ∀ (i : Std.I64), (-. off) = Result.ok i → s = tgt → o = i → x ≠ src) :
     Triple r.2 s x o := by
   unfold automata.tape_overlaps.TapeOverlaps.remove_overlaps_for at hr
   obtain ⟨bm, tsb, h1, h2⟩ :=
@@ -353,7 +364,7 @@ theorem removeOverlapsFor_triple (self : TO) (src tgt : MTState) (off : Std.I64)
       intro hs ho
       have hss : s = tgt := (AutomataBuilder.KeyEqSpecs.mtStateBEq_iff s tgt).mp hs
       have hoo : o = i := (eqI64_iff o i).mp ho
-      have hxne : x ≠ src := htgt hss
+      have hxne : x ≠ src := htgt i hneg hss hoo
       have hx4 : x ∈ bs4.elems :=
         (AutomataBuilder.TapeOverlapsTripleInsertSpecs.touch_triple_slot_iff (tb2 bs3) tgt i bs4
           tb3 h15 x).mp (by rw [hss, hoo] at hstep; exact hstep)
@@ -362,6 +373,19 @@ theorem removeOverlapsFor_triple (self : TO) (src tgt : MTState) (off : Std.I64)
         bs4.elems hx4
     exact AutomataBuilder.TapeOverlapsTripleInsertSpecs.validate_triple (tb3 bs5) src self7 h19 s x
       o hstep2
+
+/-- **`removeOverlapsFor_triple`, from the offset-aware form.**  The offset-free exclusion
+`s = tgt → x ≠ src` is stronger than what the second removal needs (it kills `(tgt, src, ·)` only
+at `-. off`), so it instantiates the offset-aware second hypothesis. -/
+theorem removeOverlapsFor_triple (self : TO) (src tgt : MTState) (off : Std.I64)
+    (r : Bool × TO)
+    (hr : automata.tape_overlaps.TapeOverlaps.remove_overlaps_for self src tgt off
+      = Result.ok r)
+    {s x : MTState} {o : Std.I64} (ht : Triple self s x o)
+    (hsrc : s = src → o = off → x ≠ tgt)
+    (htgt : s = tgt → x ≠ src) :
+    Triple r.2 s x o :=
+  removeOverlapsFor_triple_neg self src tgt off r hr ht hsrc (fun _ _ h2 _ => htgt h2)
 
 /-- **The form a loop call site uses**: a triple whose state is neither `src` nor `tgt` survives.
 (One of the two `removeOverlapsFor_triple` exclusions is `s = src` and the other `s = tgt`, so
@@ -755,6 +779,23 @@ offset). -/
 def NotRemoved (source_state : MTState) (offset : Std.I64) (t : MTState)
     (s x : MTState) (o : Std.I64) : Prop :=
   (s = source_state → o = offset → x ≠ t) ∧ (s = t → x ≠ source_state)
+/-- **The triples a whitelist removal step may kill, with the offset kept**: `(source_state, t,
+offset)` and `(t, source_state, -. offset)` — the second one *at the negated offset*, which is what
+`remove_overlaps_for`'s second `BTreeSet::remove` actually targets.  `NotRemoved` drops that offset
+(the negation is an opaque axiom there, so no caller could compare an offset with it); with
+`NegSpec` (`OverlapInsertInvSpecs`: the axiom is total, involutive and `i = 0 ↔ off = 0`) the
+offset is what makes the second conjunct *vacuous* at `o = 0#i64` for a whitelist with no
+offset-`0` slot — see `OffZeroAccWhitelistZeroSpecs`. -/
+def NotRemovedNeg (source_state : MTState) (offset : Std.I64) (t : MTState)
+    (s x : MTState) (o : Std.I64) : Prop :=
+  (s = source_state → o = offset → x ≠ t) ∧
+    (∀ (i : Std.I64), (-. offset) = Result.ok i → s = t → o = i → x ≠ source_state)
+
+/-- The offset-free exclusion implies the offset-aware one. -/
+theorem notRemovedNeg_of_notRemoved {source_state : MTState} {offset : Std.I64} {t : MTState}
+    {s x : MTState} {o : Std.I64} (h : NotRemoved source_state offset t s x o) :
+    NotRemovedNeg source_state offset t s x o :=
+  ⟨h.1, fun _ _ h2 _ => h.2 h2⟩
 
 theorem closure1_wl_call_mut (c : WTape) (x : MTState) :
     WTapeInst.call_mut c x = Result.ok (x, c) := rfl
@@ -816,12 +857,14 @@ theorem snapshot_collect_wl (bs : MTSSet) (c : WTape) (v : alloc.vec.Vec MTState
       rw [dif_neg hlen]] at h
     simp at h
 
+/-! ## §4 The offset-aware forms: the whitelist loops with the negated offset kept -/
+
 /-- **`apply_whitelist`'s innermost loop keeps every triple it does not remove.**
 
 The loop walks the relation's `(source_state, offset)` slot; a member `t` it removes (it is in the
 slot and not in the whitelist's set `wos`) is exactly a `remove_overlaps_for source_state t offset`
-call, so `NotRemoved` is the exclusion a caller has to supply. -/
-theorem applyWhitelistLoop0Loop0Loop0_triple :
+call, so `NotRemovedNeg` is the exclusion a caller has to supply. -/
+theorem applyWhitelistLoop0Loop0Loop0_triple_neg :
     ∀ (l : List MTState), ∀ (iter : IVState), iter.val = l →
       ∀ (self : TO) (verbose : Bool) (source_state : MTState) (wos : MTSSet)
         (offset : Std.I64) (wot : U16Set) (r : TO),
@@ -829,7 +872,7 @@ theorem applyWhitelistLoop0Loop0Loop0_triple :
           source_state wos offset wot = Result.ok r →
       ∀ (s x : MTState) (o : Std.I64),
         (∀ t : MTState, t ∈ l → t ∉ wos.elems →
-          NotRemoved source_state offset t s x o) →
+          NotRemovedNeg source_state offset t s x o) →
         Triple self s x o → Triple r s x o := by
   intro l
   induction l with
@@ -849,7 +892,7 @@ theorem applyWhitelistLoop0Loop0Loop0_triple :
       Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
     simp only [] at h
     have hkeep' : ∀ t : MTState, t ∈ tl → t ∉ wos.elems →
-        NotRemoved source_state offset t s x o :=
+        NotRemovedNeg source_state offset t s x o :=
       fun t ht' => hkeep t (List.mem_cons_of_mem _ ht')
     obtain ⟨b, hb, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
     cases b with
@@ -887,10 +930,26 @@ theorem applyWhitelistLoop0Loop0Loop0_triple :
             ((AutomataBuilder.BuildRemapStatePathsSpecs.btreeSet_contains_mtState wos t0
               false).mp hb).mpr hmem
           exact absurd hcontra (by simp)
-        have hNR : NotRemoved source_state offset t0 s x o :=
+        have hNR : NotRemovedNeg source_state offset t0 s x o :=
           hkeep t0 (List.mem_cons_self ..) hnot
         exact ih it2 hiter2 self1 verbose source_state wos offset wot r h6 s x o hkeep'
-          (removeOverlapsFor_triple self source_state t0 offset (brm, self1) h5' ht hNR.1 hNR.2)
+          (removeOverlapsFor_triple_neg self source_state t0 offset (brm, self1) h5' ht hNR.1 hNR.2)
+
+/-- **`apply_whitelist`'s innermost loop keeps every triple it does not remove** (the offset-free
+form, from §4). -/
+theorem applyWhitelistLoop0Loop0Loop0_triple :
+    ∀ (l : List MTState), ∀ (iter : IVState), iter.val = l →
+      ∀ (self : TO) (verbose : Bool) (source_state : MTState) (wos : MTSSet)
+        (offset : Std.I64) (wot : U16Set) (r : TO),
+      automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0_loop0_loop0 iter self verbose
+          source_state wos offset wot = Result.ok r →
+      ∀ (s x : MTState) (o : Std.I64),
+        (∀ t : MTState, t ∈ l → t ∉ wos.elems →
+          NotRemoved source_state offset t s x o) →
+        Triple self s x o → Triple r s x o :=
+  fun l iter hiter self verbose source_state wos offset wot r h s x o hkeep ht =>
+    applyWhitelistLoop0Loop0Loop0_triple_neg l iter hiter self verbose source_state wos offset wot r
+      h s x o (fun t ht' hn => notRemovedNeg_of_notRemoved (hkeep t ht' hn)) ht
 
 /-- **`apply_whitelist`'s innermost loop only removes triples** (the reverse direction, which the
 offset loop needs to carry its exclusions across iterations). -/
@@ -956,7 +1015,7 @@ theorem applyWhitelistLoop0Loop0Loop0_subset :
 For every slot `(off, wos)` of the *whitelist's* row for `source_state` the loop walks the
 relation's own `(source_state, off)` slot and removes the members the whitelist's set `wos` does
 not contain, so the exclusion is stated over `wos` and the relation's triples at that slot. -/
-theorem applyWhitelistLoop0Loop0_triple :
+theorem applyWhitelistLoop0Loop0_triple_neg :
     ∀ (l : List (Std.I64 × MTSSet)), ∀ (iter : OffIter), iter.entries = l →
       ∀ (self : TO) (verbose : Bool) (source_state : MTState) (r : TO),
       automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0_loop0 iter self verbose
@@ -964,7 +1023,7 @@ theorem applyWhitelistLoop0Loop0_triple :
       ∀ (s x : MTState) (o : Std.I64),
         (∀ (off : Std.I64) (wos : MTSSet), (off, wos) ∈ l → ∀ t : MTState,
           Triple self source_state t off → t ∉ wos.elems →
-          NotRemoved source_state off t s x o) →
+          NotRemovedNeg source_state off t s x o) →
         Triple self s x o → Triple r s x o := by
   intro l
   induction l with
@@ -1028,7 +1087,7 @@ theorem applyWhitelistLoop0Loop0_triple :
       exact hos
     -- (a) the inner loop's exclusion hypothesis
     have hinner : ∀ t : MTState, t ∈ iter2.val → t ∉ wos.elems →
-        NotRemoved source_state off t s x o := by
+        NotRemovedNeg source_state off t s x o := by
       intro t ht' hnot
       have hmem : t ∈ bs.elems := by rw [hiter2val] at ht'; exact ht'
       exact hkeep off wos (List.mem_cons_self ..) t
@@ -1043,14 +1102,29 @@ theorem applyWhitelistLoop0Loop0_triple :
           wos off wot self1 h17 a b c htr)
     have hkeep' : ∀ (off' : Std.I64) (wos' : MTSSet), (off', wos') ∈ rest → ∀ t : MTState,
         Triple self1 source_state t off' → t ∉ wos'.elems →
-        NotRemoved source_state off' t s x o := by
+        NotRemovedNeg source_state off' t s x o := by
       intro off' wos' hmem t ht' hnot
       exact hkeep off' wos' (List.mem_cons_of_mem _ hmem) t (hsub1 source_state t off' ht') hnot
     exact ih { entries := rest } rfl self1 verbose source_state r h18 s x o hkeep'
-      (applyWhitelistLoop0Loop0Loop0_triple iter2.val iter2 rfl (tb bs) verbose source_state
+      (applyWhitelistLoop0Loop0Loop0_triple_neg iter2.val iter2 rfl (tb bs) verbose source_state
         wos off wot self1 h17 s x o hinner
         ((AutomataBuilder.TapeOverlapsTripleInsertSpecs.touchBack_triple_idem self source_state off
           bs tb h1 s x o).mpr ht))
+
+/-- **`apply_whitelist`'s offset loop keeps every triple it does not remove** (offset-free form). -/
+theorem applyWhitelistLoop0Loop0_triple :
+    ∀ (l : List (Std.I64 × MTSSet)), ∀ (iter : OffIter), iter.entries = l →
+      ∀ (self : TO) (verbose : Bool) (source_state : MTState) (r : TO),
+      automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0_loop0 iter self verbose
+          source_state = Result.ok r →
+      ∀ (s x : MTState) (o : Std.I64),
+        (∀ (off : Std.I64) (wos : MTSSet), (off, wos) ∈ l → ∀ t : MTState,
+          Triple self source_state t off → t ∉ wos.elems →
+          NotRemoved source_state off t s x o) →
+        Triple self s x o → Triple r s x o :=
+  fun l iter hiter self verbose source_state r h s x o hkeep ht =>
+    applyWhitelistLoop0Loop0_triple_neg l iter hiter self verbose source_state r h s x o
+      (fun off wos hin t ht' hn => notRemovedNeg_of_notRemoved (hkeep off wos hin t ht' hn)) ht
 
 /-- **`apply_whitelist`'s offset loop only removes triples.** -/
 theorem applyWhitelistLoop0Loop0_subset :
@@ -1128,7 +1202,7 @@ theorem applyWhitelistLoop0Loop0_subset :
 
 For every state the whitelist has a row for, the row's slots drive the offset loop, so the
 exclusions are stated over the whitelist's own row (`lookupBy` of `whitelist_overlaps`). -/
-theorem applyWhitelistLoop0_triple :
+theorem applyWhitelistLoop0_triple_neg :
     ∀ (l : List MTState), ∀ (iter : IVState), iter.val = l →
       ∀ (self : TO) (whitelist_overlaps : TO) (verbose : Bool) (r : TO),
       automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0 iter self whitelist_overlaps
@@ -1138,7 +1212,7 @@ theorem applyWhitelistLoop0_triple :
           lookupBy mtStateBEq source_state whitelist_overlaps.overlaps.entries = some wrow →
           ∀ (off : Std.I64) (wos : MTSSet), (off, wos) ∈ wrow.entries → ∀ t : MTState,
             Triple self source_state t off → t ∉ wos.elems →
-            NotRemoved source_state off t s x o) →
+            NotRemovedNeg source_state off t s x o) →
         Triple self s x o → Triple r s x o := by
   intro l
   induction l with
@@ -1161,7 +1235,7 @@ theorem applyWhitelistLoop0_triple :
         lookupBy mtStateBEq source_state whitelist_overlaps.overlaps.entries = some wrow →
         ∀ (off : Std.I64) (wos : MTSSet), (off, wos) ∈ wrow.entries → ∀ t : MTState,
           Triple self source_state t off → t ∉ wos.elems →
-          NotRemoved source_state off t s x o :=
+          NotRemovedNeg source_state off t s x o :=
       fun ss' hmem => hkeep ss' (List.mem_cons_of_mem _ hmem)
     obtain ⟨o1, hget, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
     cases o1 with
@@ -1184,24 +1258,66 @@ theorem applyWhitelistLoop0_triple :
           lookupBy mtStateBEq source_state whitelist_overlaps.overlaps.entries = some wrow' →
           ∀ (off : Std.I64) (wos : MTSSet), (off, wos) ∈ wrow'.entries → ∀ t : MTState,
             Triple self1 source_state t off → t ∉ wos.elems →
-            NotRemoved source_state off t s x o := by
+            NotRemovedNeg source_state off t s x o := by
         intro ss' hmem wrow' hlk off wos hin t ht' hnot
         exact hkeep' ss' hmem wrow' hlk off wos hin t (hsub1 ss' t off ht') hnot
       exact ih it1 hval self1 whitelist_overlaps verbose r h6 s x o hkeep''
-        (applyWhitelistLoop0Loop0_triple wrow.entries iter2 hentries self verbose ss self1 h5
+        (applyWhitelistLoop0Loop0_triple_neg wrow.entries iter2 hentries self verbose ss self1 h5
           s x o
           (fun off wos hin t ht' hnot => hkeep ss (List.mem_cons_self ..) wrow hlook off wos hin t
             ht' hnot)
           ht)
 
-/-- **`apply_whitelist` keeps every triple the whitelist's own row sanctions.**
+/-- **`apply_whitelist`'s outer loop keeps every triple it does not remove** (offset-free form). -/
+theorem applyWhitelistLoop0_triple :
+    ∀ (l : List MTState), ∀ (iter : IVState), iter.val = l →
+      ∀ (self : TO) (whitelist_overlaps : TO) (verbose : Bool) (r : TO),
+      automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0 iter self whitelist_overlaps
+          verbose = Result.ok r →
+      ∀ (s x : MTState) (o : Std.I64),
+        (∀ (source_state : MTState) (wrow : OffMap),
+          lookupBy mtStateBEq source_state whitelist_overlaps.overlaps.entries = some wrow →
+          ∀ (off : Std.I64) (wos : MTSSet), (off, wos) ∈ wrow.entries → ∀ (t : MTState),
+            Triple self source_state t off → t ∉ wos.elems →
+            NotRemoved source_state off t s x o) →
+        Triple self s x o → Triple r s x o :=
+  fun l iter hiter self whitelist_overlaps verbose r h s x o hkeep ht =>
+    applyWhitelistLoop0_triple_neg l iter hiter self whitelist_overlaps verbose r h s x o
+      (fun ss _ wrow hlk off wos hin t ht' hn =>
+        notRemovedNeg_of_notRemoved (hkeep ss wrow hlk off wos hin t ht' hn)) ht
+
+/-- **`apply_whitelist` keeps every triple the whitelist's own row sanctions**, with the *offset*
+kept in both exclusions.
 
 The hypothesis is the caller's whole obligation: for every slot `(off, wos)` of the whitelist's
 row for a state, every member of that slot that is *not* in `wos` must be outside the two triples
-a `remove_overlaps_for` call can kill (`NotRemoved`).  A caller who knows that its triple's member
-*is* in `wos` (i.e. the whitelist claims the overlap) discharges it by contradiction; the second
-conjunct additionally needs the whitelist's symmetry (`(t, source_state, -off)` sanctioned when
-`(source_state, t, off)` is). -/
+a `remove_overlaps_for` call can kill (`NotRemovedNeg`).  A caller whose triple's member *is* in
+`wos` (the whitelist claims the overlap) discharges it by contradiction; a caller whose target
+triple sits at offset `0#i64` discharges the *second* conjunct from the whitelist having no
+offset-`0` slot at all (with `NegSpec`, `-. off = ok 0 ↔ off = 0`) — that is what
+`OffZeroAccWhitelistZeroSpecs` does. -/
+theorem apply_whitelist_triple_neg (self : TO) (whitelist_overlaps : TO) (verbose : Bool) (r : TO)
+    (h : automata.tape_overlaps.TapeOverlaps.apply_whitelist self whitelist_overlaps verbose
+      = Result.ok r)
+    {s x : MTState} {o : Std.I64}
+    (hkeep : ∀ (source_state : MTState) (wrow : OffMap),
+      lookupBy mtStateBEq source_state whitelist_overlaps.overlaps.entries = some wrow →
+      ∀ (off : Std.I64) (wos : MTSSet), (off, wos) ∈ wrow.entries → ∀ (t : MTState),
+        Triple self source_state t off → t ∉ wos.elems → NotRemovedNeg source_state off t s x o)
+    (ht : Triple self s x o) :
+    Triple r s x o := by
+  unfold automata.tape_overlaps.TapeOverlaps.apply_whitelist at h
+  obtain ⟨k, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+  obtain ⟨m, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+  obtain ⟨ss, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+  obtain ⟨iter, h7, h8⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h6
+  exact applyWhitelistLoop0_triple_neg iter.val iter rfl self whitelist_overlaps verbose r h8 s x o
+    (fun source_state _ wrow hlk off wos hin t ht' hnot =>
+      hkeep source_state wrow hlk off wos hin t ht' hnot) ht
+
+/-- **`apply_whitelist` keeps every triple the whitelist's own row sanctions** (offset-free form;
+the offset-aware one, which is what a residue on a whitelist without offset-`0` slots discharges, is
+`apply_whitelist_triple_neg`). -/
 theorem apply_whitelist_triple (self : TO) (whitelist_overlaps : TO) (verbose : Bool) (r : TO)
     (h : automata.tape_overlaps.TapeOverlaps.apply_whitelist self whitelist_overlaps verbose
       = Result.ok r)
@@ -1211,14 +1327,9 @@ theorem apply_whitelist_triple (self : TO) (whitelist_overlaps : TO) (verbose : 
       ∀ (off : Std.I64) (wos : MTSSet), (off, wos) ∈ wrow.entries → ∀ (t : MTState),
         Triple self source_state t off → t ∉ wos.elems → NotRemoved source_state off t s x o)
     (ht : Triple self s x o) :
-    Triple r s x o := by
-  unfold automata.tape_overlaps.TapeOverlaps.apply_whitelist at h
-  obtain ⟨k, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
-  obtain ⟨m, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
-  obtain ⟨ss, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
-  obtain ⟨iter, h7, h8⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h6
-  exact applyWhitelistLoop0_triple iter.val iter rfl self whitelist_overlaps verbose r h8 s x o
-    (fun source_state _ wrow hlk off wos hin t ht' hnot =>
-      hkeep source_state wrow hlk off wos hin t ht' hnot) ht
+    Triple r s x o :=
+  apply_whitelist_triple_neg self whitelist_overlaps verbose r h
+    (fun source_state wrow hlk off wos hin t ht' hn =>
+      notRemovedNeg_of_notRemoved (hkeep source_state wrow hlk off wos hin t ht' hn)) ht
 
 end AutomataBuilder.TapeOverlapsTripleRemoveSpecs

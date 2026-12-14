@@ -229,7 +229,18 @@ not a disappeared state) are *not* residue — they follow from `Wf` of the rela
 from (`TapeOverlapsRoundOccSpecs.round_disappeared_not_occurs`), which the fixpoint's `WfAll`
 invariant supplies.  Splitting the definition this way is what lets the round step take
 `Wf st.tape_overlaps` instead of the global `∀ st, Wf st.tape_overlaps` that
-`TapeOverlapsRoundOccSpecs.oldPairsKeep_of_whitelist` used to need. -/
+`TapeOverlapsRoundOccSpecs.oldPairsKeep_of_whitelist` used to need.
+
+**Superseded (session 64) — do not build on this.**  The residue it carries is
+`OffZeroAccSpecs.WhitelistOk`, whose second conjunct is *offset-free*: it demands that the
+whitelist's removal never target `(t, source_state, ·)` at **any** offset, whereas
+`remove_overlaps_for` only ever removes `(t, source_state, -. off)`.  Since `WhitelistOk`
+quantifies over an arbitrary relation, it holds only if the whitelist sanctions every state in
+every slot of the pair's rows — false for a cross-tape pair (`_insert_whitelisted_overlaps` only
+names states on the written state's tape), so it is not a residue a run can pay.  The sharp form of
+the same step is `OffZeroAccWhitelistZeroSpecs.pairClosedX_of_build_overlaps_fsm_zero`, whose
+keep-side hypothesis is the *whitelist's content* (`NoOffsetZero`: no row has an offset-`0` slot),
+discharged by `WhitelistZero` (`NotRemovedNeg` at `o = 0#i64`). -/
 def OldPairsKeepWl (self : MTB) (verbose : Bool) : Prop :=
   ∀ (st : TOFSMState) (sw : SWMap) (val : OptRes) (tof : TOFSMState),
     determine_state_written st verbose = Result.ok sw →

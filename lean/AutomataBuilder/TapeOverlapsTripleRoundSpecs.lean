@@ -547,12 +547,12 @@ theorem triple_round_written (self : MTB) (st : TOFSMState) (verbose : Bool) (sw
 survive (plus the whitelist's sanction): the insertion phase is monotone
 (`transitionLoop0_triple`'s first component), `transition_overlaps_loop1` keeps what is not a
 disappeared state (`transitionLoop1_triple`), and `apply_whitelist` keeps what its rows sanction
-(`apply_whitelist_triple`).
+(`apply_whitelist_triple_neg`).
 
 `triple_round_written` is the *other* direction (the round establishes triples); this one is what an
 invariant that carries triples across a round needs, and it is what makes "the offset-`0` pairs that
 were already there survive" provable (`OffZeroAccSpecs.xTotal_keep_old`). -/
-theorem round_triple_keep (self : MTB) (st : TOFSMState) (verbose : Bool) (sw : SWMap)
+theorem round_triple_keep_neg (self : MTB) (st : TOFSMState) (verbose : Bool) (sw : SWMap)
     (val : OptRes) (tof : TOFSMState)
     (hsw : automata.multi_tape_builder.MultiTapeBuilder.determine_state_written st verbose
       = Result.ok sw)
@@ -568,7 +568,7 @@ theorem round_triple_keep (self : MTB) (st : TOFSMState) (verbose : Bool) (sw : 
         lookupBy mtStateBEq source_state val.whitelist_overlaps.overlaps.entries = some wrow →
         ∀ (off' : Std.I64) (wos : MTSSet), (off', wos) ∈ wrow.entries → ∀ (t' : MTState),
           Triple r₀ source_state t' off' → t' ∉ wos.elems →
-          AutomataBuilder.TapeOverlapsTripleRemoveSpecs.NotRemoved source_state off' t' p q o) →
+          AutomataBuilder.TapeOverlapsTripleRemoveSpecs.NotRemovedNeg source_state off' t' p q o) →
       Triple tof.tape_overlaps p q o := by
   unfold automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps at h
   obtain ⟨po, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
@@ -635,11 +635,39 @@ theorem round_triple_keep (self : MTB) (st : TOFSMState) (verbose : Bool) (sw : 
       ({ elems := val.disappeared_states.elems } :
         alloc.collections.btree.set.Iter MTState) rfl ov1 ov2 h26 p q o htri1 hp hq
   have htri3 : Triple ov3 p q o :=
-    AutomataBuilder.TapeOverlapsTripleRemoveSpecs.apply_whitelist_triple ov2
+    AutomataBuilder.TapeOverlapsTripleRemoveSpecs.apply_whitelist_triple_neg ov2
       val.whitelist_overlaps verbose ov3 h30 (s := p) (x := q) (o := o)
       (fun source_state wrow hlk off' wos hin t' ht' hnot =>
         hwl ov2 source_state wrow hlk off' wos hin t' ht' hnot) htri2
   rw [htof', htof]
   exact htri3
+
+/-- **The round keeps every triple** (offset-free form, from `round_triple_keep_neg`): the
+whitelist's second exclusion is dropped to `s = t → x ≠ source_state`, i.e. the whitelist has to
+sanction the pair at *every* offset.  `OffZeroAccFixpointWfSpecs`' `OldPairsKeepWl` carries this
+form; `OffZeroAccWhitelistZeroSpecs` replaces it by the sharp one. -/
+theorem round_triple_keep (self : MTB) (st : TOFSMState) (verbose : Bool) (sw : SWMap)
+    (val : OptRes) (tof : TOFSMState)
+    (hsw : automata.multi_tape_builder.MultiTapeBuilder.determine_state_written st verbose
+      = Result.ok sw)
+    (hco : automata.multi_tape_builder.MultiTapeBuilder.create_optimizations st sw verbose
+      = Result.ok (core.result.Result.Ok val))
+    (h : automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps self st verbose
+      = Result.ok (core.result.Result.Ok tof)) :
+    ∀ (p q : MTState) (o : Std.I64),
+      Triple st.tape_overlaps p q o →
+      p ∉ val.disappeared_states.elems →
+      q ∉ val.disappeared_states.elems →
+      (∀ (r₀ : TO) (source_state : MTState) (wrow : OffMap),
+        lookupBy mtStateBEq source_state val.whitelist_overlaps.overlaps.entries = some wrow →
+        ∀ (off' : Std.I64) (wos : MTSSet), (off', wos) ∈ wrow.entries → ∀ (t' : MTState),
+          Triple r₀ source_state t' off' → t' ∉ wos.elems →
+          AutomataBuilder.TapeOverlapsTripleRemoveSpecs.NotRemoved source_state off' t' p q o) →
+      Triple tof.tape_overlaps p q o :=
+  fun p q o htri hp hq hwl =>
+    round_triple_keep_neg self st verbose sw val tof hsw hco h p q o htri hp hq
+      (fun r₀ source_state wrow hlk off' wos hin t' ht' hnot =>
+        AutomataBuilder.TapeOverlapsTripleRemoveSpecs.notRemovedNeg_of_notRemoved
+          (hwl r₀ source_state wrow hlk off' wos hin t' ht' hnot))
 
 end AutomataBuilder.TapeOverlapsTripleRoundSpecs
