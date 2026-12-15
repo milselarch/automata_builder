@@ -43,7 +43,10 @@ element being chained.  The conclusion is therefore a disjunction:
 | `insert_direct_overlap_self_back` (§1) | the `src = tgt` case of the two above: every write lands in that one row and writes the state itself, so the row grows only by `s` |
 | `insert_direct_overlap_row_back_any` / `_col_back_any` (§1) | the two row-effect lemmas **without** the `src ≠ tgt` side condition (cased on it) — the form the loop needs, which has no information about its head |
 | `touchBack_triple_back` (§1) | the backward dispatch of a write-back (dual to `touchBack_triple`): a triple of `tb y` is a triple of `self`, or it sits in the slot the write-back was handed |
-| **`insertOverlapsForLoop3_ins_mirror`** (§2) | the inner state loop inserts `(z, src, i1)` — with the side conditions for the *goal* state only, and a growth conjunct (`(src, v, o)` is old, or `v` is one of the loop's snapshot states) |
+| `insert_direct_overlap_pair` / `_source_pair` (§1) | `insert_direct_overlap`'s two sub-writes come as a pair, in both directions — the guard-free way to attribute a new triple to one of them |
+| `insert_direct_overlap_symm_triple` (§1) | the second sub-write's triple on its own |
+| `neg_neg_i64` (§1) | `-.` is involutive on offsets that negate successfully (write 2's symmetric write lands at `-. i1 = off`) |
+| **`insertOverlapsForLoop3_ins_mirror`** (§2) | the inner state loop inserts `(z, src, i1)` — with the side conditions for the *goal* state only, plus two growth conjuncts: a new `(src, v, o)` triple has `v` in the loop's snapshot, and a new `(src, v, off)` one comes with its mirror `(v, src, i1)` |
 | **`insertOverlapsForLoop0_ins_mirror`** (§3) | the offset loop: `(tgt, z, k)` of the relation, `off + k = sso = off`, window, mutex-free ⇒ `(z, src, i1)` |
 | `add_right_cancel` (§3 prep) | `off + ·` is injective on successful additions — the offset arithmetic the offset loop's case analysis needs |
 | **`insert_overlaps_for_ins_mirror`** (§4) | the same at the function level |
