@@ -12,6 +12,15 @@ to `PairClosed` — the same closure, read only at whitelist states — and prov
 difference is that the pair hypothesis now depends on the `MultiTapeStatesMap` the function
 *returns* (it reads `cellStates mtsm tn`), so it appears on the right of the postcondition's
 implication rather than among the lemma's hypotheses.
+
+**Session 79 note.**  `PairClosedX` is *false* on automata `compile_tapes` accepts, for write
+`tables the covering map builds (session 78, `/workspace/summaries/claim2_pair_closed_refutation.md`),
+so this route cannot be completed as stated.  The replacement is in `RemapHrefSpecs`: the same
+conclusion from the forward `remap` equation on the reassigned path — which is the value the
+transition generation's own `remap` call computes with `?` (`multi_tape_builder.rs:1869`, and
+`ComboAppSpecs.app`'s `.Ok u` branch) — with no closure hypothesis at all.  Keep this module for the
+record and for the *measured* statement that the code's own write tables happen to satisfy it
+(`/workspace/measure59/href_eq.py`: 884/884 calls); do not put `hpair` on the critical path.
 -/
 import AutomataBuilder.WhitelistContentSpecs
 import AutomataBuilder.OutputPathGluePairsSpecs

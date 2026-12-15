@@ -203,6 +203,19 @@ theorem remapRes_witness {r : MP} {sp : MPV} {i : Std.U32}
       simpa only [deref_val] using h1
     exact ⟨kv, hkv, hpaths, hv⟩
 
+/-- **A `remapRes` value is a stored entry.**  The converse of `remapRes_witness`, and the reason
+`href`'s storage half is free once the code's `remap` equation on the path is known: the entry the
+scan found has the same content list, hence is the same `Vec` (`alloc.vec.Vec.ext`). -/
+theorem mem_entries_of_remapRes {r : MP} {sp : MPV} {i : Std.U32}
+    (hH : AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref sp) = false)
+    (hV : AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref sp) = false)
+    (hremap : AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref sp) = .Ok i) :
+    (sp, i) ∈ r.tape_state_path_remap.entries := by
+  obtain ⟨kv, hkv, hpaths, hid⟩ := remapRes_witness hH hV hremap
+  have hvec : sp = kv.1 := alloc.vec.Vec.ext sp kv.1 hpaths
+  rw [hvec, ← hid]
+  exact hkv
+
 /-- **The code's id of a stored path is the model's id** (`remapRes` ↔ `remap (absRemap r)`). -/
 theorem remap_absRemap_of_remapRes {r : MP} (h : Indexed r) {sp : MPV} {i : Std.U32}
     (hH : AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref sp) = false)
