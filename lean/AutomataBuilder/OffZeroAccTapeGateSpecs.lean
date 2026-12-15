@@ -34,6 +34,13 @@ So *both* branches are vacuous, and the residue needs nothing of the whitelist b
 `OffsetZeroEmpty val.whitelist_overlaps` — a *content* fact of `build_whitelist_overlaps`
 (`OffZeroAccWhitelistZeroSpecs`: `insert_direct_overlap` never writes content at offset `0`; the
 offset-`0` slots are the empty ones `validate_mutual_overlaps_for`'s `touch src 0` creates).
+
+**Session 75 — this module's residues are superseded.**  `round_triple_keep_zero`
+(`OffZeroAccNewPairsInsXSpecs`) discharges the keep side *outright*: `apply_whitelist_zero_kept`
+(`TapeOverlapsTripleChainZeroMirrorSpecs` §4) says the whitelist removes no offset-`0` triple at all,
+so `round_triple_keep_gate` with `whitelistOkGate_zero_of_offsetZeroEmpty` needs no
+`OldPairsKeepWlGate` hypothesis and no round-level `OffsetZeroEmpty` hypothesis collection.  The
+gated definitions and the `…_gate` step lemmas stay for the older chains' signatures only.
 -/
 import AutomataBuilder.OffZeroAccWhitelistZeroSpecs
 import AutomataBuilder.TapeOverlapsTripleGateSpecs

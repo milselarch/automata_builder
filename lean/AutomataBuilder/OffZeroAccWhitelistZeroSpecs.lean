@@ -50,6 +50,12 @@ the sharp residue is payable exactly if the exclusion hypotheses also carry
 * at an **offset-`0`** slot `wos` is empty (`OffsetZeroEmpty`), so `t.tape_no ∈ tapes(wos)` is
   false, and a tape-gated exclusion is vacuous too.
 
+**Session 75 — superseded.**  `TapeOverlapsTripleChainZeroMirrorSpecs.apply_whitelist_zero_kept`
+proves the statement outright (the removal needs the member's tape in the slot's set, and the
+offset-`0` slots are empty), so the keep side carries **no residue** from session 75 on:
+`OffZeroAccNewPairsInsXSpecs.round_triple_keep_zero` / `xTotal_keep_old_zero`.  The sharp-residue
+material below is kept as the record of how the gate was found.
+
 Threading that premise is a *mechanical* change of the four loop statements of
 `TapeOverlapsTripleRemoveSpecs` §4 (`∀ t ∈ l, t ∉ wos → t.tape_no ∈ tapes(wos) → NotRemovedNeg …`),
 the tape set of a loop iteration being the `closure_2` snapshot (`WTapeTapeInst`,

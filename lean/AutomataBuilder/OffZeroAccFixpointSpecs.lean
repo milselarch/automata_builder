@@ -29,6 +29,22 @@ the first one through the fixpoint, so that the remaining residue is one stateme
 
 ### What is left after this module
 
+**Session 75 supersedes the two residues named below** — do not build on them:
+
+* the **keep side is residue-free**: an offset-`0` triple whose endpoints survive the deletions is
+  kept by the round outright (`OffZeroAccNewPairsInsXSpecs.round_triple_keep_zero`), because
+  `apply_whitelist_zero_kept` (`TapeOverlapsTripleChainZeroMirrorSpecs`) shows the whitelist removes
+  *no* offset-`0` triple at all — its offset-`0` slots are empty
+  (`offsetZeroEmpty_createOptimizations`).  So `OldPairsKeep`, `OldPairsKeepWl`,
+  `OldPairsKeepWlNeg` and `OldPairsKeepWlGate` are all superseded and only kept for the older
+  chains' signatures;
+* the **new side** is `OffZeroAccNewPairsInsXSpecs.NewPairsWfX` (round) /
+  `OffZeroAccNewPairsInsPos0Specs.InsOldNewPos0` (phase), i.e. product-level and with `XTotal`/`INV0`
+  of the round's input — `NewPairs`, `NewPairsIns`, `NewPairsInsOldNew`, `NewPairsWf` are the older
+  occurrence-shaped statements of the same content.
+
+The older bullets, for the record:
+
 * the per-round **`XTotal` step** (`OldPairsKeep`/`NewPairs`): the three pieces listed in
   `OffZeroAccSpecs`' header — old pairs survive (`round_triple_keep` already gives them, modulo the
   `delete_state`-occurrence and `build_whitelist_overlaps`-offsets specs), a new state against an old
