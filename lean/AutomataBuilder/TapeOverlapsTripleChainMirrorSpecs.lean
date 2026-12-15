@@ -51,7 +51,7 @@ element being chained.  The conclusion is therefore a disjunction:
 | **`insertOverlapsForLoop0_ins_mirror`** (§3) | the offset loop: `(tgt, z, k)` of the relation, `off + k = sso`, window, mutex-free, plus the coupling of `(src, z, sso)` ⇒ `(z, src, i1)` (or `R0` already held the pair) |
 | `add_right_cancel` (§3 prep) | `off + ·` is injective on successful additions — the offset arithmetic the offset loop's case analysis needs |
 | **`insert_overlaps_for_ins_mirror`** (§4) | the same at the function level (the offsets snapshot walks `k`) |
-| **`propagate_overlap_ins_mirror`** (§5) | its second call: `(S, z, k)` ⇒ `(z, T, -off)`; its first call's twin (shape D) is the same lemma with the arguments swapped. **Not yet proved**: see the finding doc, §“Session 72” — its coupling hypothesis has to live at the *first call's* result relation, which is not nameable in the statement |
+| **`propagate_overlap_ins_mirror`** (§5) | its second call: `(S, z, k)` ⇒ `(z, T, -.(-.off))`, i.e. shape B; its first call's twin (shape D) is the same lemma with the arguments swapped.  Its coupling hypothesis is quantified over **call 1's result relation** (the one bound inside the `do`-block), which makes it nameable and turns the obligation into “wherever call 1 lands, the pair comes with its mirror” — exactly call 1's target-row growth |
 -/
 import AutomataBuilder.TapeOverlapsTripleChainSpecs
 import AutomataBuilder.TapeOverlapsWfInsertSpecs
@@ -1622,6 +1622,82 @@ theorem insert_overlaps_for_ins_mirror (self : TO) (src tgt : MTState) (off mn m
       · exact Or.inr hB
   rcases hfin with hA | hB
   · exact Or.inl (validate_triple self3 src self4 h19 z src i1 hA)
+  · exact Or.inr hB
+
+
+/-! ## §5 `propagate_overlap`: the second call's mirror (shape B)
+
+`propagate_overlap(self, S, T, off)` runs `insert_overlaps_for(S, T, off)` (call 1), validates, then
+`insert_overlaps_for(T, S, -. off)` (call 2).  Shape B of `TapeOverlapsTripleChainZeroSpecs`'s header
+is call 2's *mirror*: a pair `(S, z, k)` of the relation gives `(z, T, -(-.off))` — offset `0` when
+`off = 0`.
+
+The obstacle session 72 identified is real: §4's coupling hypothesis is about the relation the *call*
+starts from, and for call 2 that relation is bound inside `propagate_overlap`'s `do`-block, so a
+statement of the form `propagate_overlap … = ok r → …` cannot name it.  The way out taken here is to
+leave the discharge to the caller, as a hypothesis quantified over call 1's *result*:
+
+    ∀ self1 o1, insert_overlaps_for self S T off (some lo) (some hi) = ok (o1, self1) →
+      Triple self1 T z sso → Triple self1 z T i1 ∨ Triple R0 T z sso
+
+("wherever call 1 lands, the pair `(T, z, sso)` comes with its mirror, or came from `R0`").  That is
+nameable — only call 1's own arguments and its result occur — and it is exactly what call 1's
+*target-row* growth supplies, since `insert_overlaps_for(S, T, off)` adds to `T`'s row only `(S, …)`.
+It transports through call 1's `validate_mutual_overlaps_for` by `validate_triple_back` /
+`validate_triple`.
+-/
+
+/-- **`propagate_overlap`'s second call inserts the mirror triples** (shape B): a pair `(S, z, k)` of
+the relation, at a `k` with `-.off + k = sso` inside the window and mutex-free, yields
+`(z, T, i1)` with `i1 = -.(-.off) = off` — or `R0` already held the first-orientation pair. -/
+theorem propagate_overlap_ins_mirror (self : TO) (S T : MTState) (off lo hi : Std.I64)
+    (r : Bool × TO)
+    (h : automata.tape_overlaps.TapeOverlaps.propagate_overlap self S T off lo hi = Result.ok r)
+    (nOff i1 : Std.I64) (hneg : (-. off : Result Std.I64) = Result.ok nOff)
+    (hneg2 : (-. nOff : Result Std.I64) = Result.ok i1) (R0 : TO)
+    (z : MTState) (k sso : Std.I64) (htri : Triple self S z k)
+    (hss : ((nOff + k : Result Std.I64) = Result.ok sso))
+    (hb1 : lo.val ≤ sso.val) (hb2 : sso.val ≤ hi.val)
+    (hmx : MutexL T.tape_no T.tape_cell_state sso z = false)
+    (hneZ : mtStateBEq T z = false)
+    (hmirZ : HTME z T i1 = Result.ok false)
+    (hcoupl : ∀ (self1 : TO) (o1 : Bool),
+      automata.tape_overlaps.TapeOverlaps.insert_overlaps_for self S T off (some lo) (some hi)
+        = Result.ok (o1, self1) →
+      Triple self1 T z sso → Triple self1 z T i1 ∨ Triple R0 T z sso) :
+    Triple r.2 z T i1 ∨ Triple R0 T z sso := by
+  unfold automata.tape_overlaps.TapeOverlaps.propagate_overlap at h
+  obtain ⟨v1, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+  obtain ⟨su, self1⟩ := v1
+  obtain ⟨self2, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+  obtain ⟨u1, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+  obtain ⟨i, h7, h8⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h6
+  obtain ⟨v3, h9, h10⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h8
+  obtain ⟨tu, self3⟩ := v3
+  obtain ⟨self4, h11, h12⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h10
+  obtain ⟨u2, h13, h14⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h12
+  have hr : r.2 = self4 := by
+    have h14' : (if su = true then Result.ok (true, self4) else Result.ok (tu, self4))
+        = Result.ok r := h14
+    split at h14'
+    · exact (congrArg Prod.snd (Result.ok_injective h14')).symm
+    · exact (congrArg Prod.snd (Result.ok_injective h14')).symm
+  rw [hr]
+  -- call 1's pair, and the coupling, both read at the relation call 2 starts from
+  have hmono : Triple self2 S z k :=
+    validate_triple self1 S self2 h3 S z k
+      (insertOverlapsFor_mono self S T off lo hi (su, self1) h1 S z k htri)
+  have hieq : i = nOff := Result.ok_injective (h7.symm.trans hneg)
+  have hneg' : (-. i : Result Std.I64) = Result.ok i1 := by rw [hieq]; exact hneg2
+  have hss' : ((i + k : Result Std.I64) = Result.ok sso) := by rw [hieq]; exact hss
+  have hz : Triple self2 T z sso → Triple self2 z T i1 ∨ Triple R0 T z sso := by
+    intro hT
+    rcases hcoupl self1 su h1 (validate_triple_back self1 S self2 h3 T z sso hT) with hA | hB
+    · exact Or.inl (validate_triple self1 S self2 h3 z T i1 hA)
+    · exact Or.inr hB
+  rcases insert_overlaps_for_ins_mirror self2 T S i lo hi i1 hneg' R0 (tu, self3) h9 z k sso
+    hmono hss' hb1 hb2 hmx hneZ hmirZ hz with hA | hB
+  · exact Or.inl (validate_triple self3 S self4 h11 z T i1 hA)
   · exact Or.inr hB
 
 
