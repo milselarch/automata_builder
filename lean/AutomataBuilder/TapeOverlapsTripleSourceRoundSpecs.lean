@@ -2,12 +2,12 @@
 The **sources** the round's insertion phase can create (`transition_overlaps_loop0`).
 
 `TapeOverlapsTripleSourceLoopSpecs` did `insert_overlaps_for` / `propagate_overlap`; this module
-carries the same invariant through the round's three nested loops, which is the statement
+carries the same invariants through the round's three nested loops, which is the statement
 `OffZeroAccNewPairsInsSpecs.NewPairsIns` needs before it can be cased:
 
-> a triple of `transition_overlaps_loop0`'s output whose source is absent from the round's input is
-> sourced at **a state the round writes** (a `states_written` key or a term's input state) **or at
-> an entry of one of those states' rows in the round's input**.
+> a triple of `transition_overlaps_loop0`'s output whose source (resp. target, resp. occurrence) is
+> absent from the round's input is **a state the round writes** (a `states_written` key or a term's
+> input state) **or an entry of one of those states' rows in the round's input**.
 
 | lemma | content |
 |---|---|
@@ -15,13 +15,17 @@ carries the same invariant through the round's three nested loops, which is the 
 | `transitionLoop0Loop0Loop0_cov` (§1) | the term loop — one `propagate_overlap` per term (`Cov base overlaps rowp Q` carried) |
 | `transitionLoop0Loop0_cov` (§2) | the per-product loop (its `if overlaps_updated` branch only touches the product set, not the relation) |
 | `transitionLoop0_cov` (§3) | the `states_written` loop |
-| `transitionLoop0_source` (§3) | **the answer**: `Triple ov1 s x o → Triple st.tape_overlaps s x o ∨ AllowedRound st.tape_overlaps l s` |
+| `transitionLoop0_cov_self` (§3) | the three invariants instantiated at the round's own state set (`RoundState`/`AllowedRound`) |
+| `transitionLoop0_source` / `transitionLoop0_target` (§3) | **the answer**, in both directions: a triple of the output is an old triple, or its **source** / its **target** is a state the round may create |
+| `transitionLoop0_stateMem` (§3) | the state-occurrence form (`NewPairsIns`'s shape): a state occurring in the output occurred in the input, or is one the round may create |
 
-The invariants are `Cov`/`RowCov` of `TapeOverlapsTripleSourceLoopSpecs` (`rowp` = the states whose
-rows a call walks, `Q` = the sources it may create): the row component is what turns "the next term
-reads `output_state`'s row" into "its members are `Q`", and `AllowedRound`'s second disjunct is
-exactly `Q`'s row-entry case, so the whole chain instantiates at the end with `rowp = RoundState`
-and `Q = AllowedRound`.
+The invariants are `Cov`/`RowCov`/`TgtCov` of `TapeOverlapsTripleSourceLoopSpecs` (`rowp` = the
+states whose rows a call walks, `Q` = the states it may create): the row component is what turns
+"the next term reads `output_state`'s row" into "its members are `Q`", and `AllowedRound`'s second
+disjunct is exactly `Q`'s row-entry case, so the whole chain instantiates at the end with
+`rowp = RoundState` and `Q = AllowedRound` (`transitionLoop0_cov_self`).  The `TgtCov` component is
+what makes `transitionLoop0_target` — and hence the class split in
+`OffZeroAccNewPairsInsCasesSpecs` — available in the target direction.
 -/
 import AutomataBuilder.TapeOverlapsTripleSourceLoopSpecs
 import AutomataBuilder.TapeOverlapsTripleRoundSpecs
@@ -36,8 +40,10 @@ open AutomataBuilder.MapSpecs
 open AutomataBuilder.KeyEqSpecs
 open AutomataBuilder.BuildRemapStatePathsSpecs (MTState MTSSet)
 open AutomataBuilder.TapeOverlapsTripleInsertSpecs (Triple)
+open AutomataBuilder.OffZeroAccSpecs (StateMem)
 open AutomataBuilder.TapeOverlapsTripleRoundSpecs (termState)
-open AutomataBuilder.TapeOverlapsTripleSourceLoopSpecs (Cov Cov2 RowCov propagate_overlap_cov_gen)
+open AutomataBuilder.TapeOverlapsTripleSourceLoopSpecs
+  (Cov Cov2 RowCov TgtCov propagate_overlap_cov_gen)
 
 namespace AutomataBuilder.TapeOverlapsTripleSourceRoundSpecs
 
@@ -107,7 +113,7 @@ theorem transitionLoop0Loop0Loop0_cov (self : MTB) (output_state : MTState) (bas
       propagate_overlap_cov_gen overlaps inp output_state toff self.leftmost_extent
         self.rightmost_extent (b, ov1) base rowp Q
         (by rw [← h1']; exact hQt xh List.mem_cons_self) hQout
-        (by rw [← h1']; exact hrt xh List.mem_cons_self) hout hrow hc.2 hc.1 h5
+        (by rw [← h1']; exact hrt xh List.mem_cons_self) hout hrow hc h5
     exact ih it' hrem' (fun t ht => hQt t (List.mem_cons_of_mem _ ht))
       (fun t ht => hrt t (List.mem_cons_of_mem _ ht)) (ou || b) ov1 r h6 hC1
 
@@ -252,6 +258,24 @@ theorem transitionLoop0_cov (ismap : ProdMap) (base : TO) (rowp : MTState → Pr
       (fun e he p hp t ht => hrt e (List.mem_cons_of_mem _ he) p hp t ht)
       self1 nr1 ov1 r h5 hC1
 
+/-- **The insertion phase, instantiated**: the round's three loops keep `Cov` for the round's own
+state set `RoundState l` and source set `AllowedRound overlaps l`.  The three answers below are its
+three components. -/
+theorem transitionLoop0_cov_self (ismap : ProdMap) (l : List (MTState × BSSet))
+    (iter : BMAPIter) (hiter : iter.entries = l) (self : MTB) (nr : BSSet) (overlaps : TO)
+    (r : BSSet × TO)
+    (h : automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0 iter self ismap
+        nr overlaps = Result.ok r) :
+    Cov overlaps r.2 (RoundState l) (AllowedRound overlaps l) :=
+  transitionLoop0_cov ismap overlaps (RoundState l) (AllowedRound overlaps l)
+    (fun u hu z k hz => Or.inr ⟨u, hu, k, hz⟩) l iter hiter
+    (fun e he => Or.inl (Or.inl ⟨e, he, rfl⟩))
+    (fun e he => Or.inl ⟨e, he, rfl⟩)
+    (fun e he p hp t ht => Or.inl (Or.inr ⟨e, he, p, hp, t, ht, rfl⟩))
+    (fun e he p hp t ht => Or.inr ⟨e, he, p, hp, t, ht, rfl⟩)
+    self nr overlaps r h ⟨fun s x o hs => Or.inl hs, fun row hrow z k hz => Or.inl hz,
+      fun s x o hs => Or.inl hs⟩
+
 /-- **The insertion phase's new sources.**  A triple of `transition_overlaps_loop0`'s output is a
 triple of its input, or has a source the round may create: a state it writes (a `states_written`
 key or a term's input state), or an entry of one of those states' rows in the input. -/
@@ -263,13 +287,36 @@ theorem transitionLoop0_source (ismap : ProdMap) :
         ∀ (s : MTState) (x : MTState) (o : Std.I64), Triple r.2 s x o →
           Triple overlaps s x o ∨ AllowedRound overlaps l s := by
   intro l iter hiter self nr overlaps r h s x o ht
-  have hcov := transitionLoop0_cov ismap overlaps (RoundState l) (AllowedRound overlaps l)
-    (fun u hu z k hz => Or.inr ⟨u, hu, k, hz⟩) l iter hiter
-    (fun e he => Or.inl (Or.inl ⟨e, he, rfl⟩))
-    (fun e he => Or.inl ⟨e, he, rfl⟩)
-    (fun e he p hp t ht => Or.inl (Or.inr ⟨e, he, p, hp, t, ht, rfl⟩))
-    (fun e he p hp t ht => Or.inr ⟨e, he, p, hp, t, ht, rfl⟩)
-    self nr overlaps r h ⟨fun s x o hs => Or.inl hs, fun row hrow z k hz => Or.inl hz⟩
-  exact hcov.1 s x o ht
+  exact (transitionLoop0_cov_self ismap l iter hiter self nr overlaps r h).1 s x o ht
+
+/-- **The insertion phase's new targets** (the dual of `transitionLoop0_source`).  A triple of
+`transition_overlaps_loop0`'s output is a triple of its input, or has a **target** the round may
+create.  For `AllowedRound`'s disjuncts this is the same statement with the two roles swapped: the
+pair an insertion writes is `(source, z)` and `(z, source)`, so its new targets are the same states
+as its new sources. -/
+theorem transitionLoop0_target (ismap : ProdMap) :
+    ∀ (l : List (MTState × BSSet)), ∀ (iter : BMAPIter), iter.entries = l →
+      ∀ (self : MTB) (nr : BSSet) (overlaps : TO) (r : BSSet × TO),
+        automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0 iter self ismap
+            nr overlaps = Result.ok r →
+        ∀ (s : MTState) (x : MTState) (o : Std.I64), Triple r.2 s x o →
+          Triple overlaps s x o ∨ AllowedRound overlaps l x := by
+  intro l iter hiter self nr overlaps r h s x o ht
+  exact (transitionLoop0_cov_self ismap l iter hiter self nr overlaps r h).2.2 s x o ht
+
+/-- **The insertion phase's new states** — the state-occurrence (`StateMem`) form of
+`transitionLoop0_source`, which is the form `NewPairsIns` is stated in: a state that occurs in the
+output relation either occurred in the input's, or is a state the round may create (a state it
+writes, or an entry of one of those states' rows in the input). -/
+theorem transitionLoop0_stateMem (ismap : ProdMap) :
+    ∀ (l : List (MTState × BSSet)), ∀ (iter : BMAPIter), iter.entries = l →
+      ∀ (self : MTB) (nr : BSSet) (overlaps : TO) (r : BSSet × TO),
+        automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0 iter self ismap
+            nr overlaps = Result.ok r →
+        ∀ (s : MTState), StateMem r.2 s → StateMem overlaps s ∨ AllowedRound overlaps l s := by
+  intro l iter hiter self nr overlaps r h s ⟨x, o, ht⟩
+  rcases transitionLoop0_source ismap l iter hiter self nr overlaps r h s x o ht with h' | h'
+  · exact Or.inl ⟨x, o, h'⟩
+  · exact Or.inr h'
 
 end AutomataBuilder.TapeOverlapsTripleSourceRoundSpecs

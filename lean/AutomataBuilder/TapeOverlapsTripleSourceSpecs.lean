@@ -47,11 +47,19 @@ it, and its round-level twin:
   state the round writes, or at an entry of one of those states' rows in the round's input.
 
 So `NewPairsIns`'s "new endpoint" now reads "a state the round writes, or a state the input's
-relation already mentions", which is the form the product layer can attack.  The one thing still
-missing for consuming it is the *state-occurrence* (`StateMem`) form — my statements are about the
-**source** of a triple, and `NewPairsIns` asks about a state that may occur only as a target; the
-target side needs the dual component ("a target of a new triple is one of the inserted pair's two
-states", `insertDirect_triple_new`'s content in the target direction).
+relation already mentions", which is the form the product layer can attack.  Both halves of the
+consuming statement exist as well:
+
+* the **state-occurrence** (`StateMem`) form — `transitionLoop0_stateMem` — since `NewPairsIns`
+  asks about a state that may occur **only as a target**;
+* the **target** direction — `TgtCov` in `TapeOverlapsTripleSourceLoopSpecs` ("every target of a
+  triple of the output is old, or an allowed state") and `transitionLoop0_target` at the round
+  level, which is the dual of `Cov2` and comes from the same lemma (`insertDirect_triple_new`: an
+  insertion's new triples are `(a, b, ·)` and `(b, a, ·)`, so its new targets are its own two
+  states).
+
+`OffZeroAccNewPairsInsCasesSpecs` then splits `NewPairsIns` itself into its two classes (one endpoint
+old against one new; both endpoints new).
 -/
 import AutomataBuilder.TapeOverlapsTripleInsertSpecs
 import AutomataBuilder.OverlapKeyLoopSpecs

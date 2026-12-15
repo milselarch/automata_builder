@@ -11,7 +11,7 @@ This module carries it through the loops, which is where the loop's *members* en
 |---|---|
 | `touchBack_triple_grow` | one write-back whose set grew by one element adds exactly one triple |
 | `insertDirect_triple_new` | **`insert_direct_overlap` adds exactly its own two triples** |
-| `Cov` / `Cov2` (§1) | the two loop invariants: "old, or an allowed source" (`Cov2`), plus "the row the loop walks holds only old-or-allowed targets" (`Cov`) |
+| `Cov` / `Cov2` / `RowCov` / `TgtCov` (§1) | the three loop invariants: "old, or an allowed source" (`Cov2`), "the row the loop walks holds only old-or-allowed targets" (`RowCov`), and "old, or an allowed **target**" (`TgtCov`) |
 | `Cov_insert`, `Cov_touchBack`, `Cov_validate` (§2) | the invariants through one body step |
 | `insertOverlapsForLoop3_cov` (§3) | the snapshot loop (the levels `loop0_loop0`…`loop0_loop3` are the same induction; `(some, some)` only reaches `loop0_loop3`, exactly as for the monotonicity lemma) |
 | `insertOverlapsForLoop0_some_cov` (§4) | the offset loop: the snapshot's members are `Q` because its *row* was (`Cov`'s second component) |
@@ -28,6 +28,18 @@ known to be allowed through *where it came from*: the row's slot.  Stating the r
 separately (`Cov`'s second component, over the row the loop walks) is what lets §4 discharge the
 snapshot's membership hypothesis (`∀ z ∈ iter2.val, Q z`); the *source* invariant alone would only
 say that the row's triples have an allowed **source**, which is the trivial `s = tgt` branch.
+
+### Why the third component (`TgtCov`) is separate from the first
+
+The row component constrains the triples of a *fixed* row (`rowp`); `TgtCov` constrains the
+**target** of *any* triple of the relation, which is the dual of `Cov2` and what the
+state-occurrence (`StateMem`) form needs for a state the output mentions as a *target*
+(`TapeOverlapsTripleSourceSpecs`'s header calls this the missing half).  It is *not* derivable from
+`Cov2` + `RowCov`: a triple the loop leaves alone keeps its target, so the target side has to be
+carried — but it is carried by the same one lemma, `insertDirect_triple_new`'s second disjunct: an
+insertion's new targets are its own two states.  `Cov_insert` is the only step that is not a
+`Cov_iff` (`TgtCov`'s `touchBack`/`touch_state`/`validate` steps are its `Cov2` steps verbatim,
+since those steps change no triple at all).
 -/
 import AutomataBuilder.TapeOverlapsTripleSourceSpecs
 import AutomataBuilder.TapeOverlapsTripleLoopSpecs
@@ -225,9 +237,15 @@ This is the part that carries the entries the loop re-inserts as sources (module
 def RowCov (base cur : TO) (rowp : MTState → Prop) (Q : MTState → Prop) : Prop :=
   ∀ row, rowp row → ∀ z k, Triple cur row z k → Triple base row z k ∨ Q z
 
-/-- Both components. -/
+/-- The dual of `Cov2`: every triple of `cur` is a triple of `base`, or has an `Allowed` **target**.
+This is what the `StateMem` form of the answer needs for a state the output mentions as a *target*
+(`TapeOverlapsTripleSourceSpecs`'s header calls this the missing half). -/
+def TgtCov (base cur : TO) (Q : MTState → Prop) : Prop :=
+  ∀ s x o, Triple cur s x o → Triple base s x o ∨ Q x
+
+/-- All three components. -/
 def Cov (base cur : TO) (rowp : MTState → Prop) (Q : MTState → Prop) : Prop :=
-  Cov2 base cur Q ∧ RowCov base cur rowp Q
+  Cov2 base cur Q ∧ RowCov base cur rowp Q ∧ TgtCov base cur Q
 
 theorem Cov2_mono {base cur cur' : TO} {Q : MTState → Prop}
     (hmono : ∀ s x o, Triple cur' s x o → Triple cur s x o) (h : Cov2 base cur Q) :
@@ -239,10 +257,16 @@ theorem RowCov_mono {base cur cur' : TO} {rowp : MTState → Prop} {Q : MTState 
     RowCov base cur' rows Q :=
   fun row hrow z k ht => h row hrow z k (hmono row z k ht)
 
+theorem TgtCov_mono {base cur cur' : TO} {Q : MTState → Prop}
+    (hmono : ∀ s x o, Triple cur' s x o → Triple cur s x o) (h : TgtCov base cur Q) :
+    TgtCov base cur' Q :=
+  fun s x o ht => h s x o (hmono s x o ht)
+
 theorem Cov_mono {base cur cur' : TO} {rowp : MTState → Prop} {Q : MTState → Prop}
     (hmono : ∀ s x o, Triple cur' s x o → Triple cur s x o) (h : Cov base cur rowp Q) :
     Cov base cur' rowp Q :=
-  ⟨Cov2_mono hmono h.1, fun row hrow z k ht => h.2 row hrow z k (hmono row z k ht)⟩
+  ⟨Cov2_mono hmono h.1, fun row hrow z k ht => h.2.1 row hrow z k (hmono row z k ht),
+    TgtCov_mono hmono h.2.2⟩
 
 /-- The invariants depend on the relation only through its triples. -/
 theorem Cov_iff {base cur cur' : TO} {rowp : MTState → Prop} {Q : MTState → Prop}
@@ -274,20 +298,26 @@ theorem Cov_validate {base self : TO} {rowp : MTState → Prop} {Q : MTState →
   Cov_mono (fun s x o ht =>
     (AutomataBuilder.OverlapInsertGoodSpecs.validate_triple_iff self st self' h s x o).mp ht) hc
 
-/-- One `insert_direct_overlap` step keeps both invariants, provided the two inserted states are
-`Q` (`insertDirect_triple_source` for the source half, `insertDirect_triple_new` for the rows). -/
+/-- One `insert_direct_overlap` step keeps all three invariants, provided the two inserted states
+are `Q` (`insertDirect_triple_source` for the source half, `insertDirect_triple_new` for the row and
+target halves — the insertion's new triples are `(a, b, ·)` and `(b, a, ·)`, whose targets are `b`
+and `a`). -/
 theorem Cov_insert {base cur : TO} {rowp : MTState → Prop} {Q : MTState → Prop} {a b : MTState}
     {off : Std.I64} {r : Bool × TO}
     (hc : Cov base cur rowp Q) (ha : Q a) (hb : Q b)
     (hr : automata.tape_overlaps.TapeOverlaps.insert_direct_overlap cur a b off = Result.ok r) :
     Cov base r.2 rowp Q := by
-  refine ⟨fun s x o ht => ?_, fun row hrow z k ht => ?_⟩
+  refine ⟨fun s x o ht => ?_, fun row hrow z k ht => ?_, fun s x o ht => ?_⟩
   · rcases insertDirect_triple_source cur a b off r hr s x o ht with hold | rfl | rfl
     · exact hc.1 s x o hold
     · exact Or.inr ha
     · exact Or.inr hb
   · rcases insertDirect_triple_new cur a b off r hr row z k ht with hold | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact hc.2 row hrow z k hold
+    · exact hc.2.1 row hrow z k hold
+    · exact Or.inr hb
+    · exact Or.inr ha
+  · rcases insertDirect_triple_new cur a b off r hr s x o ht with hold | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact hc.2.2 s x o hold
     · exact Or.inr hb
     · exact Or.inr ha
 
@@ -459,7 +489,7 @@ theorem insertOverlapsForLoop0_some_cov (i : Std.U16) (scs : Std.U32) (off : Std
           have hz1 : z ∈ bs1.elems := by rw [← hiter2val]; exact hz
           have ht1 : Triple (tb1 bs1) tgt z x :=
             (touchBack_triple_self_iff (tb bs) tgt x bs1 tb1 h3 bs1 z).mpr hz1
-          rcases hCto.2 tgt htgt z x ht1 with h' | h'
+          rcases hCto.2.1 tgt htgt z x ht1 with h' | h'
           · exact hrow z x h'
           · exact h'
         have hC2 : Cov base self2 rowp Q :=
@@ -476,8 +506,7 @@ theorem insertOverlapsFor_cov_gen (self : TO) (src tgt : MTState) (off mn mx : S
     (r : Bool × TO) (base : TO) (rowp : MTState → Prop) (Q : MTState → Prop)
     (hQsrc : Q src) (hQtgt : Q tgt) (htgt : rowp tgt)
     (hrow : ∀ z k, Triple base tgt z k → Q z)
-    (hrows : RowCov base self rowp Q)
-    (hcov : ∀ s x o, Triple self s x o → Triple base s x o ∨ Q s)
+    (hc : Cov base self rowp Q)
     (h : automata.tape_overlaps.TapeOverlaps.insert_overlaps_for self src tgt off
       (some mn) (some mx) = Result.ok r) :
     Cov base r.2 rowp Q := by
@@ -499,7 +528,7 @@ theorem insertOverlapsFor_cov_gen (self : TO) (src tgt : MTState) (off mn mx : S
   obtain ⟨self4, h19, h20⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h18
   obtain ⟨u, h21, h22⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h20
   obtain ⟨⟨rfl, rfl⟩⟩ : ((oi1, self4) : Bool × TO) = r := Result.ok_injective h22
-  have hc0 : Cov base self rowp Q := ⟨hcov, hrows⟩
+  have hc0 : Cov base self rowp Q := hc
   have hc2 : Cov base (tsb1 bm1) rowp Q := Cov_touchState h3 (Cov_touchState h1 hc0)
   -- the loop's own source state `⟨tape_no, tape_cell_state⟩` is `src`
   have hQsrc' : Q (⟨src.tape_no, src.tape_cell_state⟩ : MTState) := hQsrc
@@ -537,8 +566,8 @@ theorem insertOverlapsFor_cov (self : TO) (src tgt : MTState) (off mn mx : Std.I
     (fun u => u = tgt)
     (Allowed self src tgt) (Or.inl rfl) (Or.inr (Or.inl rfl)) rfl
     (fun z k hz => Or.inr (Or.inr ⟨k, hz⟩))
-    (fun row hrow z k hz => Or.inl hz)
-    (fun s x o hs => Or.inl hs) h).1 s x o ht
+    ⟨fun s x o hs => Or.inl hs, (fun row hrow z k hz => Or.inl hz),
+      fun s x o hs => Or.inl hs⟩ h).1 s x o ht
   rcases hgen with h' | h'
   · exact Or.inl h'
   · unfold Allowed at h'
@@ -580,18 +609,18 @@ theorem propagate_overlap_cov (self : TO) (src tgt : MTState) (off lo hi : Std.I
     insertOverlapsFor_cov_gen self src tgt off lo hi (su, self1) self (R2 src tgt)
       (Allowed2 self src tgt) (Or.inl rfl) (Or.inr (Or.inl rfl)) (Or.inl rfl)
       (fun z k hz => Or.inr (Or.inr (Or.inr ⟨k, hz⟩)))
-      (fun row hrow z k hz => Or.inr (by
+      ⟨(fun s x o hs => Or.inl hs), (fun row hrow z k hz => Or.inr (by
         rcases hrow with rfl | rfl
         · exact Or.inr (Or.inr (Or.inr ⟨k, hz⟩))
-        · exact Or.inr (Or.inr (Or.inl ⟨k, hz⟩))))
-      (fun s x o hs => Or.inl hs) h1
+        · exact Or.inr (Or.inr (Or.inl ⟨k, hz⟩)))),
+        (fun s x o hs => Or.inl hs)⟩ h1
   have hC2 : Cov self self2 (R2 src tgt) (Allowed2 self src tgt) := Cov_validate h3 hC1
   -- the second call walks `src`'s row, whose entries the first call's row component covers
   have hC3 : Cov self self3 (R2 src tgt) (Allowed2 self src tgt) :=
     insertOverlapsFor_cov_gen self2 tgt src i lo hi (tu, self3) self (R2 src tgt)
       (Allowed2 self src tgt) (Or.inr (Or.inl rfl)) (Or.inl rfl) (Or.inr rfl)
       (fun z k hz => Or.inr (Or.inr (Or.inl ⟨k, hz⟩)))
-      hC2.2 hC2.1 h9
+      hC2 h9
   have hC4 : Cov self self4 (R2 src tgt) (Allowed2 self src tgt) := Cov_validate h11 hC3
   rcases hC4.1 s x o ht with h' | h'
   · exact Or.inl h'
@@ -611,8 +640,7 @@ theorem propagate_overlap_cov_gen (self : TO) (src tgt : MTState) (off lo hi : S
     (r : Bool × TO) (base : TO) (rowp : MTState → Prop) (Q : MTState → Prop)
     (hQsrc : Q src) (hQtgt : Q tgt) (hsrc : rowp src) (htgt : rowp tgt)
     (hrow : ∀ u, rowp u → ∀ z k, Triple base u z k → Q z)
-    (hrows : RowCov base self rowp Q)
-    (hcov : ∀ s x o, Triple self s x o → Triple base s x o ∨ Q s)
+    (hc : Cov base self rowp Q)
     (h : automata.tape_overlaps.TapeOverlaps.propagate_overlap self src tgt off lo hi
       = Result.ok r) :
     Cov base r.2 rowp Q := by
@@ -633,11 +661,11 @@ theorem propagate_overlap_cov_gen (self : TO) (src tgt : MTState) (off lo hi : S
   -- the first call walks `target`'s row, the second `source`'s
   have hC1 : Cov base self1 rowp Q :=
     insertOverlapsFor_cov_gen self src tgt off lo hi (su, self1) base rowp Q hQsrc hQtgt htgt
-      (hrow tgt htgt) hrows hcov h1
+      (hrow tgt htgt) hc h1
   have hC2 : Cov base self2 rowp Q := Cov_validate h3 hC1
   have hC3 : Cov base self3 rowp Q :=
     insertOverlapsFor_cov_gen self2 tgt src i lo hi (tu, self3) base rowp Q hQtgt hQsrc hsrc
-      (hrow src hsrc) hC2.2 hC2.1 h9
+      (hrow src hsrc) hC2 h9
   have hC4 : Cov base self4 rowp Q := Cov_validate h11 hC3
   rw [hr]
   exact hC4

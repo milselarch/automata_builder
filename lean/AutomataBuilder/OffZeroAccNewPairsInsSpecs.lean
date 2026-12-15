@@ -18,7 +18,7 @@ separates the three, and `NewPairsIns` below is the residue that is left:
 
 | lemma | content |
 |---|---|
-| `NewPairsIns` (§1) | **the residue, on the insertion phase alone**: a cross-tape pair of `transition_overlaps_loop0`'s output not present in the round's input is an offset-`0` triple of that output |
+| `NewPairsIns` (§1) | **the residue, on the insertion phase alone**: a cross-tape pair of `transition_overlaps_loop0`'s output not present in the round's input is an offset-`0` triple of that output.  Session 69 split it into the two classes below (`OffZeroAccNewPairsInsCasesSpecs`) |
 | `NewPairsWf` (§1) | `NewPairs` with the round's `Wf` at hand (the fixpoint carries it: `RoundStepXW`'s first component, so this is *weaker* than `NewPairs`) |
 | `newPairs_of_wfAll` (§1) | `NewPairs` from `NewPairsWf` + `∀ st, Wf st.tape_overlaps` (the global form, for call sites that have it) |
 | §2 | **the whitelist's contribution at offset `0` is nothing**: `apply_whitelist` gates each removal on its tape set, so an *empty* offset-`0` slot can remove nothing (`OffZeroAccTapeGateSpecs.whitelistOkGate_zero_of_offsetZeroEmpty`) |
@@ -31,6 +31,13 @@ separates the three, and `NewPairsIns` below is the residue that is left:
 `NewPairsIns` is not derivable from the value layer, and it is worth recording *where* its two
 halves stand (measured on the 51 instances of `/workspace/measure58`, ho‑59–ho‑61; nothing here is
 proved by this module):
+
+> **Since session 69 the split is formal.**  `TapeOverlapsTripleSourceRoundSpecs`
+> (`transitionLoop0_stateMem` / `transitionLoop0_target`) says where a new endpoint comes from, and
+> `OffZeroAccNewPairsInsCasesSpecs` states the two classes as `NewPairsInsOldNew` and
+> `NewPairsInsBothNew` with `newPairsIns_of_cases` proving that together they imply `NewPairsIns`
+> (plus `newPairsWf_of_cases` at the level §4/§5 consume).  The two bullets below are exactly those
+> two definitions, in prose.
 
 * **an old endpoint against a new one.**  Let `out = ⟨tn, c⟩` be the state a product writes and `t`
   one of that product's terms.  The round calls
