@@ -223,6 +223,34 @@ abbrev TermSlice := Slice automata.terms.Term
 /-- `toSRule` composed with the abstraction, at the level of the group's own transition list. -/
 def toSRuleA (ρ : Remap) (t : ATr) : Option SRule := toSRule ρ (toTransition t)
 
+/-- **What a compiled transition's rule says about its output.**  `toSRule` resolves the output
+*id* through `revLookup`, so a rule produced by `toSRuleA` from a transition with output state `u`
+reads that id back as `R.out`: `revLookup ρ u = some R.out`.  This is the bridge from "the group
+holds `toSRuleA ρ ⟨…, u, …⟩`" to a statement about `u` — the shape in which
+`EmitsRuleOf`/`ruleFor` talk about the output path, and what lets the code's `remap` equation
+(`RemapHrefSpecs.href_of_app_mem`) be read off a group rule rather than assumed. -/
+theorem revLookup_of_toSRuleA {ρ : Remap} {t : ATr} {R : SRule}
+    (h : toSRuleA ρ t = some R) : revLookup ρ t.output_state.val = some R.out := by
+  unfold toSRuleA toSRule at h
+  cases hts : toSTerms ρ (toTransition t).terms with
+  | none => rw [hts] at h; exact absurd h (by simp)
+  | some terms =>
+    rw [hts] at h
+    cases hr : revLookup ρ (toTransition t).output with
+    | none => rw [hr] at h; exact absurd h (by simp)
+    | some out =>
+      rw [hr] at h
+      simp only [Option.map_some, Option.some.injEq] at h
+      rw [← h]
+      exact hr
+
+-- NB: the step *from* this to the transition's own output **id** (`hout` of
+-- `CompileTapesComboMatch.emitsRuleOf_of_shape`, `u.val = idOf ρ p`) is not free: `revLookup` is
+-- `getAt ρ (u - 1)` and `idOf` is `remap`'s first-occurrence scan, so they agree only when `ρ`
+-- stores each path once (`ρ.Nodup`; the code guarantees it by inserting a fresh id per path, the
+-- model side is `RemapCovers`).  With that, `R.out = p` gives `u.val = idOf ρ p` by
+-- `getAt`/`findIdx` agreement on a duplicate-free list.
+
 /-- The group's index map is consistent with its transition list: every entry points at the
 transition it indexes, and that transition's input terms are the entry's key.  This is the
 invariant that makes `add_transition`'s deduplication branch sound: an entry found by key
