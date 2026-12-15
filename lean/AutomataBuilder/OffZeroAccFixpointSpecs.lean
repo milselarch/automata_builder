@@ -633,7 +633,12 @@ pair.  `WfAll` is *needed* — the round step is `xTotal_round_wf`
 round's output is appended to the list (`wfAll_append`), so the loop's per-round hypothesis
 (`RoundStepXW`) carries both halves of the step, semantic and representation.  Nothing else changes:
 `hpos`, `hins` and `hsucc` stay stated at `InvX`, which `invX_of_invXW` recovers from `InvXW`, so a
-caller's existing hypotheses are reused as they are. -/
+caller's existing hypotheses are reused as they are.
+
+The invariant story does not stop at two halves: `OffZeroAccFixpointI0Specs` carries **offset-`0`
+symmetry** (`INV₀`, `TapeOverlapsTripleChainZeroMirrorSpecs`) as the third, with the same ladder
+(`InvXWI`, `RoundStepXWI`) and one extra initial condition (`INV0 self.initial_overlaps`).  That is
+what a per-round residue needing a *mirror* shape (B/D at offset `0`) must be stated against. -/
 
 /-- **The loop's pair invariant**: the index points at a state, and every state of the list is both
 total (`XAll`) and well-formed (`WfAll`). -/
