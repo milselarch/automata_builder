@@ -259,8 +259,8 @@ theorem transitionLoop0_cov (ismap : ProdMap) (base : TO) (rowp : MTState → Pr
       self1 nr1 ov1 r h5 hC1
 
 /-- **The insertion phase, instantiated**: the round's three loops keep `Cov` for the round's own
-state set `RoundState l` and source set `AllowedRound overlaps l`.  The three answers below are its
-three components. -/
+state set `RoundState l` and allowed set `AllowedRound overlaps l`.  The three answers below are
+its three components. -/
 theorem transitionLoop0_cov_self (ismap : ProdMap) (l : List (MTState × BSSet))
     (iter : BMAPIter) (hiter : iter.entries = l) (self : MTB) (nr : BSSet) (overlaps : TO)
     (r : BSSet × TO)
