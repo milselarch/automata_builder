@@ -40,8 +40,12 @@ element being chained.  The conclusion is therefore a disjunction:
 | `HTME_mirror_of_MutexL` (§0) | at offset `0` the mutex test is symmetric: the loop's inline `MutexL` gives `has_tape_mutual_exclusion z ⟨i, scs⟩ 0 = ok false`, i.e. the mirror insert's guard |
 | `validate_triple_back` (§1) | `validate_mutual_overlaps_for` only *touches* `(source, 0)` and writes it back, so it removes no triple — the converse of `TapeOverlapsTripleInsertSpecs.validate_triple` |
 | `insert_direct_overlap_row_back` (§1) | `insert_direct_overlap` grows the **source's** row only by `(tgt, off)`: a triple of `r.2`'s source row is a triple of `self`'s, or is exactly the inserted one |
-| **`insertOverlapsForLoop3_ins_mirror`** (§2) | the inner state loop inserts `(z, src, i1)` |
+| `insert_direct_overlap_self_back` (§1) | the `src = tgt` case of the two above: every write lands in that one row and writes the state itself, so the row grows only by `s` |
+| `insert_direct_overlap_row_back_any` / `_col_back_any` (§1) | the two row-effect lemmas **without** the `src ≠ tgt` side condition (cased on it) — the form the loop needs, which has no information about its head |
+| `touchBack_triple_back` (§1) | the backward dispatch of a write-back (dual to `touchBack_triple`): a triple of `tb y` is a triple of `self`, or it sits in the slot the write-back was handed |
+| **`insertOverlapsForLoop3_ins_mirror`** (§2) | the inner state loop inserts `(z, src, i1)` — with the side conditions for the *goal* state only, and a growth conjunct (`(src, v, o)` is old, or `v` is one of the loop's snapshot states) |
 | **`insertOverlapsForLoop0_ins_mirror`** (§3) | the offset loop: `(tgt, z, k)` of the relation, `off + k = sso = off`, window, mutex-free ⇒ `(z, src, i1)` |
+| `add_right_cancel` (§3 prep) | `off + ·` is injective on successful additions — the offset arithmetic the offset loop's case analysis needs |
 | **`insert_overlaps_for_ins_mirror`** (§4) | the same at the function level |
 | **`propagate_overlap_ins_mirror`** (§5) | its second call: `(S, z, k)` ⇒ `(z, T, -off)`; its first call's twin (shape D) is the same lemma with the arguments swapped |
 -/
@@ -810,5 +814,20 @@ theorem insertOverlapsForLoop3_ins_mirror (i : Std.U16) (scs : Std.U32) (off sso
             exact Or.inl (insertOverlapsForLoop3_triple i scs off scs1 sso tl it1 hval
               ((oi || b1) || b3) self5 r h20 w ⟨i, scs⟩ i1 hmirt)
           · exact (ih it1 hval ((oi || b1) || b3) self5 r h20).2 w hw' hmx hz5 hneW hmirW
+
+/-! ## §3 prep The offset arithmetic the offset loop needs
+
+The offset loop (`insertOverlapsForLoop0`) walks the *target's* row offsets, and each iteration
+writes its first-orientation triples at the shifted offset `off + x` — so "which iteration could have
+created `(src, z, sso)`?" needs `off + ·` to be injective on successful additions. -/
+
+/-- **`off + ·` is injective on successful additions.** -/
+theorem add_right_cancel {o k k' r r' : Std.I64}
+    (h : (o + k : Result Std.I64) = Result.ok r)
+    (h' : (o + k' : Result Std.I64) = Result.ok r') (hr : r = r') : k = k' := by
+  have h1 := add_ok_val h
+  have h2 := add_ok_val h'
+  rw [← hr] at h2
+  exact Aeneas.Std.IScalar.eq_of_val_eq (by omega)
 
 end AutomataBuilder.TapeOverlapsTripleChainMirrorSpecs
