@@ -44,6 +44,15 @@ composed", the half `Cohab` owns.
 
 Nothing here is proved about the two halves — this module *reduces* the residue, exactly as
 `OffZeroAccNewPairsInsSpecs` reduced `NewPairs` to `NewPairsIns`.
+
+**Session 75 update — the one-new half is not provable in this shape.**  `NewPairsInsOldNew`'s
+hypotheses are about *occurrences* of the two endpoints, and nothing ties them to the term of a
+product that chains them (`summaries/claim2_newpairs_ins_oldnew_finding.md`, session 69).  The
+reachable form is product-level, with the phase input's `XTotal` **and** `INV₀` among its hypotheses:
+`OffZeroAccNewPairsInsPos0Specs.InsOldNewPos0` (the residue), `newPairsInsOldNewX_of_pos0` /
+`newPairsInsX_of_pos0` (the reductions), and the `X`-suffixed variants of the three residues here
+(`NewPairsInsX`, `NewPairsInsOldNewX`, `NewPairsInsBothNewX`).  The occurrence-shaped statements of
+this module stay as the map of the split; do not try to prove `NewPairsInsOldNew` itself.
 -/
 import AutomataBuilder.OffZeroAccNewPairsInsSpecs
 import AutomataBuilder.TapeOverlapsTripleSourceRoundSpecs

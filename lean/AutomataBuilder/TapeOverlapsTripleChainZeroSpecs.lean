@@ -66,6 +66,12 @@ takes as its `hpos`/`ht`, and what `/workspace/measure58/pos0.py` measures).  Wi
 `XTotal` in hand that input triple is *free* for cross-tape pairs, which is why the one-new residue
 should be stated with `XTotal` in its hypotheses — see
 `/workspace/summaries/claim2_newpairs_ins_oldnew_finding.md` (session 69).
+
+Session 75 put both pieces in one lemma: `OffZeroAccNewPairsInsPos0Specs.ins_pos0_both` is
+`transitionLoop0_chain_zero` *and* its `INV₀` swap (shape B, from
+`TapeOverlapsTripleChainZeroMirrorSpecs`) — so one input triple at position `0` gives both
+orientations of the output pair — and `ins_pos0_both_of_xTotal` is the same with that triple free
+and the mutex test discharged.
 -/
 import AutomataBuilder.TapeOverlapsTripleChainRoundSpecs
 import AutomataBuilder.TapeOverlapsTripleSourceRoundSpecs
