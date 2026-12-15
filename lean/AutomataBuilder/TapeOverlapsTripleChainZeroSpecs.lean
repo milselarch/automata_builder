@@ -40,8 +40,13 @@ phase has one of **four** shapes, all chained through a term `t` of a product wr
 
 Note the mirrors use the *call's* offset, not the shifted one (`-offset`, not `-(off + k)`), so at
 `t.position = 0` **shapes B and D need no condition on `k` at all** — while A and C need `k = 0`.
-This module proves A at `t.position = k = 0`; the mirrors B/D need their own ladder (no chain lemma
-covers the loop's second `insert_direct_overlap` write).
+This module proves A at `t.position = k = 0`.  The mirrors B/D are not covered by any chain lemma
+above (the loop's second `insert_direct_overlap` write has its own ladder):
+`TapeOverlapsTripleChainMirrorSpecs.insertOverlapsForLoop3_ins_mirror` is its first two rungs, and
+`/workspace/summaries/claim2_shape_b_mirror_finding.md` states the rest — note that the *existence*
+of the mirror triple is not free (the loop's `contains` test and `insert_direct_overlap`'s early
+return both skip it when the first-orientation pair is already there), so its conclusion is the
+disjunction `Triple r z src i1 ∨ Triple R0 src z sso`.
 
 The container layer therefore fixes *which* input pairs each shape chains, and cannot supply the
 term: what is left is the product-layer fact that a product has, on the tape it pairs on, a term at
