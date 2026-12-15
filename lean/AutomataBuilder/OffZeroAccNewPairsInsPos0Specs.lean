@@ -37,8 +37,15 @@ Two honest caveats, both recorded in `summaries/claim2_newpairs_ins_oldnew_findi
   to `p`, `q` not among `val.disappeared_states` and sanctioned — nothing below changes;
 * `position = 0` is *not* the only way to reach offset `0`: shapes A and C reach it at
   `k = -. t.position` (resp. `k = t.position`) as well.  Those cases chain through an input triple at
-  offset `k`, which `XTotal` does not name; the residue as stated covers the position-`0` route only,
-  which is the one `chained_pair_of_round` uses and the one that is measured.
+  offset `k`, which `XTotal` does not name; the residue as stated covers the position-`0` route only
+  — which the measurement did *not* vindicate: the `position = 0` hypothesis is fine (every new
+  state's writing product has a position-`0` term), but the **cross-tape clause on the term state**
+  is not.  Session 76 (`/workspace/summaries/claim2_ins_pos0_anyk_finding.md`,
+  `measure58/pos0f.py`, counterexample `measure58/pos0_ce.py`) shows `InsOldNewPos0` is *false* as
+  stated: the right datum is "the old endpoint is in the term state's row at some offset inside the
+  extent window", which the mirror write supplies for every `k` at `t.position = 0`.  The residue is
+  left as is until the closure-invariant rung exists, because the reduction below compiles only from
+  this form.
 -/
 import AutomataBuilder.OffZeroAccNewPairsInsCasesSpecs
 import AutomataBuilder.TapeOverlapsTripleChainZeroSpecs

@@ -46,6 +46,14 @@ into the *term's* row (call 1's two orientations), which is not shape A's swap. 
 `insert_overlaps_for_ins` (`transitionLoop0_zero_c`) and D from C by `INV₀` (`transitionLoop0_zero_d`)
 — so all four shapes are now available at offset `0` and none of them needs a `mtStateBEq`/`HTME`
 side condition.
+
+**All four of those are the `k = 0` rung.**  `INV₀` swaps shape A into shape B *at the same offset*, so
+the triples above chain a term state's row **at offset `0`**.  The mirror write, though, lands at
+`-offset` (the *call's* offset), so at `t.position = 0` it also turns an entry at any *other* offset
+`k` of the term state's row into an offset-`0` pair — outside `XTotal`'s reach.  Session 76 measured
+that this case is needed (`/workspace/summaries/claim2_ins_pos0_anyk_finding.md`); its rung (the
+closure invariant) is not here, only its ingredients
+(`TapeOverlapsTripleChainZeroAnykSpecs`).
 -/
 import AutomataBuilder.TapeOverlapsTripleChainZeroSpecs
 import AutomataBuilder.TapeOverlapsTripleChainMirrorSpecs
