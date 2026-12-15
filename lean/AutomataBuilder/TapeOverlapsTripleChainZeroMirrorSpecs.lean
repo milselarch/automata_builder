@@ -29,6 +29,7 @@ two lemmas rather than a second copy of the chain ladder: the ladder is already 
 | `transitionLoop1_symm0` (§3) | the round's deletions preserve `INV₀` (`transitionLoop1_subset` + both non-occurrence orientations + `transitionLoop1_triple`) |
 | **`apply_whitelist_zero_kept`** (§4) | the whitelist removes **no** offset-`0` triple at all, given `OffsetZeroEmpty` (the offset-`0` slots are empty, and a removal also needs the content's tape number in the slot's set) — no whitelist residue needed |
 | **`transition_overlaps_symm0`** (§5) | **a whole round preserves `INV₀`**: insertion (§2) → deletions (§3) → whitelist (§4), with `Wf` of the input and `OffsetZeroEmpty` of the round's whitelist |
+| **`round_symm0`** (§5) | the same with the whitelist hypothesis *discharged* (`WhitelistZeroSlotsSpecs.offsetZeroEmpty_createOptimizations`): the round step for the fixpoint needs only `Wf` and `INV₀` of its input |
 
 `TapeOverlapsTripleChainZeroSpecs`'s shapes B/D were stated as disjunctions
 (`Triple r.2 z T 0 ∨ Triple R0 T z 0`) because the route through
@@ -46,6 +47,7 @@ import AutomataBuilder.TapeOverlapsTripleChainMirrorSpecs
 import AutomataBuilder.TapeOverlapsTripleGateSpecs
 import AutomataBuilder.TapeOverlapsRoundOccSpecs
 import AutomataBuilder.OffZeroAccWhitelistZeroSpecs
+import AutomataBuilder.WhitelistZeroSlotsSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -411,5 +413,25 @@ theorem transition_overlaps_symm0 (self : MTB) (st : TOFSMState) (verbose : Bool
   -- … so its mirror is, and the whitelist removes nothing at offset `0`
   exact apply_whitelist_zero_kept ov2 val.whitelist_overlaps verbose ov3 h30 hempty v u
     (hinv2 u v hv2)
+
+
+/-- **The round step for `INV₀`**, with the whitelist's empty offset-`0` slots *discharged*
+(`WhitelistZeroSlotsSpecs.offsetZeroEmpty_createOptimizations`): a round whose input is `Wf` and
+offset-`0` symmetric has an offset-`0` symmetric output.  Nothing else — no whitelist residue, no
+`mtStateBEq` side condition. -/
+theorem round_symm0 (self : MTB) (st : TOFSMState) (verbose : Bool) (sw : SWMap)
+    (val : OptRes) (tof : TOFSMState)
+    (hsw : automata.multi_tape_builder.MultiTapeBuilder.determine_state_written st verbose
+      = Result.ok sw)
+    (hco : automata.multi_tape_builder.MultiTapeBuilder.create_optimizations st sw verbose
+      = Result.ok (core.result.Result.Ok val))
+    (h : automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps self st verbose
+      = Result.ok (core.result.Result.Ok tof))
+    (hwf0 : Wf st.tape_overlaps)
+    (hinv0 : INV0 st.tape_overlaps) :
+    INV0 tof.tape_overlaps :=
+  transition_overlaps_symm0 self st verbose sw val tof hsw hco h hwf0 hinv0
+    (AutomataBuilder.WhitelistZeroSlotsSpecs.offsetZeroEmpty_createOptimizations st sw verbose
+      val hco)
 
 end AutomataBuilder.TapeOverlapsTripleChainZeroMirrorSpecs
