@@ -21,25 +21,36 @@ phase alone** — no deletions, no whitelist (those are one step later, in
 `OffZeroAccNewPairsInsCasesSpecs.NewPairsInsOldNew` asks: an old endpoint `p` and a new endpoint `q`
 of the insertion phase's output, both occurring there, are an offset-`0` triple of that output.
 `TapeOverlapsTripleSourceRoundSpecs.transitionLoop0_stateMem` places `q` (`RoundState` or an entry of
-such a state's row).  The insertion can put an offset-`0` triple on the relation in exactly two
-shapes, and both are chained through the *product's* terms:
+such a state's row).  `tape_overlaps.rs`'s `insert_overlaps_for(src, tgt, off)` inserts, for each `z`
+of `tgt`'s row at offset `k` with `off + k` inside the window, **two** triples (`tape_overlaps.rs:415`
+and `:428`):
 
-* **shape A** (`propagate_overlap`'s second call, walking the term's row): `(out, z, t.position + k)`
-  from `Triple ov0 (termState t) z k` — offset `0` needs `k = -. t.position`, and this module proves
-  the `t.position = k = 0` instance;
-* **shape B** (`propagate_overlap`'s first call, walking `out`'s row): the mirrored pair
-  `(z, inp, ·)`/`(inp, z, ·)` at `-. t.position + k'`, i.e. offset `0` needs the input row of `out` to
-  hold `z` at offset `t.position` — the *term's own position*, again a product-layer quantity.
+    (src, z, off + k)      and      (z, src, -off)
 
-So the container layer fixes *what offsets* the input has to supply (`± t.position`), and cannot
-supply the term: what is left is the product-layer fact that a product has, on the tape it pairs on,
-a term whose `position` matches the offset at which the input relation holds the pair.  Its
-`position = 0` fragment ("position-`0` term in a writing rule", ho‑59) is exactly what
-`OutputPathGluePairsSpecs.chained_pair_of_round` takes as its `hpos`/`ht` and what
-`/workspace/measure58/pos0.py` measures; it is **not** a container fact.  See
-`/workspace/summaries/claim2_newpairs_ins_oldnew_finding.md` (session 69) for the full argument,
-including why `NewPairsInsOldNew` as posed (occurrence hypotheses only) should be re-stated over the
-map's products and terms rather than over `AllowedRound`.
+and `propagate_overlap(src, tgt, off)` runs it twice (`(inp, out, -.t.position)` then
+`(out, inp, t.position)`, `tape_overlaps.rs:324-353`).  So an offset-`0` triple of the insertion
+phase has one of **four** shapes, all chained through a term `t` of a product writing `out`:
+
+| shape | triple | offset `0` needs |
+|---|---|---|
+| A (`out`'s, second call, first orientation) | `(out, z, t.position + k)`, `z ∈ inp`'s row at `k` | `k = -. t.position` |
+| B (second call, mirror) | `(z, out, -. t.position)`, `z ∈ inp`'s row at `k` | `t.position = 0` |
+| C (first call, first orientation) | `(inp, z, -. t.position + k)`, `z ∈ out`'s row at `k` | `k = t.position` |
+| D (first call, mirror) | `(z, inp, t.position)`, `z ∈ out`'s row at `k` | `t.position = 0` |
+
+Note the mirrors use the *call's* offset, not the shifted one (`-offset`, not `-(off + k)`), so at
+`t.position = 0` **shapes B and D need no condition on `k` at all** — while A and C need `k = 0`.
+This module proves A at `t.position = k = 0`; the mirrors B/D need their own ladder (no chain lemma
+covers the loop's second `insert_direct_overlap` write).
+
+The container layer therefore fixes *which* input pairs each shape chains, and cannot supply the
+term: what is left is the product-layer fact that a product has, on the tape it pairs on, a term at
+a given `position` whose term state's row holds the old endpoint (ho‑59's "position-`0` term in a
+writing rule" is its `position = 0` fragment, what `OutputPathGluePairsSpecs.chained_pair_of_round`
+takes as its `hpos`/`ht`, and what `/workspace/measure58/pos0.py` measures).  With the fixpoint's
+`XTotal` in hand that input triple is *free* for cross-tape pairs, which is why the one-new residue
+should be stated with `XTotal` in its hypotheses — see
+`/workspace/summaries/claim2_newpairs_ins_oldnew_finding.md` (session 69).
 -/
 import AutomataBuilder.TapeOverlapsTripleChainRoundSpecs
 import AutomataBuilder.TapeOverlapsTripleSourceRoundSpecs
