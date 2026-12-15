@@ -742,6 +742,112 @@ theorem insert_direct_overlap_self_back (self : TO) (s : MTState) (off : Std.I64
         · exact Or.inr hC
       · exact Or.inr hB
 
+/-- **The target row grows only at `-. off`, and only by the source state.**  The offset-sharpening
+of `insert_direct_overlap_col_back`: the call's *second* sub-write is the only write into `tgt`'s row,
+and it is at offset `-. off`.  When `src = tgt` that row is also the source's, so the call's *first*
+sub-write lands there too — hence the `src = tgt` escape hatch (in which case the element is `src`
+anyway) instead of a `src ≠ tgt` hypothesis. -/
+theorem insert_direct_overlap_col_back_off (self : TO) (src tgt : MTState) (off i : Std.I64)
+    (hneg : (-. off : Result Std.I64) = Result.ok i) (r : Bool × TO)
+    (hr : automata.tape_overlaps.TapeOverlaps.insert_direct_overlap self src tgt off
+      = Result.ok r)
+    (w : MTState) (o : Std.I64) (h : Triple r.2 tgt w o) :
+    Triple self tgt w o ∨ (w = src ∧ (o = i ∨ src = tgt)) := by
+  by_cases hne : mtStateBEq src tgt = false
+  swap
+  · have heq : src = tgt := by
+      have ht : mtStateBEq src tgt = true := by
+        by_cases h' : mtStateBEq src tgt = false
+        · exact absurd h' hne
+        · simpa using h'
+      exact (mtStateBEq_iff src tgt).mp ht
+    subst heq
+    rcases insert_direct_overlap_self_back self src off r hr w o h with h' | h'
+    · exact Or.inl h'
+    · exact Or.inr ⟨h', Or.inr rfl⟩
+  unfold automata.tape_overlaps.TapeOverlaps.insert_direct_overlap at hr
+  obtain ⟨b, hb, hr⟩ := AutomataBuilder.ResultLaws.bind_eq_ok hr
+  cases b with
+  | true =>
+    simp only [if_true] at hr
+    have hr2 : r.2 = self := (congrArg Prod.snd (Result.ok_injective hr)).symm
+    rw [hr2] at h
+    exact Or.inl h
+  | false =>
+    simp only [Bool.false_eq_true, ite_false] at hr
+    obtain ⟨v1, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok hr
+    obtain ⟨bs, tb⟩ := v1
+    obtain ⟨i0, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+    obtain ⟨v2, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+    obtain ⟨bs1, tb1⟩ := v2
+    obtain ⟨v3, h7, h8⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h6
+    obtain ⟨bs2, tb2⟩ := v3
+    obtain ⟨v4, h9, h10⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h8
+    obtain ⟨b1, bs3⟩ := v4
+    have hi0 : i0 = i := Result.ok_injective (h3.symm.trans hneg)
+    -- back from `tb2 bs3` to `self` in the *target*'s row: the write-back at `(src, off)` is at
+    -- another state, so it leaves that row alone at every offset
+    have hstep0 : Triple (tb2 bs3) tgt w o → Triple self tgt w o := by
+      intro ht
+      have hne' : mtStateBEq tgt src = false := mtStateBEq_false_symm hne
+      have hA : Triple (tb1 bs1) tgt w o :=
+        (touchBack_triple_other_state_iff (tb1 bs1) src tgt off bs2 tb2 h7 bs3 w o hne').mp ht
+      exact (touchBack_triple_idem self src off bs tb h1 tgt w o).mp
+        ((touchBack_triple_idem (tb bs) tgt i0 bs1 tb1 h5 tgt w o).mp hA)
+    have h10' : (if b1 = true then
+        (do
+          let (bs4, touch_back3) ← (tb2 bs3).touch tgt i0
+          let (_, bs5) ←
+            alloc.collections.btree.set.BTreeSet.insert
+              alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+              automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd bs4 src
+          let self5 ← (touch_back3 bs5).validate_mutual_overlaps_for src
+          self5.validate_symmetric_overlaps_for src
+          Result.ok (true, self5))
+        else Result.ok (false, tb2 bs3)) = Result.ok r := h10
+    by_cases hb1 : b1 = true
+    · rw [if_pos hb1] at h10'
+      obtain ⟨v6, h11, h12⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h10'
+      obtain ⟨bs4, tb3⟩ := v6
+      obtain ⟨v5, h13, h14⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h12
+      obtain ⟨u5, bs5⟩ := v5
+      obtain ⟨self5, h15, h16⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h14
+      obtain ⟨u7, h17, h18⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h16
+      have hr2 : r.2 = self5 := (congrArg Prod.snd (Result.ok_injective h18)).symm
+      have hT4 : Triple (tb3 bs5) tgt w o :=
+        validate_triple_back (tb3 bs5) src self5 h15 tgt w o (by rw [hr2] at h; exact h)
+      have hbs5 : bs5 = (⟨(setInsertBy mtStateBEq src bs4.elems).2⟩ : MTSSet) := by
+        have h13' := h13
+        rw [btreeSet_insert_eq allocInst MTStateOrd AutomataBuilder.VecOrdSpecs.mtState_totalOrd
+          mtStateBEq AutomataBuilder.VecOrdSpecs.mtState_cmpEq bs4 src] at h13'
+        exact (congrArg Prod.snd (Result.ok_injective h13')).symm
+      by_cases ho : eqI64 o i0 = true
+      · -- the one slot the call writes: `-. off`'s content is `src` inserted into the old one
+        have hoo : o = i0 := (eqI64_iff o i0).mp ho
+        obtain ⟨ts', hsl', hv'⟩ :=
+          (triple_slot_iff (tb3 bs5) tgt w i0).mp (by rw [hoo] at hT4; exact hT4)
+        rw [touchBack_slot_self (tb2 bs3) tgt i0 bs4 tb3 h11 bs5] at hsl'
+        obtain rfl := Option.some.inj hsl'
+        rw [hbs5] at hv'
+        rcases (AutomataBuilder.WhitelistContentSpecs.mem_setInsertBy_iff mtStateBEq
+          mtStateBEq_iff src w bs4.elems).mp hv' with heq | hmem
+        · exact Or.inr ⟨heq, Or.inl (by rw [hoo, ← hi0])⟩
+        · refine Or.inl (hstep0 ?_)
+          rw [hoo]
+          exact (touch_triple_slot_iff (tb2 bs3) tgt i0 bs4 tb3 h11 w).mpr hmem
+      · have hof : eqI64 o i0 = false := by
+          by_cases h' : eqI64 o i0 = true
+          · exact absurd h' ho
+          · simpa using h'
+        have h1' : slot (tb3 bs5) tgt o = slot (tb2 bs3) tgt o :=
+          touchBack_slot_other_off (tb2 bs3) tgt i0 bs4 tb3 h11 bs5 o hof
+        obtain ⟨ts', hsl', hv'⟩ := (triple_slot_iff (tb3 bs5) tgt w o).mp hT4
+        exact Or.inl (hstep0 ((triple_slot_iff (tb2 bs3) tgt w o).mpr
+          ⟨ts', by rw [← h1']; exact hsl', hv'⟩))
+    · rw [if_neg hb1] at h10'
+      have hr2 : r.2 = tb2 bs3 := (congrArg Prod.snd (Result.ok_injective h10')).symm
+      exact Or.inl (hstep0 (by rw [hr2] at h; exact h))
+
 /-- **`insert_direct_overlap` grows the source's row only by `(tgt, off)`, with no side condition on
 the two states.**  The `src = tgt` case only adds the state `src` itself (which the disjunct covers). -/
 theorem insert_direct_overlap_row_back_any (self : TO) (src tgt : MTState) (off : Std.I64)
@@ -814,6 +920,8 @@ theorem insertOverlapsForLoop3_ins_mirror (i : Std.U16) (scs : Std.U32) (off sso
           Triple r.1 ⟨i, scs⟩ v o → Triple self ⟨i, scs⟩ v o ∨ v ∈ l) ∧
       (∀ (v : MTState), Triple r.1 ⟨i, scs⟩ v off →
           Triple self ⟨i, scs⟩ v off ∨ Triple r.1 v ⟨i, scs⟩ i1 ∨ v = ⟨i, scs⟩) ∧
+      (∀ (v : MTState) (o : Std.I64), Triple r.1 ⟨i, scs⟩ v o →
+          Triple self ⟨i, scs⟩ v o ∨ v = ⟨i, scs⟩ ∨ o = sso ∨ o = off) ∧
       ∀ (w : MTState), w ∈ l → MutexL i scs1 sso w = false →
         (Triple self ⟨i, scs⟩ w sso → Triple self w ⟨i, scs⟩ i1 ∨ Triple R0 ⟨i, scs⟩ w sso) →
         mtStateBEq ⟨i, scs⟩ w = false →
@@ -828,10 +936,12 @@ theorem insertOverlapsForLoop3_ins_mirror (i : Std.U16) (scs : Std.U32) (off sso
       Aeneas.Std.uncurry_apply_pair] at h
     simp only [] at h
     have hr : r = (self, oi) := (Result.ok_injective h).symm
-    refine ⟨?_, ?_, ?_⟩
+    refine ⟨?_, ?_, ?_, ?_⟩
     · intro v o hv
       exact Or.inl (by rw [hr] at hv; exact hv)
     · intro v hv
+      exact Or.inl (by rw [hr] at hv; exact hv)
+    · intro v o hv
       exact Or.inl (by rw [hr] at hv; exact hv)
     · intro w hw
       exact absurd hw (by simp)
@@ -868,6 +978,19 @@ theorem insertOverlapsForLoop3_ins_mirror (i : Std.U16) (scs : Std.U32) (off sso
       · exact Or.inl ((touchBack_triple_idem self ⟨i, scs⟩ sso bs tb h1 ⟨i, scs⟩ v off).mp hc)
       · exact Or.inr (Or.inl hc)
       · exact Or.inr (Or.inr hc)
+    -- the *offset* conjunct of the induction hypothesis: only the two offsets the body writes at
+    have hgr_off_touch : ∀ (r' : TO × Bool),
+        automata.tape_overlaps.TapeOverlaps.insert_overlaps_for_loop0_loop3 it1 (tb bs) i scs off
+          scs1 oi sso = Result.ok r' →
+        ∀ (v : MTState) (o : Std.I64), Triple r'.1 ⟨i, scs⟩ v o →
+          Triple self ⟨i, scs⟩ v o ∨ v = ⟨i, scs⟩ ∨ o = sso ∨ o = off := by
+      intro r' h' v o hv
+      obtain ⟨-, -, hoffih, -⟩ := ih it1 hval oi (tb bs) r' h'
+      rcases hoffih v o hv with hc | hc | hc | hc
+      · exact Or.inl ((touchBack_triple_idem self ⟨i, scs⟩ sso bs tb h1 ⟨i, scs⟩ v o).mp hc)
+      · exact Or.inr (Or.inl hc)
+      · exact Or.inr (Or.inr (Or.inl hc))
+      · exact Or.inr (Or.inr (Or.inr hc))
     -- `hz`, transported through the identity write-back the body starts with
     have hz_of : ∀ (w : MTState),
         (Triple self ⟨i, scs⟩ w sso → Triple self w ⟨i, scs⟩ i1 ∨ Triple R0 ⟨i, scs⟩ w sso) →
@@ -886,7 +1009,7 @@ theorem insertOverlapsForLoop3_ins_mirror (i : Std.U16) (scs : Std.U32) (off sso
           hb).mp rfl
       have hcontT : Triple self ⟨i, scs⟩ x sso :=
         (touch_triple_slot_iff self ⟨i, scs⟩ sso bs tb h1 x).mpr hxin
-      refine ⟨hgr_touch r h3, hpair_touch r h3, ?_⟩
+      refine ⟨hgr_touch r h3, hpair_touch r h3, hgr_off_touch r h3, ?_⟩
       intro w hw hmx hz hneW hmirW
       rcases List.mem_cons.mp hw with heq2 | hw'
       · have hcontT' : Triple self ⟨i, scs⟩ w sso := heq2.symm ▸ hcontT
@@ -895,7 +1018,7 @@ theorem insertOverlapsForLoop3_ins_mirror (i : Std.U16) (scs : Std.U32) (off sso
             h3 w ⟨i, scs⟩ i1
             ((touchBack_triple_idem self ⟨i, scs⟩ sso bs tb h1 w ⟨i, scs⟩ i1).mpr hA))
         · exact Or.inr hB
-      · exact (ih it1 hval oi (tb bs) r h3).2.2 w hw' hmx (hz_of w hz) hneW hmirW
+      · exact (ih it1 hval oi (tb bs) r h3).2.2.2 w hw' hmx (hz_of w hz) hneW hmirW
     | false =>
       obtain ⟨v2, h4, h5⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h3
       obtain ⟨self1, iter2, tgt1, hme⟩ := v2
@@ -982,14 +1105,14 @@ theorem insertOverlapsForLoop3_ins_mirror (i : Std.U16) (scs : Std.U32) (off sso
           rw [hmeT] at h5'
           simp only [eq_self_iff_true, if_true] at h5'
           exact h5'
-        refine ⟨hgr_touch r h5r, hpair_touch r h5r, ?_⟩
+        refine ⟨hgr_touch r h5r, hpair_touch r h5r, hgr_off_touch r h5r, ?_⟩
         intro w hw hmx hz hneW hmirW
         rcases List.mem_cons.mp hw with heq2 | hw'
         · have hT0 : MutexL i scs1 sso x = true := by rw [← hmeEq]; exact hmeT
           have hT : MutexL i scs1 sso w = true := heq2.symm ▸ hT0
           rw [hmx] at hT
           exact absurd hT (by simp)
-        · exact (ih it1 hval oi (tb bs) r h5r).2.2 w hw' hmx (hz_of w hz) hneW hmirW
+        · exact (ih it1 hval oi (tb bs) r h5r).2.2.2 w hw' hmx (hz_of w hz) hneW hmirW
       · -- the insert path
         have hmeF : hme = false := by cases hv : hme <;> simp_all
         rw [hmeF] at h5'
@@ -1044,6 +1167,24 @@ theorem insertOverlapsForLoop3_ins_mirror (i : Std.U16) (scs : Std.U32) (off sso
                 ((touchBack_triple_idem self ⟨i, scs⟩ sso bs tb h1 ⟨i, scs⟩ v o).mp hb)
             · exact Or.inr heq
           · exact Or.inr hc
+        -- the offset conjunct: which offsets the body can write at all
+        have hnew_off : ∀ (v : MTState) (o : Std.I64), Triple self5 ⟨i, scs⟩ v o →
+            Triple self ⟨i, scs⟩ v o ∨ v = ⟨i, scs⟩ ∨ o = sso ∨ o = off := by
+          intro v o hs
+          have hs4 : Triple self4 ⟨i, scs⟩ v o :=
+            validate_triple_back self4 ⟨i, scs⟩ self5 h18 ⟨i, scs⟩ v o hs
+          rcases insert_direct_overlap_col_back_off (tb1 bs1) x ⟨i, scs⟩ i1' off
+            (neg_neg_i64 h14) (b3, self4) h16 v o hs4 with hc | ⟨hvx, hoff | hxs⟩
+          · have hc2 : Triple self2 ⟨i, scs⟩ v o :=
+              (touchBack_triple_idem self2 ⟨i, scs⟩ sso bs1 tb1 h8 ⟨i, scs⟩ v o).mp hc
+            rcases insert_direct_overlap_row_back_any (tb bs) ⟨i, scs⟩ x sso (b1, self2) h6
+              v o hc2 with hb | ⟨hveq, hsso | hsrc⟩
+            · exact Or.inl
+                ((touchBack_triple_idem self ⟨i, scs⟩ sso bs tb h1 ⟨i, scs⟩ v o).mp hb)
+            · exact Or.inr (Or.inr (Or.inl hsso))
+            · exact Or.inr (Or.inl (hveq.trans hsrc.symm))
+          · exact Or.inr (Or.inr (Or.inr hoff))
+          · exact Or.inr (Or.inl (hvx.trans hxs))
         -- the pairing conjunct: a *new* offset-`off` triple in the source's row can only be the
         -- mirror insert's own second sub-write, whose first sub-write put the mirror in `x`'s row
         have hpair5 : ∀ (v : MTState), Triple self5 ⟨i, scs⟩ v off →
@@ -1101,13 +1242,24 @@ theorem insertOverlapsForLoop3_ins_mirror (i : Std.U16) (scs : Std.U32) (off sso
           · exact Or.inr (Or.inl hc)
           · exact Or.inr (Or.inr hc)
         -- the growth conjunct in this branch: the body added at most `x` to the source's row
-        refine ⟨?_, hpair_r, ?_⟩
+        refine ⟨?_, hpair_r, ?_, ?_⟩
         · intro v o hv
           rcases (ih it1 hval ((oi || b1) || b3) self5 r h20).1 v o hv with hc | hc
           · rcases hnew v o hc with hd | hd
             · exact Or.inl hd
             · exact Or.inr (hd ▸ List.mem_cons_self)
           · exact Or.inr (List.mem_cons_of_mem _ hc)
+        · intro v o hv
+          obtain ⟨-, -, hoffih, -⟩ := ih it1 hval ((oi || b1) || b3) self5 r h20
+          rcases hoffih v o hv with hc | hc | hc | hc
+          · rcases hnew_off v o hc with hd | hd | hd | hd
+            · exact Or.inl hd
+            · exact Or.inr (Or.inl hd)
+            · exact Or.inr (Or.inr (Or.inl hd))
+            · exact Or.inr (Or.inr (Or.inr hd))
+          · exact Or.inr (Or.inl hc)
+          · exact Or.inr (Or.inr (Or.inl hc))
+          · exact Or.inr (Or.inr (Or.inr hc))
         · intro w hw hmx hz hneW hmirW
           have hz5 : Triple self5 ⟨i, scs⟩ w sso →
               Triple self5 w ⟨i, scs⟩ i1 ∨ Triple R0 ⟨i, scs⟩ w sso := by
@@ -1122,7 +1274,7 @@ theorem insertOverlapsForLoop3_ins_mirror (i : Std.U16) (scs : Std.U32) (off sso
           · have hmirt : Triple self5 w ⟨i, scs⟩ i1 := heq2 ▸ hmirt5 (heq2 ▸ hmirW)
             exact Or.inl (insertOverlapsForLoop3_triple i scs off scs1 sso tl it1 hval
               ((oi || b1) || b3) self5 r h20 w ⟨i, scs⟩ i1 hmirt)
-          · exact (ih it1 hval ((oi || b1) || b3) self5 r h20).2.2 w hw' hmx hz5 hneW hmirW
+          · exact (ih it1 hval ((oi || b1) || b3) self5 r h20).2.2.2 w hw' hmx hz5 hneW hmirW
 
 /-! ## §3 prep The offset arithmetic the offset loop needs
 
