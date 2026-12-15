@@ -48,6 +48,16 @@ of the mirror triple is not free (the loop's `contains` test and `insert_direct_
 return both skip it when the first-orientation pair is already there), so its conclusion is the
 disjunction `Triple r z src i1 ∨ Triple R0 src z sso`.
 
+**At offset `0` there is a shortcut, and it is the one the round takes.**
+`TapeOverlapsTripleChainMirrorSpecs` §6 proves that the round's insertion phase preserves the
+symmetry invariant `INV₀ R := ∀ u v, (u,v,0) ∈ R → (v,u,0) ∈ R`, and at offset `0` a chain shape
+and its mirror are each other's **swap** — so shape B is `transitionLoop0_chain_zero` (shape A)
+applied and then swapped by `INV₀` of the output: no `mtStateBEq`/`HTME` side condition, no coupling
+and no disjunction.  See `TapeOverlapsTripleChainZeroMirrorSpecs`
+(`propagate_overlap_pos0_mirror`, `transitionLoop0_zero_mirror`, and `round_symm0` for the whole
+round including the deletions and the whitelist).  Shapes C/D (`inp`'s row) are **not** swaps of A
+and still need their own rung there.
+
 The container layer therefore fixes *which* input pairs each shape chains, and cannot supply the
 term: what is left is the product-layer fact that a product has, on the tape it pairs on, a term at
 a given `position` whose term state's row holds the old endpoint (ho‑59's "position-`0` term in a
