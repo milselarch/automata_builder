@@ -24,7 +24,7 @@ invariant, with `INV0 self.initial_overlaps` (`hi0`) as the initial condition.
 | `insertPhase_xWfIAll` / **`build_overlaps_fsm_loop_xWfIAll`** (§2) | the fixpoint (the triple form of §3/§6) |
 | `build_overlaps_fsm_xWfIAll` (§2) | the same for `build_overlaps_fsm` itself; the base case is the seed: `hx0`/`hwf0` and the new **`hi0 : INV0 self.initial_overlaps`** |
 | `offZeroAcc_of_build_overlaps_fsm_wfi0` / `pairClosedX_of_build_overlaps_fsm_wfi0` (§2) | the assembly (§5's shape, with the loop's `RoundStepXWI`) |
-| **`roundStepXWI_of_rounds_zero`** (§3) | **`RoundStepXWI` from the round's success + the sharp keep-side residue + `NewPairs`**: the two old halves are `OffZeroAccWhitelistZeroSpecs.roundStepXW_of_rounds_zero`, the third is `round_symm0` |
+| **`roundStepXWI_of_rounds_zero`** (§3) | **`RoundStepXWI` from the round's success + the sharp keep-side residue + `NewPairs`**: the two old halves are `OffZeroAccWhitelistZeroSpecs.roundStepXW_of_rounds_zero`, the third is `round_symm0`.  (The residue-free round chain — `InsOldNewPos0` + the both-new half, with the keep side *proved* from `OffsetZeroEmpty` — is `OffZeroAccNewPairsInsXSpecs.roundStepXWI_of_rounds_pos0`.) |
 
 Only one contract change is needed for the whole chain: the extra initial-condition hypothesis
 `hi0` and the extra conjunct of the per-round hypothesis.  `OffsetZeroEmpty` per round is *not* a
@@ -149,14 +149,20 @@ theorem invXW_of_invXWI {fsm : TOFSM} {prev_idx : Std.Usize} (h : InvXWI fsm pre
   exact ⟨prev, hget, hx, hw⟩
 
 /-- **The loop's per-state hypothesis, with all three steps.**  Every round succeeds and, given `Wf`
-of its input, keeps `XTotal` (`xTotal_round_wf`), `Wf` (`round_wf`) and — given `INV₀` of its input
-as well — `INV₀` (`round_symm0`, `TapeOverlapsTripleChainZeroMirrorSpecs`). -/
+of its input, keeps `Wf` (`round_wf`), `INV₀` (`round_symm0`,
+`TapeOverlapsTripleChainZeroMirrorSpecs`) and `XTotal` — the last one **given `INV₀` of the input as
+well**, because the one-new half of `XTotal`'s step needs a *mirror* shape at offset `0`
+(`OffZeroAccNewPairsInsPos0Specs.InsOldNewPos0` chains through
+`TapeOverlapsTripleChainZeroMirrorSpecs.transitionLoop0_zero_mirror`).  So `INV₀` is load-bearing in
+two of the three halves, which is why it is the third half of the invariant rather than a convenience.
+-/
 abbrev RoundStepXWI (self : MTB) (verbose : Bool) : Prop :=
   ∀ (prev : TOFSMState), ∃ (val : TOFSMState),
     transition_overlaps self prev verbose = Result.ok (core.result.Result.Ok val) ∧
-      (Wf prev.tape_overlaps → XTotal prev.tape_overlaps → XTotal val.tape_overlaps) ∧
       (Wf prev.tape_overlaps → Wf val.tape_overlaps) ∧
-      (Wf prev.tape_overlaps → INV0 prev.tape_overlaps → INV0 val.tape_overlaps)
+      (Wf prev.tape_overlaps → INV0 prev.tape_overlaps → INV0 val.tape_overlaps) ∧
+      (Wf prev.tape_overlaps → XTotal prev.tape_overlaps → INV0 prev.tape_overlaps →
+        XTotal val.tape_overlaps)
 
 /-- **`XAll`, `WfAll` and `IAll` survive `insert`** (the triple form of `insertPhase_xWfAll`). -/
 theorem insertPhase_xWfIAll
@@ -277,16 +283,17 @@ theorem build_overlaps_fsm_loop_xWfIAll
       AutomataBuilder.ComboLeafSpecs.bind_ok_bind,
       automata.tape_overlaps_fsm.TapeOverlapsFSM.len,
       AutomataBuilder.IndexMapSpecs.hashmap_len_eq]
-    obtain ⟨val, hval, hstepx, hstepw, hstepi⟩ := hround prev
+    obtain ⟨val, hval, hstepw, hstepi, hstepx⟩ := hround prev
     have hprevmem : prev ∈ fsm.fsm_states.val :=
       AutomataBuilder.OverlapKeyFSMSpecs.fsm_get_state_mem fsm prev_idx prev
         (by rw [AutomataBuilder.OverlapKeyFSMSpecs.fsm_get_state_spec, hget])
     have hwfprev : Wf prev.tape_overlaps :=
       AutomataBuilder.OffZeroAccFixpointSpecs.wfAll_mem hwall hprevmem
+    have hinvprev : INV0 prev.tape_overlaps := iAll_mem hiall hprevmem
     have hxval : XTotal val.tape_overlaps :=
-      hstepx hwfprev (AutomataBuilder.OffZeroAccFixpointSpecs.xAll_mem hxall hprevmem)
+      hstepx hwfprev (AutomataBuilder.OffZeroAccFixpointSpecs.xAll_mem hxall hprevmem) hinvprev
     have hwval : Wf val.tape_overlaps := hstepw hwfprev
-    have hival : INV0 val.tape_overlaps := hstepi hwfprev (iAll_mem hiall hprevmem)
+    have hival : INV0 val.tape_overlaps := hstepi hwfprev hinvprev
     simp only [hval, core.result.Result.Insts.CoreOpsTry.branch, Aeneas.Std.bind_ok]
     obtain (⟨ni, upd, fsm1, hins1⟩ | ⟨e, fsm1, hins1⟩) :=
       hins fsm prev_idx val (invX_of_invXWI ⟨prev, hget, hxall, hwall, hiall⟩)
@@ -317,16 +324,17 @@ theorem build_overlaps_fsm_loop_xWfIAll
     simp only [hadd, Aeneas.Std.bind_ok,
       AutomataBuilder.OverlapKeyFSMSpecs.fsm_get_state_spec, hget,
       core.option.Option.unwrap, Result.ofOption, Aeneas.Std.bind_ok]
-    obtain ⟨val, hval, hstepx, hstepw, hstepi⟩ := hround prev
+    obtain ⟨val, hval, hstepw, hstepi, hstepx⟩ := hround prev
     have hprevmem : prev ∈ fsm.fsm_states.val :=
       AutomataBuilder.OverlapKeyFSMSpecs.fsm_get_state_mem fsm prev_idx prev
         (by rw [AutomataBuilder.OverlapKeyFSMSpecs.fsm_get_state_spec, hget])
     have hwfprev : Wf prev.tape_overlaps :=
       AutomataBuilder.OffZeroAccFixpointSpecs.wfAll_mem hwall hprevmem
+    have hinvprev : INV0 prev.tape_overlaps := iAll_mem hiall hprevmem
     have hxval : XTotal val.tape_overlaps :=
-      hstepx hwfprev (AutomataBuilder.OffZeroAccFixpointSpecs.xAll_mem hxall hprevmem)
+      hstepx hwfprev (AutomataBuilder.OffZeroAccFixpointSpecs.xAll_mem hxall hprevmem) hinvprev
     have hwval : Wf val.tape_overlaps := hstepw hwfprev
-    have hival : INV0 val.tape_overlaps := hstepi hwfprev (iAll_mem hiall hprevmem)
+    have hival : INV0 val.tape_overlaps := hstepi hwfprev hinvprev
     simp only [hval, core.result.Result.Insts.CoreOpsTry.branch, Aeneas.Std.bind_ok]
     obtain (⟨ni, upd, fsm1, hins1⟩ | ⟨e, fsm1, hins1⟩) :=
       hins fsm prev_idx val (invX_of_invXWI ⟨prev, hget, hxall, hwall, hiall⟩)
@@ -501,9 +509,11 @@ theorem roundStepXWI_of_rounds_zero (self : MTB) (verbose : Bool)
   have hxw := roundStepXW_of_rounds_zero self verbose hok hwl hnew
   intro prev
   obtain ⟨val, hval, hstepx, hstepw⟩ := hxw prev
-  refine ⟨val, hval, hstepx, hstepw, ?_⟩
-  intro hwf hinv0
-  obtain ⟨sw, opt, hsw, hco⟩ := round_peel self prev verbose val hval
-  exact round_symm0 self prev verbose sw opt val hsw hco hval hwf hinv0
+  refine ⟨val, hval, hstepw, ?_, ?_⟩
+  · intro hwf hinv0
+    obtain ⟨sw, opt, hsw, hco⟩ := round_peel self prev verbose val hval
+    exact round_symm0 self prev verbose sw opt val hsw hco hval hwf hinv0
+  · intro hwf hx _
+    exact hstepx hwf hx
 
 end AutomataBuilder.OffZeroAccFixpointI0Specs
