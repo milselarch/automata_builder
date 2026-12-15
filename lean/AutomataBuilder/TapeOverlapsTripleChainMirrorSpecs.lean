@@ -56,6 +56,7 @@ element being chained.  The conclusion is therefore a disjunction:
 | `insertOverlapsForLoop3_symm0` / `insertOverlapsForLoop0_symm0` / `insert_overlaps_for_symm0` / `validate_symm0` / `propagate_overlap_symm0` (§2b) | the same for the two loops, the two functions and the validates: `INV₀` is preserved by the whole insertion code |
 | **`propagate_overlap_ins_mirror`** (§5) | its second call: `(S, z, k)` ⇒ `(z, T, -.(-.off))`, i.e. shape B; its first call's twin (shape D) is the same lemma with the arguments swapped.  Its coupling hypothesis is quantified over **call 1's result relation** (the one bound inside the `do`-block), which makes it nameable and turns the obligation into “wherever call 1 lands, the pair comes with its mirror” — exactly call 1's target-row growth |
 | **`propagate_overlap_ins_mirror_pos0`** (§5) | shape B at offset `0`, with `INV₀` in place of the coupling: the coupling of §5 is discharged from `insert_overlaps_for_symm0` because at offset `0` an existing pair *is* its own mirror |
+| **`insert_overlaps_for_ins_mirror_pos0`** (§5) | shape D at offset `0`: §4's mirror for the *first* call, the same `INV₀` trade |
 -/
 import AutomataBuilder.TapeOverlapsTripleChainSpecs
 import AutomataBuilder.TapeOverlapsWfInsertSpecs
@@ -2296,5 +2297,29 @@ theorem propagate_overlap_ins_mirror_pos0 (self : TO) (S T : MTState) (off lo hi
       insert_overlaps_for_symm0 self S T off lo hi (o1, self1) h1 hinv
     exact Or.inl (by rw [hi1]; exact hinv1 T z hT)
 
+/-- **Shape D at position `0`.**  The first call's mirror, with the same trade as
+`propagate_overlap_ins_mirror_pos0`: `INV₀` instead of §4's coupling.  (Here §4's coupling is already
+stated about the *pre-call* relation — the proof transports it backwards through the two
+`touch_state`s — so `insert_overlaps_for_symm0` discharges it directly.) -/
+theorem insert_overlaps_for_ins_mirror_pos0 (self : TO) (src tgt : MTState) (off mn mx : Std.I64)
+    (i1 : Std.I64) (hneg : (-. off : Result Std.I64) = Result.ok i1) (hi1 : i1 = 0#i64)
+    (R0 : TO) (r : Bool × TO)
+    (h : automata.tape_overlaps.TapeOverlaps.insert_overlaps_for self src tgt off
+      (some mn) (some mx) = Result.ok r)
+    (hinv : ∀ (u v : MTState), Triple self u v 0#i64 → Triple self v u 0#i64)
+    (z : MTState) (k : Std.I64) (htri : Triple self tgt z k)
+    (hss : ((off + k : Result Std.I64) = Result.ok 0#i64))
+    (hb1 : mn.val ≤ 0) (hb2 : 0 ≤ mx.val)
+    (hmx : MutexL src.tape_no src.tape_cell_state 0#i64 z = false)
+    (hneZ : mtStateBEq src z = false)
+    (hmirZ : HTME z src 0#i64 = Result.ok false) :
+    Triple r.2 z src 0#i64 ∨ Triple R0 src z 0#i64 := by
+  have hmain := insert_overlaps_for_ins_mirror self src tgt off mn mx i1 hneg R0 r h z k 0#i64
+    htri hss hb1 hb2 hmx hneZ (hi1 ▸ hmirZ) ?_
+  · rwa [hi1] at hmain
+  · intro hT
+    exact Or.inl (by rw [hi1]; exact hinv src z hT)
+
 end AutomataBuilder.TapeOverlapsTripleChainMirrorSpecs
+
 
