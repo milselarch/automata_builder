@@ -28,6 +28,9 @@ two lemmas rather than a second copy of the chain ladder: the ladder is already 
 | `deleteState_no_occurrence_target` / `transitionLoop1_no_occurs_target` (§3) | the **target** orientation of `deleteState_no_occurrence` (every offset set is `setRemoveBy`-ed, so the deleted state is gone from the sets too) — the missing half of the deletions' non-occurrence |
 | `transitionLoop1_symm0` (§3) | the round's deletions preserve `INV₀` (`transitionLoop1_subset` + both non-occurrence orientations + `transitionLoop1_triple`) |
 | **`apply_whitelist_zero_kept`** (§4) | the whitelist removes **no** offset-`0` triple at all, given `OffsetZeroEmpty` (the offset-`0` slots are empty, and a removal also needs the content's tape number in the slot's set) — no whitelist residue needed |
+| **`transitionLoop0_zero_c`** (§6) | **shape C at offset `0`**: `(out, z, 0)` ⇒ `(termState t, z, 0)` (`insert_overlaps_for_ins`, call 1's first orientation) — the rung shapes A/B do not give |
+| **`transitionLoop0_zero_d`** (§6) | **shape D at offset `0`**: `(out, z, 0)` ⇒ `(z, termState t, 0)` — C swapped by `INV₀`, so no `mtStateBEq`/`HTME` side condition |
+| `propagate_overlap_pos0_c` (§6) | shape C for one `propagate_overlap` call |
 | **`transition_overlaps_symm0`** (§5) | **a whole round preserves `INV₀`**: insertion (§2) → deletions (§3) → whitelist (§4), with `Wf` of the input and `OffsetZeroEmpty` of the round's whitelist |
 | **`round_symm0`** (§5) | the same with the whitelist hypothesis *discharged* (`WhitelistZeroSlotsSpecs.offsetZeroEmpty_createOptimizations`): the round step for the fixpoint needs only `Wf` and `INV₀` of its input |
 
@@ -38,9 +41,11 @@ loop's `contains` short-circuit, `z = src`).  With `INV₀` the right disjunct i
 that is already there *is* its own mirror — so the statements below are outright triples.  A consumer
 holding the disjunctive form loses nothing: `Or.inl` is the lemma's conclusion.
 
-Shape C/D (`inp`'s row) are `transitionLoop0_chain_zero`'s twin with the roles of the written state
-and the term state exchanged, and the chain ladder has no rung for it (its §1–§5 all chain through
-the *input* row into the *written* state).  Shape D at offset `0` therefore still needs that rung.
+**Shape C/D (`inp`'s row) are a different rung**, and §6 has it: they chain the *written* state's row
+into the *term's* row (call 1's two orientations), which is not shape A's swap.  §6 proves C from
+`insert_overlaps_for_ins` (`transitionLoop0_zero_c`) and D from C by `INV₀` (`transitionLoop0_zero_d`)
+— so all four shapes are now available at offset `0` and none of them needs a `mtStateBEq`/`HTME`
+side condition.
 -/
 import AutomataBuilder.TapeOverlapsTripleChainZeroSpecs
 import AutomataBuilder.TapeOverlapsTripleChainMirrorSpecs
@@ -433,5 +438,299 @@ theorem round_symm0 (self : MTB) (st : TOFSMState) (verbose : Bool) (sw : SWMap)
   transition_overlaps_symm0 self st verbose sw val tof hsw hco h hwf0 hinv0
     (AutomataBuilder.WhitelistZeroSlotsSpecs.offsetZeroEmpty_createOptimizations st sw verbose
       val hco)
+
+/-! ## §6 Shape C at offset `0`: the *written* state's row chains into the term's
+
+Shapes A/B chain the term's row into the written state's row (call 2's two orientations); shapes C/D
+chain the other way — an entry of the **written** state's row at offset `k` is inserted as
+`(termState t, z, -. t.position + k)` (call 1's first orientation) and `(z, termState t, t.position)`
+(its mirror).  At `t.position = k = 0` both land at offset `0`:
+
+| shape | hypothesis | conclusion | whose lemma |
+|---|---|---|---|
+| C | `(out, z, 0)` | `(termState t, z, 0)` | `insert_overlaps_for_ins` (call 1, first orientation) |
+| D | `(out, z, 0)` | `(z, termState t, 0)` | C swapped by `INV₀` (`transitionLoop0_symm0`), or call 1's mirror with `INV₀` |
+
+C needs its own rung (it is not shape A's swap), and it is *cheaper* than B: only the first call's
+`insert_overlaps_for` is involved, so the per-term step has just the loop's mutex test as a side
+condition — no `mtStateBEq`/`HTME` hypotheses.  D then costs nothing over C, because `INV₀` is a
+round invariant (`round_symm0`). -/
+
+/-- **Shape C for a single `propagate_overlap` call**: at `off = 0`, an offset-`0` triple of the
+*written* state's row is inherited by the term's row, `(termState t, z, 0)`.  Call 1's first
+orientation (`TapeOverlapsTripleChainSpecs.insert_overlaps_for_ins`) followed by
+`insertOverlapsFor_mono`/`validate_triple` to the end of the call. -/
+theorem propagate_overlap_pos0_c (self : TO) (inp out : MTState) (off lo hi : Std.I64)
+    (r : Bool × TO)
+    (h : automata.tape_overlaps.TapeOverlaps.propagate_overlap self inp out off lo hi
+      = Result.ok r)
+    (hoff : off = 0#i64)
+    (z : MTState)
+    (htri : Triple self out z 0#i64)
+    (hlo : lo.val ≤ 0) (hhi : 0 ≤ hi.val)
+    (hmx : MutexL inp.tape_no inp.tape_cell_state 0#i64 z = false) :
+    Triple r.2 inp z 0#i64 := by
+  unfold automata.tape_overlaps.TapeOverlaps.propagate_overlap at h
+  obtain ⟨v1, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+  obtain ⟨su, self1⟩ := v1
+  obtain ⟨self2, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+  obtain ⟨u1, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+  obtain ⟨i, h7, h8⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h6
+  obtain ⟨v3, h9, h10⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h8
+  obtain ⟨tu, self3⟩ := v3
+  obtain ⟨self4, h11, h12⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h10
+  obtain ⟨u2, h13, h14⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h12
+  have hr : r.2 = self4 := by
+    have h14' : (if su = true then Result.ok (true, self4) else Result.ok (tu, self4))
+        = Result.ok r := h14
+    split at h14'
+    · exact (congrArg Prod.snd (Result.ok_injective h14')).symm
+    · exact (congrArg Prod.snd (Result.ok_injective h14')).symm
+  rw [hr]
+  have hss : ((off + 0#i64 : Result Std.I64) = Result.ok 0#i64) := by
+    rw [hoff]
+    exact AutomataBuilder.TapeOverlapsTripleChainZeroSpecs.zero_add_zero_i64
+  have h1' : Triple self1 inp z 0#i64 :=
+    AutomataBuilder.TapeOverlapsTripleChainSpecs.insert_overlaps_for_ins self inp out off lo hi
+      (su, self1) h1 z 0#i64 0#i64 htri hss hlo hhi hmx
+  have h2' : Triple self2 inp z 0#i64 :=
+    AutomataBuilder.TapeOverlapsTripleInsertSpecs.validate_triple self1 inp self2 h3 inp z 0#i64
+      h1'
+  have h3' : Triple self3 inp z 0#i64 :=
+    AutomataBuilder.TapeOverlapsTripleInsertSpecs.insertOverlapsFor_mono self2 out inp i lo hi
+      (tu, self3) h9 inp z 0#i64 h2'
+  exact AutomataBuilder.TapeOverlapsTripleInsertSpecs.validate_triple self3 inp self4 h11 inp z
+    0#i64 h3'
+
+/-- **The term loop, shape C**: keeps every triple, and for a term at position `0` chains the
+written state's row at offset `0` into the term's row. -/
+theorem transitionLoop0Loop0Loop0_c (self : MTB) (output_state : MTState) :
+    ∀ (l : List MTT), ∀ (iter : core.slice.iter.Iter MTT),
+      AutomataBuilder.LoopSpecs.remaining iter = l →
+      ∀ (ou : Bool) (overlaps : TO) (r : MTB × TO × Bool),
+        automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0_loop0
+            iter self overlaps output_state ou = Result.ok r →
+        (∀ s x o, Triple overlaps s x o → Triple r.2.1 s x o) ∧
+        (∀ (t : MTT), t ∈ l → t.position = 0#i64 →
+            ∀ (z : MTState), Triple overlaps output_state z 0#i64 →
+              self.leftmost_extent.val ≤ 0 → 0 ≤ self.rightmost_extent.val →
+              MutexL (termState t).tape_no (termState t).tape_cell_state 0#i64 z = false →
+              Triple r.2.1 (termState t) z 0#i64) ∧
+        r.1 = self := by
+  intro l
+  induction l with
+  | nil =>
+    intro iter hrem ou overlaps r h
+    obtain ⟨it', hnext⟩ := AutomataBuilder.CompileTapesCombos.sliceIter_next_nil iter hrem
+    rw [automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0_loop0.eq_1,
+      hnext, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain rfl : r = (self, overlaps, ou) := (Result.ok_injective h).symm
+    exact ⟨fun s x o ht => ht, fun t ht => absurd ht (by simp), rfl⟩
+  | cons xh rest ih =>
+    intro iter hrem ou overlaps r h
+    obtain ⟨it', hnext, hrem'⟩ :=
+      AutomataBuilder.CompileTapesCombos.sliceIter_next_cons iter xh rest hrem
+    rw [automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0_loop0.eq_1,
+      hnext, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain ⟨inp, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+    have h1' : (⟨xh.state.1, xh.state.2⟩ : MTState) = inp := by
+      simp only [automata.terms_multitape.MultiTapeState.new, Result.ok.injEq] at h1
+      exact h1
+    obtain ⟨toff, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+    obtain ⟨v5, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+    obtain ⟨b, ov1⟩ := v5
+    have hmono := AutomataBuilder.TapeOverlapsTripleRoundSpecs.propagate_overlap_mono overlaps inp
+      output_state toff self.leftmost_extent self.rightmost_extent (b, ov1) h5
+    obtain ⟨hmono', hchain', hself⟩ := ih it' hrem' (ou || b) ov1 r h6
+    refine ⟨fun s x o ht => hmono' s x o (hmono s x o ht), fun t ht hpos z htri hb1 hb2 hmx => ?_,
+      hself⟩
+    rcases List.mem_cons.mp ht with rfl | ht'
+    · -- the visited term itself: call 1 chains the written state's row into its row
+      have htoff : toff = 0#i64 := by
+        rw [hpos] at h3
+        exact Result.ok_injective (h3.symm.trans
+          AutomataBuilder.TapeOverlapsTripleChainZeroSpecs.neg_zero_i64)
+      have hts : termState t = inp := h1'
+      refine hmono' (termState t) z 0#i64 ?_
+      rw [hts]
+      exact propagate_overlap_pos0_c overlaps inp output_state toff self.leftmost_extent
+        self.rightmost_extent (b, ov1) h5 htoff z htri hb1 hb2 (by simpa [hts] using hmx)
+    · -- the tail: the head only grew slots
+      exact hchain' t ht' hpos z (hmono output_state z 0#i64 htri) hb1 hb2 hmx
+
+/-- **The per-product loop, shape C.** -/
+theorem transitionLoop0Loop0_c (ismap : ProdMap) (output_state : MTState) :
+    ∀ (l : List MTP), ∀ (iter : alloc.collections.btree.set.Iter MTP), iter.elems = l →
+      ∀ (self : MTB) (nr : BSSet) (overlaps : TO) (r : MTB × BSSet × TO),
+        automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0
+            iter self ismap nr overlaps output_state = Result.ok r →
+        (∀ s x o, Triple overlaps s x o → Triple r.2.2 s x o) ∧
+        (∀ p ∈ l, ∀ (t : MTT), t ∈ p._terms.val → t.position = 0#i64 →
+            ∀ (z : MTState), Triple overlaps output_state z 0#i64 →
+              self.leftmost_extent.val ≤ 0 → 0 ≤ self.rightmost_extent.val →
+              MutexL (termState t).tape_no (termState t).tape_cell_state 0#i64 z = false →
+              Triple r.2.2 (termState t) z 0#i64) ∧
+        r.1 = self := by
+  intro l
+  induction l with
+  | nil =>
+    intro iter hiter self nr overlaps r h
+    rw [automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0.eq_1,
+      AutomataBuilder.BuildRemapStatePathsSpecs.btreeSetIter_next_nil iter hiter,
+      Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain rfl : r = (self, nr, overlaps) := (Result.ok_injective h).symm
+    exact ⟨fun s x o ht => ht, fun p hp => absurd hp List.not_mem_nil, rfl⟩
+  | cons x rest ih =>
+    intro iter hiter self nr overlaps r h
+    obtain ⟨it1, helems, hnext⟩ :=
+      AutomataBuilder.BuildRemapStatePathsSpecs.btreeSetIter_next_cons iter x rest hiter
+    rw [automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0.eq_1,
+      hnext, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain ⟨it2, h2, h3⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+    obtain ⟨v4, h4, h5⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h3
+    obtain ⟨self1, ov1, ou⟩ := v4
+    have hit2 : it2 = { slice := x._terms.deref, i := 0#usize } :=
+      Result.ok_injective (by rw [← h2]; exact AutomataBuilder.CompileTapesCombos.slice_iter_eq _)
+    have hstep := transitionLoop0Loop0Loop0_c self output_state x._terms.val it2 (by
+        rw [hit2]
+        exact (AutomataBuilder.CompileTapesCombos.remaining_zero x._terms.deref).trans
+          (AutomataBuilder.CompileTapesCombos.deref_val _))
+      false overlaps (self1, ov1, ou) h4
+    have hselfx : self1 = self := hstep.2.2
+    have h5' : (if ou = true then
+        (do
+          let o1 ← alloc.collections.btree.map.BTreeMap.get
+            alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+            (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeState)
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd ismap output_state
+          let o2 ← core.option.OptionShared0T.cloned
+            (core.clone.CloneallocvecVec
+              automata.terms_multitape.MultiTapeProduct.Insts.CoreCloneClone) o1
+          let affected_products ← core.option.Option.unwrap_or_default
+            (alloc.vec.Vec.Insts.CoreDefaultDefault automata.terms_multitape.MultiTapeProduct) o2
+          let iter3 ← core.slice.Slice.iter affected_products.deref
+          let new_relevant_input_products1 ←
+            automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0_loop1
+              iter3 nr
+          automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0
+            it1 self1 ismap new_relevant_input_products1 ov1 output_state)
+        else automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0_loop0
+          it1 self1 ismap nr ov1 output_state) = Result.ok r := h5
+    split at h5'
+    · obtain ⟨o1, h6, h7⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h5'
+      obtain ⟨o2, h8, h9⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h7
+      obtain ⟨aff, h10, h11⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h9
+      obtain ⟨it3, h12, h13⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h11
+      obtain ⟨nr1, h14, h15⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h13
+      obtain ⟨hmono, hkey, hself⟩ := ih it1 helems self1 nr1 ov1 r h15
+      refine ⟨fun s x o ht => hmono s x o (hstep.1 s x o ht), fun p hp t ht hpos z htri hb1 hb2
+        hmx => ?_, hself.trans hselfx⟩
+      rcases List.mem_cons.mp hp with rfl | hp'
+      · exact hmono (termState t) z 0#i64
+          (hstep.2.1 t ht hpos z htri hb1 hb2 hmx)
+      · exact hkey p hp' t ht hpos z (hstep.1 output_state z 0#i64 htri) (by rw [hselfx]; exact hb1)
+          (by rw [hselfx]; exact hb2) hmx
+    · obtain ⟨hmono, hkey, hself⟩ := ih it1 helems self1 nr ov1 r h5'
+      refine ⟨fun s x o ht => hmono s x o (hstep.1 s x o ht), fun p hp t ht hpos z htri hb1 hb2
+        hmx => ?_, hself.trans hselfx⟩
+      rcases List.mem_cons.mp hp with rfl | hp'
+      · exact hmono (termState t) z 0#i64
+          (hstep.2.1 t ht hpos z htri hb1 hb2 hmx)
+      · exact hkey p hp' t ht hpos z (hstep.1 output_state z 0#i64 htri) (by rw [hselfx]; exact hb1)
+          (by rw [hselfx]; exact hb2) hmx
+
+/-- **Shape C for the round's insertion phase** (`transition_overlaps_loop0`): an offset-`0` triple
+of a written state's row chains into the row of a position-`0` term of any product writing it (and
+the phase keeps every triple). -/
+theorem transitionLoop0_zero_c (ismap : ProdMap) :
+    ∀ (l : List (MTState × BSSet)), ∀ (iter : BMAPIter), iter.entries = l →
+      ∀ (self : MTB) (nr : BSSet) (overlaps : TO) (r : BSSet × TO),
+        automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0
+            iter self ismap nr overlaps = Result.ok r →
+        (∀ s x o, Triple overlaps s x o → Triple r.2 s x o) ∧
+        (∀ e ∈ l, ∀ p ∈ e.2.elems, ∀ (t : MTT), t ∈ p._terms.val → t.position = 0#i64 →
+          ∀ (z : MTState),
+            Triple overlaps e.1 z 0#i64 →
+            self.leftmost_extent.val ≤ 0 → 0 ≤ self.rightmost_extent.val →
+            MutexL (termState t).tape_no (termState t).tape_cell_state 0#i64 z = false →
+            Triple r.2 (termState t) z 0#i64) := by
+  intro l
+  induction l with
+  | nil =>
+    intro iter hiter self nr overlaps r h
+    rw [automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0.eq_1] at h
+    have hnext :
+        alloc.collections.btree.map.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next
+            (iter : BMAPIter) = Result.ok (none, { entries := [] }) := by
+      rw [show iter = ({ entries := ([] : List (MTState × BSSet)) } : BMAPIter) from by
+        cases iter with
+        | mk es => simp_all]
+      rfl
+    rw [hnext, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain rfl : r = (nr, overlaps) := (Result.ok_injective h).symm
+    exact ⟨fun s x o ht => ht, fun e he => absurd he List.not_mem_nil⟩
+  | cons kv rest ih =>
+    intro iter hiter self nr overlaps r h
+    obtain ⟨st, ps⟩ := kv
+    rw [automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0.eq_1] at h
+    have hnext :
+        alloc.collections.btree.map.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next
+            (iter : BMAPIter) = Result.ok (some (st, ps), { entries := rest }) := by
+      rw [show iter = ({ entries := ((st, ps) :: rest) } : BMAPIter) from by
+        cases iter with
+        | mk es => simp_all]
+      rfl
+    rw [hnext, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain ⟨it2, h2, h3⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+    obtain ⟨v4, h4, h5⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h3
+    obtain ⟨self1, nr1, ov1⟩ := v4
+    have hit2 : it2 = ({ elems := ps.elems } :
+        alloc.collections.btree.set.Iter MTP) :=
+      (Result.ok_injective (show Result.ok ({ elems := ps.elems } :
+        alloc.collections.btree.set.Iter MTP) = Result.ok it2 from h2)).symm
+    have hstep := transitionLoop0Loop0_c ismap st ps.elems it2 (by rw [hit2]) self nr overlaps
+      (self1, nr1, ov1) h4
+    have hselfy : self1 = self := hstep.2.2
+    obtain ⟨hmono, hkey⟩ := ih { entries := rest } rfl self1 nr1 ov1 r h5
+    refine ⟨fun s x o ht => hmono s x o (hstep.1 s x o ht), fun e he p hp t ht hpos z htri hb1 hb2
+      hmx => ?_⟩
+    rcases List.mem_cons.mp he with heq | he'
+    · subst heq
+      exact hmono (termState t) z 0#i64
+        (hstep.2.1 p hp t ht hpos z htri hb1 hb2 hmx)
+    · exact hkey e he' p hp t ht hpos z (hstep.1 e.1 z 0#i64 htri)
+        (by rw [hselfy]; exact hb1) (by rw [hselfy]; exact hb2) hmx
+
+
+/-- **Shape D for the round's insertion phase**: the *mirror* of shape C, at offset `0` — an offset-`0`
+triple of a written state's row gives `(z, termState t, 0)`.  C swapped by `INV₀`, which the phase
+preserves (`transitionLoop0_symm0`), so this needs **no** `mtStateBEq`/`HTME` side condition (unlike
+the direct route through `insert_overlaps_for_ins_mirror_pos0`). -/
+theorem transitionLoop0_zero_d (ismap : ProdMap) :
+    ∀ (l : List (MTState × BSSet)), ∀ (iter : BMAPIter), iter.entries = l →
+      ∀ (self : MTB) (nr : BSSet) (overlaps : TO) (r : BSSet × TO),
+        automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps_loop0
+            iter self ismap nr overlaps = Result.ok r →
+        INV0 overlaps →
+        INV0 r.2 ∧
+        (∀ e ∈ l, ∀ p ∈ e.2.elems, ∀ (t : MTT), t ∈ p._terms.val → t.position = 0#i64 →
+          ∀ (z : MTState),
+            Triple overlaps e.1 z 0#i64 →
+            self.leftmost_extent.val ≤ 0 → 0 ≤ self.rightmost_extent.val →
+            MutexL (termState t).tape_no (termState t).tape_cell_state 0#i64 z = false →
+            Triple r.2 z (termState t) 0#i64) := by
+  intro l iter hiter self nr overlaps r h hinv
+  obtain ⟨-, hkey⟩ := transitionLoop0_zero_c ismap l iter hiter self nr overlaps r h
+  refine ⟨transitionLoop0_symm0 ismap l iter hiter self nr overlaps r h hinv,
+    fun e he p hp t ht hpos z htri hb1 hb2 hmx =>
+      transitionLoop0_symm0 ismap l iter hiter self nr overlaps r h hinv (termState t) z
+        (hkey e he p hp t ht hpos z htri hb1 hb2 hmx)⟩
 
 end AutomataBuilder.TapeOverlapsTripleChainZeroMirrorSpecs
