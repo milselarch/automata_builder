@@ -11,6 +11,7 @@ together.  This module does what that finding note's step 2 asks for:
 |---|---|
 | **`ins_pos0_both`** (§1) | **one input triple at position `0` gives *both* orientations of the output pair**: `(out, z, 0)` *and* `(z, out, 0)` — shape A (`transitionLoop0_chain_zero`) and shape B (its `INV₀` swap, `transitionLoop0_zero_mirror`) are fed by the same hypothesis, since at `t.position = 0` the mirror needs no condition on the input offset |
 | **`ins_pos0_both_of_xTotal`** (§2) | the same with the input triple *free*: `XTotal st.tape_overlaps` supplies `Triple st (termState t) z 0` as soon as both states occur in `st` and are cross-tape |
+| **`ins_pos0_both_inp`** / `ins_pos0_both_inp_of_xTotal` (§2b) | the same for shapes **C/D** — the *written* state's row chains into the term state's: `(termState t, z, 0)` **and** `(z, termState t, 0)` from one input triple `(out, z, 0)` (`transitionLoop0_zero_c` + `inv₀`-swapped `transitionLoop0_zero_d`), and the same with the triple free |
 | `InsOldNewPos0` (§3) | **the restated residue**: for a cross-tape pair of the phase's output with one endpoint old and the other new, the new endpoint is a state the phase *writes*, and a product writing it has a term `t` at position `0` whose `termState t` occurs in the phase's input, cross-tape from the pair's old endpoint |
 | `NewPairsInsX` / `NewPairsInsOldNewX` / `NewPairsInsBothNewX` (§3) | `NewPairsIns`, its one-old/one-new half and the both-new half, with the phase input's `XTotal` among the hypotheses (the carry the note asks for) |
 | **`newPairsInsOldNewX_of_pos0`** (§3) | **the residue implies the one-new half** (with `XTotal`): `ins_pos0_both_of_xTotal` at the witness, then the order disjunction |
@@ -56,7 +57,8 @@ open AutomataBuilder.TapeOverlapsTripleChainSpecs (MutexL)
 open AutomataBuilder.OffZeroAccSpecs (StateMem XTotal xTotal_triple)
 open AutomataBuilder.TapeOverlapsTripleChainZeroSpecs (MutexL_false_of_tape_ne
   transitionLoop0_chain_zero)
-open AutomataBuilder.TapeOverlapsTripleChainZeroMirrorSpecs (INV0 transitionLoop0_zero_mirror)
+open AutomataBuilder.TapeOverlapsTripleChainZeroMirrorSpecs (INV0 transitionLoop0_zero_mirror
+  transitionLoop0_zero_c transitionLoop0_zero_d)
 open AutomataBuilder.TapeOverlapsTripleSourceRoundSpecs (AllowedRound transitionLoop0_stateMem)
 open AutomataBuilder.OffZeroAccNewPairsInsCasesSpecs (NewPairsInsOldNew NewPairsInsBothNew
   newPairsIns_of_cases)
@@ -132,6 +134,54 @@ theorem ins_pos0_both_of_xTotal (ismap : ProdMap) :
     (xTotal_triple hx htm hz hne) hlo hhi
     (MutexL_false_of_tape_ne e.1.tape_no e.1.tape_cell_state 0#i64 z hzne)
 
+/-! ## §2b Shapes C/D: the *written* state's row chains into the term's
+
+Shapes A/B chain an entry of the term state's row into the written state (§1, §2).  Shapes C/D chain
+the other way — an entry `z` of the **written** state's row at offset `0` (shape C/D need `k = t.position`
+resp. nothing at `t.position = 0`) is inherited by the *term state's* row (`transitionLoop0_zero_c`,
+session 74's §6), and shape D is C swapped by `INV₀` (`transitionLoop0_zero_d`).  So the same
+"one input triple at offset `0` gives both orientations" holds with the roles of the two states
+exchanged — which is what covers a pair whose *new* endpoint is a `termState` rather than a written
+state. -/
+
+/-- **Both orientations of the term state's pair, from one input triple at offset `0`** (shapes C and
+D): for a written-state entry `(out, ps)`, a product `p ∈ ps`, a term `t ∈ p._terms` at position `0`,
+and an input triple `(out, z, 0)`, the phase's output holds `(termState t, z, 0)` **and**
+`(z, termState t, 0)`. -/
+theorem ins_pos0_both_inp (ismap : ProdMap) :
+    ∀ (l : List (MTState × BSSet)), ∀ (iter : BMAPIter), iter.entries = l →
+      ∀ (self : MTB) (nr : BSSet) (overlaps : TO) (r : BSSet × TO),
+        transition_overlaps_loop0 iter self ismap nr overlaps = Result.ok r →
+        INV0 overlaps →
+        ∀ e ∈ l, ∀ p ∈ e.2.elems, ∀ (t : MTT), t ∈ p._terms.val → t.position = 0#i64 →
+          ∀ (z : MTState),
+            Triple overlaps e.1 z 0#i64 →
+            self.leftmost_extent.val ≤ 0 → 0 ≤ self.rightmost_extent.val →
+            MutexL (termState t).tape_no (termState t).tape_cell_state 0#i64 z = false →
+            Triple r.2 (termState t) z 0#i64 ∧ Triple r.2 z (termState t) 0#i64 := by
+  intro l iter hiter self nr overlaps r h hinv e he p hp t ht hpos z htri hlo hhi hmx
+  refine ⟨(transitionLoop0_zero_c ismap l iter hiter self nr overlaps r h).2 e he p hp t ht hpos z
+    htri hlo hhi hmx, ?_⟩
+  exact (transitionLoop0_zero_d ismap l iter hiter self nr overlaps r h hinv).2 e he p hp t ht hpos z
+    htri hlo hhi hmx
+
+/-- **The same, with the input triple from `XTotal`** (the written state's row at offset `0` is free
+for a cross-tape pair of occurring states), and the mutex discharged by cross-tape `z`. -/
+theorem ins_pos0_both_inp_of_xTotal (ismap : ProdMap) :
+    ∀ (l : List (MTState × BSSet)), ∀ (iter : BMAPIter), iter.entries = l →
+      ∀ (self : MTB) (nr : BSSet) (overlaps : TO) (r : BSSet × TO),
+        transition_overlaps_loop0 iter self ismap nr overlaps = Result.ok r →
+        INV0 overlaps → XTotal overlaps →
+        ∀ e ∈ l, ∀ p ∈ e.2.elems, ∀ (t : MTT), t ∈ p._terms.val → t.position = 0#i64 →
+          ∀ (z : MTState), StateMem overlaps e.1 → StateMem overlaps z →
+            e.1.tape_no ≠ z.tape_no → z.tape_no ≠ (termState t).tape_no →
+            self.leftmost_extent.val ≤ 0 → 0 ≤ self.rightmost_extent.val →
+            Triple r.2 (termState t) z 0#i64 ∧ Triple r.2 z (termState t) 0#i64 := by
+  intro l iter hiter self nr overlaps r h hinv hx e he p hp t ht hpos z hout hz hne hzne hlo hhi
+  exact ins_pos0_both_inp ismap l iter hiter self nr overlaps r h hinv e he p hp t ht hpos z
+    (xTotal_triple hx hout hz hne) hlo hhi
+    (MutexL_false_of_tape_ne (termState t).tape_no (termState t).tape_cell_state 0#i64 z hzne)
+
 /-! ## §3 The restated residue, and the s69 split at that level
 
 The three residues of the split, with the phase input's two invariants (`XTotal` and `INV0`) among
@@ -183,10 +233,20 @@ def NewPairsInsBothNewX (self : MTB) (verbose : Bool) : Prop :=
       AllowedRound st.tape_overlaps sw.entries q →
       Triple ov1 p q 0#i64
 
-/-- **The restated one-new residue** (session 69's finding note, step 2).  For a cross-tape pair of
-the insertion phase's output with one endpoint old and the other new, **the new endpoint is a state
-the phase writes**, and a product writing it has a term `t` at position `0` whose `termState t`
-occurs in the phase's input, on a tape other than the pair's old endpoint's.
+/-- **The restated one-new residue** (session 69's finding note, step 2, with all four shapes).  For a
+cross-tape pair of the insertion phase's output with one endpoint old and the other new, one of the
+two **product-level** witnesses holds:
+
+* the new endpoint is a state the phase *writes*, and a product writing it has a term `t` at
+  position `0` whose `termState t` occurs in the phase's input, on a tape other than the old
+  endpoint's (shapes A/B, §1/§2);
+* the new endpoint is the `termState t` of a term `t` at position `0` of a product writing a state
+  `out`, and the old endpoint is an entry of `out`'s row at offset `0` in the phase's input (shapes
+  C/D, §2b).
+
+Both are "there is a position-`0` term of the written state's product, and the input relates the old
+endpoint to one of the two states it chains" — the disjunction is what makes the residue cover a pair
+whose new endpoint is a `termState` as well as one whose new endpoint is a written state.
 
 That datum is the product layer's, not the containers': `p`, `q` are placed by
 `transitionLoop0_stateMem` (`RoundState` — written state or `termState` — or an entry of such a
@@ -205,11 +265,16 @@ def InsOldNewPos0 (self : MTB) (verbose : Bool) : Prop :=
           AllowedRound st.tape_overlaps sw.entries q) ∨
         (StateMem st.tape_overlaps q ∧ ¬ StateMem st.tape_overlaps p ∧
           AllowedRound st.tape_overlaps sw.entries p)) →
-      ∃ (out : MTState) (ps : BSSet) (pr : MTP) (t : MTT) (z : MTState),
-        (out, ps) ∈ iter0.entries ∧ pr ∈ ps.elems ∧ t ∈ pr._terms.val ∧ t.position = 0#i64 ∧
-          StateMem st.tape_overlaps z ∧ StateMem st.tape_overlaps (termState t) ∧
-          (termState t).tape_no ≠ z.tape_no ∧
-          ((out = p ∧ z = q) ∨ (out = q ∧ z = p))
+      ((∃ (out : MTState) (ps : BSSet) (pr : MTP) (t : MTT) (z : MTState),
+          (out, ps) ∈ iter0.entries ∧ pr ∈ ps.elems ∧ t ∈ pr._terms.val ∧ t.position = 0#i64 ∧
+            StateMem st.tape_overlaps z ∧ StateMem st.tape_overlaps (termState t) ∧
+            (termState t).tape_no ≠ z.tape_no ∧
+            ((out = p ∧ z = q) ∨ (out = q ∧ z = p))) ∨
+        (∃ (out : MTState) (ps : BSSet) (pr : MTP) (t : MTT) (z : MTState),
+          (out, ps) ∈ iter0.entries ∧ pr ∈ ps.elems ∧ t ∈ pr._terms.val ∧ t.position = 0#i64 ∧
+            StateMem st.tape_overlaps out ∧ StateMem st.tape_overlaps z ∧
+            out.tape_no ≠ z.tape_no ∧ z.tape_no ≠ (termState t).tape_no ∧
+            ((termState t = p ∧ z = q) ∨ (termState t = q ∧ z = p))))
 
 /-- **The residue implies the one-new half** (§2 at the witness). -/
 theorem newPairsInsOldNewX_of_pos0 (self : MTB) (verbose : Bool)
@@ -217,17 +282,26 @@ theorem newPairsInsOldNewX_of_pos0 (self : MTB) (verbose : Bool)
     (hpos0 : InsOldNewPos0 self verbose) :
     NewPairsInsOldNewX self verbose := by
   intro st sw istm nrip0 iter0 nrip1 ov1 hentries hloop hx hinv0 p q hp hq hne hcase
-  obtain ⟨out, ps, pr, t, z, he, hpr, ht, hpos, hz, htm, hneT, hwhich⟩ :=
-    hpos0 st sw istm nrip0 iter0 nrip1 ov1 hentries hloop hx hinv0 p q hp hq hne hcase
-  have hzne : z.tape_no ≠ out.tape_no := by
+  rcases hpos0 st sw istm nrip0 iter0 nrip1 ov1 hentries hloop hx hinv0 p q hp hq hne hcase with
+    ⟨out, ps, pr, t, z, he, hpr, ht, hpos, hz, htm, hneT, hwhich⟩ |
+    ⟨out, ps, pr, t, z, he, hpr, ht, hpos, hout, hz, hneO, hneT, hwhich⟩
+  · -- shapes A/B: the pair is the written state and an entry of the term state's row
+    have hzne : z.tape_no ≠ out.tape_no := by
+      rcases hwhich with ⟨h1, h2⟩ | ⟨h1, h2⟩
+      · rw [h1, h2]; exact hne.symm
+      · rw [h1, h2]; exact hne
+    have hboth := ins_pos0_both_of_xTotal istm iter0.entries iter0 rfl self nrip0 st.tape_overlaps
+      (nrip1, ov1) hloop hinv0 hx (out, ps) he pr hpr t ht hpos z hz htm hneT hzne hlo hhi
     rcases hwhich with ⟨h1, h2⟩ | ⟨h1, h2⟩
-    · rw [h1, h2]; exact hne.symm
-    · rw [h1, h2]; exact hne
-  have hboth := ins_pos0_both_of_xTotal istm iter0.entries iter0 rfl self nrip0 st.tape_overlaps
-    (nrip1, ov1) hloop hinv0 hx (out, ps) he pr hpr t ht hpos z hz htm hneT hzne hlo hhi
-  rcases hwhich with ⟨h1, h2⟩ | ⟨h1, h2⟩
-  · rw [← h1, ← h2]; exact hboth.1
-  · rw [← h1, ← h2]; exact hboth.2
+    · rw [← h1, ← h2]; exact hboth.1
+    · rw [← h1, ← h2]; exact hboth.2
+  · -- shapes C/D: the pair is the term state and an entry of the written state's row
+    have hboth := ins_pos0_both_inp_of_xTotal istm iter0.entries iter0 rfl self nrip0
+      st.tape_overlaps (nrip1, ov1) hloop hinv0 hx (out, ps) he pr hpr t ht hpos z hout hz hneO hneT
+      hlo hhi
+    rcases hwhich with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · rw [← h1, ← h2]; exact hboth.1
+    · rw [← h1, ← h2]; exact hboth.2
 
 /-- **The s69 split at the `XTotal`/`INV0` level**: the restated one-new residue and the both-new half
 give `NewPairsInsX` (`OffZeroAccNewPairsInsCasesSpecs.newPairsIns_of_cases`'s proof, with the two
