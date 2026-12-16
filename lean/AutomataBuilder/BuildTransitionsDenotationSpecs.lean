@@ -878,9 +878,11 @@ After §4 the residues are, in decreasing order of size:
    binding, with the halt/void exclusions and the `OutputPathGlue` bridge.  Of `ComboStepFactsOf`'s
    three conjuncts, `app`'s element and `hres` are now *derived*
    (`BuildTransitionsStepFactsSpecs` §2–§5), and `ComboWellFormed` is the separate `hwf`.  What is
-   left is exactly the four code facts, and they are the four outputs of
-   `href_of_genList_mem` + `outputPath_build_global_state_path_remap` +
-   `pathOfVec_reassignedPath_eq_applyWritesToPath`.
+   left is exactly the four code facts per binding, and
+   `BuildTransitionsStepFactsSpecs.comboBindingFacts_of_whitelist` assembles them from the four
+   inputs of `href_of_genList_mem` + `outputPath_build_global_state_path_remap` +
+   `pathOfVec_reassignedPath_eq_applyWritesToPath` (`Covers`, the whitelist's closure under the
+   writes, the halt/void exclusions, and `WritesBound`'s two halves).
 3. **`RemapTermsBounded`, `WritesOk`, `ComboStepTotal`** — the per-combo code-level residues;
    `WritesOk` is the trie one and is untouched by everything above (`ProductWritesSpecs` proves
    only totality; its `cpw = pw`/`res = Ok ()` halves need the preexisting-products coherence,

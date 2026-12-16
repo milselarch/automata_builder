@@ -234,10 +234,10 @@ theorem enumSound_enumAsg {P : AutomataBuilder.SingleTapeCompilation.MProduct}
 premises over an abstract `asg`.  Both are now facts about `enumAsg` (§2, §3), so the only thing the
 caller still supplies about the enumeration is the whitelist's **consistency** with the product's
 terms (`hcons`).  Everything else is as in §4 there — `hnd`/`hinj` free (§1 of the previous
-module), `ρ = absB rr`, and `hstep` stated over the combo's *pair list* (`ComboOutputFacts`: the
-code's own `rev_lookup`/`remap`/`halt`/`void` and `OutputPathGlue` facts at the pair at offset `0`,
-with no model assignment in it), which is what `BuildTransitionsStepFactsSpecs` §5 turns into
-`ComboStepFactsOf` at both use sites. -/
+module), `ρ = absB rr`, and `hstep` stated *per binding* (`ComboBindingFacts`: the
+code's own `remap`/`halt`/`void` and `OutputPathGlue` facts at every whitelisted path of the
+binding, with no model assignment and no pair list in it), which is what
+`BuildTransitionsStepFactsSpecs` §5 turns into `ComboStepFactsOf` at both use sites. -/
 
 theorem productFill_of_enumeration
     (all_tape_nos : Slice Std.U16) (asts : MTSM)
@@ -424,10 +424,11 @@ a statement about `MultiTapeStatesMap`'s *contents*, in two parts:
 Neither part is structural, and neither is about the enumeration: they are about the *analysis'*
 output at one offset.  The rest of the residue list is unchanged from
 `BuildTransitionsDenotationSpecs` §5, except that `hstep` is now the *code-side* bundle
-`BuildTransitionsProductSpecs.ComboOutputFacts` (five fields, of which `hsp` is free —
-`ComboEnumerationAppSpecs.resolvable_of_pairs` — and the other four are the outputs of
-`RemapInvariants.href_of_genList_mem`, `WhitelistContentSpecs.outputPath_build_global_state_path_remap`
-and `OutputPathGlue.pathOfVec_reassignedPath_eq_applyWritesToPath`): `hstep`, `RemapTermsBounded`,
+`BuildTransitionsStepFactsSpecs.ComboBindingFacts`, whose four conjuncts at each binding are the
+outputs of `RemapInvariants.href_of_genList_mem`,
+`WhitelistContentSpecs.outputPath_build_global_state_path_remap` and
+`OutputPathGlue.pathOfVec_reassignedPath_eq_applyWritesToPath`, assembled by
+`BuildTransitionsStepFactsSpecs.comboBindingFacts_of_whitelist`): `hstep`, `RemapTermsBounded`,
 `WritesOk`, `ComboWellFormed`, `ComboStepTotal`, and the four `usize` bounds.
 -/
 
