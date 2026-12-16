@@ -37,7 +37,8 @@ Sections:
 
 §1  the small bridges: `ok_or_else_eq_ok`, the `IntoIter` value, the clone identities
     `cartesian_product_eq` needs (`term_clone_id`), and `ComboStepFacts` minus its consistency
-    test (`ComboStepFactsOf`, `comboStepFacts_of_iteratedPairs`);
+    test (`ComboStepFactsOf`, `comboStepFacts_of_iteratedPairs`) and the *code-side* bundle the
+    step's residue is stated with (`ComboOutputFacts`);
 §2  the prelude dspec (`build_transitions_for_product_prelude`);
 §3  residue 1c and the product's `ProductFill` (`productFill_of_build_transitions_for_product`);
 §4  what is left.
@@ -151,6 +152,35 @@ def ComboStepFactsOf (r : RemapC) (rep : RepIdx) (pw : WriteMap) (ρ : Remap)
           AutomataBuilder.ComboAppSpecs.app r rep pw ts ∧
         revLookup ρ u.val = some (applyWritesToPath tapes (a 0) P.writes)) ∧
       (∀ o ∈ offsetsOf P, revLookup ρ (idOf ρ (a o)) = some (a o))
+
+/-- **The code's own equations at a combo's output path**, in terms of the combo's pair list `ps`:
+the pair at offset `0` resolves through the reverse scan (`rev_lookup`), its
+`reassign_state_path` remaps (`remap`), is neither `HALT` nor `VOID`, and is the model's write
+application at *its own* path.  None of these mention a model assignment: the assignment's path at
+offset `0` is identified with `pathOfVec sp` (the path the reverse scan resolves) by
+`BuildTransitionsStepFactsSpecs.pathOfVec_eq_mkPath_of_pairs`, which is why this is the form the
+step's residue takes (`comboStepFactsOf_of_pairs`).
+
+Each field is a code fact with a named producer: `q0`/`hsp` are `resolvable_of_pairs`,
+`href`/`hHout`/`hVout` are `RemapInvariants.href_of_genList_mem` +
+`WhitelistContentSpecs.outputPath_build_global_state_path_remap` (the output path is one of the
+bindings' whitelist, and the whitelist is closed under the writes), and `hbridge` is
+`OutputPathGlue.pathOfVec_reassignedPath_eq_applyWritesToPath` (`WritesBound`). -/
+def ComboOutputFacts (r : RemapC) (pw : WriteMap) (tapes : TapeOrder)
+    (P : AutomataBuilder.SingleTapeCompilation.MProduct)
+    (ps : List (Std.I64 × Std.U32)) : Prop :=
+  ∃ (q0 : Std.I64 × Std.U32) (sp : alloc.vec.Vec MState) (u : Std.U32),
+    q0 ∈ ps ∧ q0.1.val = 0 ∧
+      AutomataBuilder.ComboLeafSpecs.revLookupRes r q0.2 = .Ok (some sp) ∧
+      AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref
+        (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp) pw)) = .Ok u ∧
+      AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref
+        (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp) pw)) = false ∧
+      AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref
+        (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp) pw)) = false ∧
+      AutomataBuilder.RemapAbstraction.pathOfVec
+          (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref sp) pw) =
+        applyWritesToPath tapes (AutomataBuilder.RemapAbstraction.pathOfVec sp) P.writes
 
 /-- **`ComboStepFacts` from the reduced residue**, for a pair the compiler iterates. -/
 theorem comboStepFacts_of_iteratedPairs {r : RemapC} {rep : RepIdx} {pw : WriteMap}

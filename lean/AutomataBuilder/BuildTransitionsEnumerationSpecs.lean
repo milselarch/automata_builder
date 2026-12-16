@@ -49,7 +49,8 @@ open Aeneas Aeneas.Std automata_builder
 open AutomataBuilder.CompileTapesCombos
 open AutomataBuilder.SingleTapeCompilation
 open AutomataBuilder.BuildTransitionsDenotationSpecs
-open AutomataBuilder.BuildTransitionsProductSpecs (ComboStepFactsOf)
+open AutomataBuilder.CompileTapesEnumeration (pathOfList mkPath mkPath_at_mem mkPath_cons)
+open AutomataBuilder.BuildTransitionsProductSpecs (ComboStepFactsOf ComboOutputFacts)
 
 namespace AutomataBuilder.BuildTransitionsEnumerationSpecs
 
@@ -233,7 +234,10 @@ theorem enumSound_enumAsg {P : AutomataBuilder.SingleTapeCompilation.MProduct}
 premises over an abstract `asg`.  Both are now facts about `enumAsg` (§2, §3), so the only thing the
 caller still supplies about the enumeration is the whitelist's **consistency** with the product's
 terms (`hcons`).  Everything else is as in §4 there — `hnd`/`hinj` free (§1 of the previous
-module), `ρ = absB rr`, `hstep` uniform in the assignment. -/
+module), `ρ = absB rr`, and `hstep` stated over the combo's *pair list* (`ComboOutputFacts`: the
+code's own `rev_lookup`/`remap`/`halt`/`void` and `OutputPathGlue` facts at the pair at offset `0`,
+with no model assignment in it), which is what `BuildTransitionsStepFactsSpecs` §5 turns into
+`ComboStepFactsOf` at both use sites. -/
 
 theorem productFill_of_enumeration
     (all_tape_nos : Slice Std.U16) (asts : MTSM)
@@ -288,14 +292,11 @@ theorem productFill_of_enumeration
           (combinations (((alloc.vec.Vec.deref pvc).val.take k).map (fun s => s.val))).length
             ≤ Std.Usize.max) →
        ((alloc.vec.Vec.deref pvc).val.map (fun s => s.val)).length + 1 ≤ Std.Usize.max →
-       (∀ (ts : Slice Term) (a : Pos → StatePath),
-          (AutomataBuilder.CompileTapesBridge.toMProduct P writes, a) ∈
-              iteratedPairs tapes products (enumAsg overlaps ast all_tape_nos ((wmb (back vm)).entries)) →
-          ts.val.map (fun tm => (tm.position.val, ((0 : TapeNo), tm.state.val))) =
-              (offsetsOf (AutomataBuilder.CompileTapesBridge.toMProduct P writes)).map
-                (fun o => (o, ((0 : TapeNo), idOf (absR rr) (a o)))) →
-          ComboStepFactsOf rr rep pw (absR rr) tapes
-            (AutomataBuilder.CompileTapesBridge.toMProduct P writes) ts a) →
+       (∀ ps : List (Std.I64 × Std.U32),
+          AutomataBuilder.CompileTapesEnumeration.ComboPairs all_tape_nos overlaps ast g
+            ((wmb (back vm)).entries) ps →
+          ComboOutputFacts rr pw tapes
+            (AutomataBuilder.CompileTapesBridge.toMProduct P writes) ps) →
        (∀ ch : Std.I64 × MTSM → List MState,
           (∀ p ∈ (wmb (back vm)).entries, ch p ∈ wlOf overlaps ast all_tape_nos p) →
           (AutomataBuilder.CompileTapesBridge.toMProduct P writes).terms.all
@@ -350,7 +351,7 @@ theorem productFill_of_enumeration
         (P := AutomataBuilder.CompileTapesBridge.toMProduct P writes)
         (l := sc.val) (seqs := pvc.val.map (fun x => x.val))
         (l0 := (wmb (back vm)).entries) hidx hf hvalid hH hV hseqs hcombos' hkeys hPprod
-        (enumSound_enumAsg hcons) hstep ts hts
+        (enumSound_enumAsg hcons) hwr hzero hwf hstep ts hts
     exact ⟨a, hpa, hden,
       AutomataBuilder.BuildTransitionsProductSpecs.comboStepFacts_of_iteratedPairs hfacts hpa⟩
   have hcomplete' : ∀ a : Pos → StatePath,
@@ -377,7 +378,7 @@ theorem productFill_of_enumeration
         (products := products) (asg := enumAsg overlaps ast all_tape_nos ((wmb (back vm)).entries))
         (P := AutomataBuilder.CompileTapesBridge.toMProduct P writes)
         (l := sc.val) (l0 := (wmb (back vm)).entries)
-        hidx hf hvalid hH hV hkeys (enumComplete_enumAsg hkeys) hstep a hpa
+        hidx hf hvalid hH hV hkeys (enumComplete_enumAsg hkeys) hwr hzero hwf hstep a hpa
     exact ⟨cp, h1, h2, fun ts hts hval =>
       AutomataBuilder.BuildTransitionsProductSpecs.comboStepFacts_of_iteratedPairs
         (h3 ts hts hval) hpa⟩
@@ -423,9 +424,12 @@ a statement about `MultiTapeStatesMap`'s *contents*, in two parts:
 
 Neither part is structural, and neither is about the enumeration: they are about the *analysis'*
 output at one offset.  The rest of the residue list is unchanged from
-`BuildTransitionsDenotationSpecs` §5: `hstep` (the three facts of `ComboStepFactsOf` for a combo
-and the assignment it denotes), `RemapTermsBounded`, `WritesOk`, `ComboWellFormed`,
-`ComboStepTotal`, and the four `usize` bounds.
+`BuildTransitionsDenotationSpecs` §5, except that `hstep` is now the *code-side* bundle
+`BuildTransitionsProductSpecs.ComboOutputFacts` (five fields, of which `hsp` is free —
+`ComboEnumerationAppSpecs.resolvable_of_pairs` — and the other four are the outputs of
+`RemapInvariants.href_of_genList_mem`, `WhitelistContentSpecs.outputPath_build_global_state_path_remap`
+and `OutputPathGlue.pathOfVec_reassignedPath_eq_applyWritesToPath`): `hstep`, `RemapTermsBounded`,
+`WritesOk`, `ComboWellFormed`, `ComboStepTotal`, and the four `usize` bounds.
 -/
 
 end AutomataBuilder.BuildTransitionsEnumerationSpecs

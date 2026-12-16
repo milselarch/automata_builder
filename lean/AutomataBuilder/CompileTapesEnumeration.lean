@@ -42,7 +42,7 @@ open AutomataBuilder.GetStatesForTapeSpecs (insertAll)
 open AutomataBuilder.BuildRemapStatePathsSpecs (genList)
 open AutomataBuilder.RemapPositionStatePathsSpecs (mkTerm termEqB)
 open AutomataBuilder.CompileTapesComboMatch (ComboTerms)
-open AutomataBuilder.SingleTapeCompilation (offsetsOf revLookup idOf Remap StatePath)
+open AutomataBuilder.SingleTapeCompilation (offsetsOf revLookup idOf Remap StatePath Pos)
 open AutomataBuilder.RemapAbstraction (Indexed pathOfVec)
 open AutomataBuilder.RemapCodeGlue (RemapLinked remap_absRemap_of_remapRes
   revLookup_absRemap_of_remapRes remapRes_inj_of_pathOfVec)
@@ -79,6 +79,54 @@ theorem comboPairs_offsets {all_tape_nos : Slice Std.U16}
   | cons h1 _ ih =>
     rw [List.map_cons, List.map_cons, h1.1, ih]
 
+/-! ## §0 What a choice function on the bindings denotes
+
+A choice `ch` picks one code state path per binding of the offset map; the model assignment it
+induces is the path `ch` picks at each binding's offset (and nothing elsewhere).  These five items
+are the definition and its two reading lemmas.  They live here, before the denotation module,
+because the *step's* residue (`BuildTransitionsStepFactsSpecs`) speaks of `mkPath` and must be
+importable by the module that states the denotation (`BuildTransitionsDenotationSpecs`). -/
+
+/-- A code state path (`List MultiTapeState`, in tape order) as the model's `StatePath`. -/
+def pathOfList (l : List MState) : StatePath := l.map (fun s => s.tape_cell_state.val)
+
+/-- `pathOfVec` is `pathOfList` on the contents. -/
+theorem pathOfVec_eq (v : alloc.vec.Vec MState) :
+    AutomataBuilder.RemapAbstraction.pathOfVec v = pathOfList v.val := rfl
+
+/-- **The model assignment a choice function on the offset map's bindings induces**: at the offset
+of a binding, the model path of the code path the choice picks there (and `[]` elsewhere).
+Defined by recursion (not `find?`) so that its value at a binding's offset is `mkPath_at_mem`. -/
+noncomputable def mkPath :
+    List (Std.I64 × MTSM) → (Std.I64 × MTSM → List MState) → Pos → StatePath
+  | [], _ => fun _ => []
+  | p :: rest, ch => fun o => if o = p.1.val then pathOfList (ch p) else mkPath rest ch o
+
+/-- The defining equation of `mkPath`. -/
+theorem mkPath_cons (p : Std.I64 × MTSM) (rest : List (Std.I64 × MTSM))
+    (ch : Std.I64 × MTSM → List MState) (o : Pos) :
+    mkPath (p :: rest) ch o =
+      if o = p.1.val then pathOfList (ch p) else mkPath rest ch o := rfl
+
+/-- **`mkPath` reads a binding's choice at that binding's offset.** -/
+theorem mkPath_at_mem :
+    ∀ (l0 : List (Std.I64 × MTSM)) (ch : Std.I64 × MTSM → List MState),
+      (l0.map (fun p => p.1.val)).Nodup →
+        ∀ p ∈ l0, mkPath l0 ch p.1.val = pathOfList (ch p)
+  | [], _, _, p, hp => absurd hp (by simp)
+  | p0 :: rest, ch, hnd, p, hp => by
+    rw [List.map_cons] at hnd
+    obtain ⟨hnot, hrest⟩ := List.nodup_cons.mp hnd
+    rw [mkPath_cons]
+    rcases List.mem_cons.mp hp with hpe | hp'
+    · subst hpe
+      rw [if_pos rfl]
+    · have hne : p.1.val ≠ p0.1.val := by
+        intro he
+        exact hnot (List.mem_map.mpr ⟨p, hp', he⟩)
+      rw [if_neg hne]
+      exact mkPath_at_mem rest ch hrest p hp'
+
 /-! ## §1 The fold's terms include every path's term
 
 `entryTerms` may drop a path's term (a duplicate), but never a path: the fold only appends, and
@@ -96,6 +144,28 @@ theorem comboPairs_offsets_eq_offsetsOf {all_tape_nos : Slice Std.U16}
     (hkeys : offsetsOf P = l.map (fun p => p.1.val)) :
     ps.map (fun q => q.1.val) = offsetsOf P := by
   rw [comboPairs_offsets h, hkeys]
+
+/-- **A choice function's image *is* a `ComboPairs`.**  The converse of
+`exists_choice_of_comboPairs`'s second conjunct: `l.map (fun p => (p.1, g (ch p)))` is a pair list
+whenever `ch` lands in each binding's whitelist.  This is what lets a caller that *has* the choice
+(not just a pair list) supply `hstep`'s `ComboPairs` premise. -/
+theorem comboPairs_map (all_tape_nos : Slice Std.U16)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (g : List MState → Std.U32) :
+    ∀ (l : List (Std.I64 × MTSM)) (ch : Std.I64 × MTSM → List MState),
+      (∀ p ∈ l, ch p ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val [])) →
+      ComboPairs all_tape_nos overlaps ast g l (l.map (fun p => (p.1, g (ch p)))) := by
+  intro l
+  induction l with
+  | nil =>
+    intro ch _
+    simp [ComboPairs]
+  | cons p0 rest ih =>
+    intro ch hch
+    rw [List.map_cons]
+    exact List.Forall₂.cons
+      ⟨rfl, ch p0, hch p0 (by simp), rfl⟩
+      (ih ch (fun p hp => hch p (List.mem_cons_of_mem p0 hp)))
 
 /-- Each pair comes from a binding of the offset map, carrying the remap id of one of that
 binding's whitelisted state paths. -/

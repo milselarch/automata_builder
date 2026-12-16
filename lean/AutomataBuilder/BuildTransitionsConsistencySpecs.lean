@@ -447,12 +447,12 @@ theorem lookupPath_pathOfList :
       (∀ s ∈ l, s.tape_no.val = tn → s.tape_cell_state.val = c) →
       AutomataBuilder.SingleTapeCompilation.lookupPath
         (l.map (fun s => s.tape_no.val))
-        (AutomataBuilder.BuildTransitionsDenotationSpecs.pathOfList l) tn = c
+        (AutomataBuilder.CompileTapesEnumeration.pathOfList l) tn = c
   | [], tn, c, hex, _ => by
     obtain ⟨s, hs, -⟩ := hex
     exact absurd hs (by simp)
   | a :: rest, tn, c, hex, hall => by
-    simp only [AutomataBuilder.BuildTransitionsDenotationSpecs.pathOfList, List.map_cons,
+    simp only [AutomataBuilder.CompileTapesEnumeration.pathOfList, List.map_cons,
       lookupPath]
     by_cases h : a.tape_no.val = tn
     · rw [if_pos h]
@@ -509,7 +509,7 @@ theorem hcons_of_contents {P : MProduct} {tapes : TapeOrder} {all_tape_nos : Sli
       P.terms.all
         (fun t => decide
           (AutomataBuilder.SingleTapeCompilation.lookupPath tapes
-            (AutomataBuilder.BuildTransitionsDenotationSpecs.mkPath l0 ch t.offset) t.tape
+            (AutomataBuilder.CompileTapesEnumeration.mkPath l0 ch t.offset) t.tape
             = t.state)) = true := by
   intro ch hch
   rw [List.all_eq_true]
@@ -533,10 +533,10 @@ theorem hcons_of_contents {P : MProduct} {tapes : TapeOrder} {all_tape_nos : Sli
       ∈ l0 := by
     rw [hl0]
     exact List.mem_map.mpr ⟨b, hb, rfl⟩
-  have hmp : AutomataBuilder.BuildTransitionsDenotationSpecs.mkPath l0 ch tc.position.val
-      = AutomataBuilder.BuildTransitionsDenotationSpecs.pathOfList
+  have hmp : AutomataBuilder.CompileTapesEnumeration.mkPath l0 ch tc.position.val
+      = AutomataBuilder.CompileTapesEnumeration.pathOfList
           (ch (b.1, AutomataBuilder.BuildTransitionsLoop1Specs.foldWL astm b.2)) := by
-    have h1 := AutomataBuilder.BuildTransitionsDenotationSpecs.mkPath_at_mem l0 ch hkey _ hp
+    have h1 := AutomataBuilder.CompileTapesEnumeration.mkPath_at_mem l0 ch hkey _ hp
     simpa [hbi64] using h1
   rw [hmp]
   -- the chosen path is one of `genList`'s (from the binding's merged states map)
@@ -615,7 +615,7 @@ theorem hcons_of_prelude {P : MProduct} {tapes : TapeOrder} {all_tape_nos : Slic
       P.terms.all
         (fun t => decide
           (AutomataBuilder.SingleTapeCompilation.lookupPath tapes
-            (AutomataBuilder.BuildTransitionsDenotationSpecs.mkPath l0 ch t.offset) t.tape
+            (AutomataBuilder.CompileTapesEnumeration.mkPath l0 ch t.offset) t.tape
             = t.state)) = true := by
   have hentries := entries_after_loop1 (astm := asts) hvm hloop1
   have hnodup : (m1.entries.map (fun b => b.1.val)).Nodup := by
