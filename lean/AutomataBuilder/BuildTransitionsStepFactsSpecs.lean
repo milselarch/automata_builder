@@ -279,7 +279,87 @@ whose content is purely the code's: `BuildTransitionsProductSpecs.ComboOutputFac
 model-side ingredient (`hbridge`'s `applyWritesToPath tapes (a 0) …`) is replaced by the *choice-free*
 `applyWritesToPath tapes (pathOfVec sp) …`, and the identity `pathOfVec sp = mkPath l0 ch 0` is
 `pathOfVec_eq_mkPath_of_pairs` below — which is why `hwr : WF r` (not just `Indexed`) enters the step.
+
+The pair list is still not the residue's natural variable: every field of `ComboOutputFacts` is a
+fact about *one whitelisted path of one binding*, and all three of their producers
+(`href_of_genList_mem`, `outputPath_build_global_state_path_remap`,
+`pathOfVec_reassignedPath_eq_applyWritesToPath`) are stated per binding and path.  So §5 first
+transfers `ComboOutputFacts` *down* to the per-binding predicate `ComboBindingFacts`, and then the
+residue `hstep` asks for is
+
+    ∀ p ∈ l0, ComboBindingFacts r pw tapes P all_tape_nos overlaps ast p
+
+— no pair list, no `ComboPairs`, no `mkPath` (the pair at offset `0` is reconstructed with
+`hzero`, and its id is `g` of the binding's chosen path, so `revLookupRes`'s hit is that path).
 -/
+
+/-- **The code's output-path facts at one whitelisted path of one binding.**  At every path `v` of
+`p`'s whitelist: the code's `remap` of the write-reassigned path succeeds (with id `u`), that path
+is neither `HALT` nor `VOID`, and its model image is the model's own write application to `v`'s
+image (`OutputPathGlue`).  No model assignment, no pair list. -/
+def ComboBindingFacts (r : RemapC) (pw : WriteMap) (tapes : TapeOrder) (P : MProduct)
+    (all_tape_nos : Slice Std.U16)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (p : Std.I64 × MTSM) : Prop :=
+  ∀ v : MStateVec,
+    v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      ∃ u : Std.U32,
+        AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref
+          (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw)) = .Ok u ∧
+        AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref
+          (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw)) = false ∧
+        AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref
+          (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw)) = false ∧
+        pathOfVec (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw) =
+          applyWritesToPath tapes (pathOfVec v) P.writes
+
+/-- **`ComboOutputFacts` from the per-binding residue.**  The pair at offset `0` is the binding
+`p0 : p0.1.val = 0` (`hzero` + `hkeys`), its id is `g (ch p0)` (`hps`), so the path `revLookupRes`
+resolves is the choice's path `v0` for `p0` (`revLookupRes_of_remapRes` + `revLookupRes_det`), and
+the four code facts come from `hbind` at `v0`.  Neither `ComboPairs` nor `mkPath` is used. -/
+theorem comboOutputFacts_of_binding {r : RemapC} {pw : WriteMap} {tapes : TapeOrder}
+    {P : MProduct} {all_tape_nos : Slice Std.U16}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
+    {f : MStateVec → Std.U32} {g : List MState → Std.U32}
+    {l0 : List (Std.I64 × MTSM)} {ch : Std.I64 × MTSM → List MState}
+    {ps : List (Std.I64 × Std.U32)}
+    (hwr : AutomataBuilder.RemapInvariants.WF r)
+    (hfg : ∀ v : MStateVec, f v = g v.val)
+    (hvalid : ∀ p ∈ l0, ∀ v : MStateVec,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap r (alloc.vec.Vec.deref v)
+        = Result.ok (core.result.Result.Ok (f v)))
+    (hH : ∀ p ∈ l0, ∀ v : MStateVec,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref v) = false)
+    (hV : ∀ p ∈ l0, ∀ v : MStateVec,
+      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref v) = false)
+    (hkeys : offsetsOf P = l0.map (fun p => p.1.val))
+    (hch : ∀ p ∈ l0, ch p ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []))
+    (hzero : (0 : Pos) ∈ offsetsOf P)
+    (hps : ps = l0.map (fun p => (p.1, g (ch p))))
+    (hbind : ∀ p ∈ l0, ComboBindingFacts r pw tapes P all_tape_nos overlaps ast p) :
+    ComboOutputFacts r pw tapes P ps := by
+  obtain ⟨p0, hp0, hp0v⟩ := List.mem_map.mp (by rw [← hkeys]; exact hzero)
+  have hgen : ch p0 ∈ genList p0.2 overlaps ast all_tape_nos.val [] := by
+    rcases (AutomataBuilder.EntryTermsValueSpecs.insertAll_mem_iff
+      eqL AutomataBuilder.EntryTermsValueSpecs.eqL_iff [] _ (ch p0)).mp (hch p0 hp0) with h | h
+    · exact absurd h (by simp)
+    · exact h
+  obtain ⟨v0, hv0⟩ := AutomataBuilder.CompileTapesEnumeration.exists_vec_of_mem_genList
+    (p := p0) hgen
+  have hmem : v0.val ∈ insertAll eqL [] (genList p0.2 overlaps ast all_tape_nos.val []) := by
+    rw [hv0]; exact hch p0 hp0
+  obtain ⟨u, href, hHout, hVout, hbridge⟩ := hbind p0 hp0 v0 hmem
+  have hsp : AutomataBuilder.ComboLeafSpecs.revLookupRes r (g (ch p0)) = .Ok (some v0) :=
+    AutomataBuilder.RemapInvariants.revLookupRes_of_remapRes hwr
+      (hH p0 hp0 v0 hmem) (hV p0 hp0 v0 hmem)
+      (by rw [AutomataBuilder.CompileTapesEnumeration.remapRes_of_remap
+            (hvalid p0 hp0 v0 hmem), hfg v0, hv0])
+  refine ⟨(p0.1, g (ch p0)), v0, u, ?_, hp0v, hsp, href, hHout, hVout, hbridge⟩
+  rw [hps]
+  exact List.mem_map.mpr ⟨p0, hp0, rfl⟩
 
 /-- **The path the reverse scan resolves at the pair at offset `0` is the assignment's offset-`0`
 path.**  The pair's id is `g` of the binding's chosen path (`hps`), the chosen path's image is
@@ -345,9 +425,11 @@ theorem comboStepFactsOf_congr {r : RemapC} {rep : RepIdx} {pw : WriteMap} {ρ :
   · rw [hagree 0 hzero]; exact hout
   · rw [hagree o ho]; exact hres o ho
 
-/-- **The step's facts for a combo and the choice it denotes, from the code's output facts.**
-This is `comboStepFactsOf_of_choice` with `hbridge`'s model path identified (§5) and the three
-code-side inputs bundled as `ComboOutputFacts`. -/
+/-- **The step's facts for a combo and the choice it denotes, from the per-binding residue.**
+This is `comboStepFactsOf_of_choice` with `hbridge`'s model path identified (§5) and the code-side
+inputs taken per binding (`ComboBindingFacts`, via `comboOutputFacts_of_binding`).  The combo's pair
+list is *reconstructed* from the choice (`comboPairs_map` + `hps`), so `ComboPairs` is not a
+premise: the only provenance the step uses is that the pairs are the choice's image. -/
 theorem comboStepFactsOf_of_pairs {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     {tapes : TapeOrder} {P : MProduct} {ts : TermSlice}
     {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps}
@@ -370,18 +452,22 @@ theorem comboStepFactsOf_of_pairs {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     (hch : ∀ p ∈ l0, ch p ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []))
     (hzero : (0 : Pos) ∈ offsetsOf P)
     (hwf : ComboWellFormed r rep ts)
-    (hpairs : ComboPairs all_tape_nos overlaps ast g l0 ps)
     (hts : ts.val = ComboTerms ps)
     (hps : ps = l0.map (fun p => (p.1, g (ch p))))
     (hden : ts.val.map (fun tm => (tm.position.val, ((0 : TapeNo), tm.state.val))) =
       (offsetsOf P).map (fun o => (o, ((0 : TapeNo),
         idOf (absR r) (AutomataBuilder.CompileTapesEnumeration.mkPath l0 ch o)))))
-    (hout : ComboOutputFacts r pw tapes P ps) :
+    (hbind : ∀ p ∈ l0, ComboBindingFacts r pw tapes P all_tape_nos overlaps ast p) :
     ComboStepFactsOf r rep pw (absR r) tapes P ts
       (AutomataBuilder.CompileTapesEnumeration.mkPath l0 ch) := by
   have hkey : (l0.map (fun p => p.1.val)).Nodup := by
     rw [← hkeys]; exact nodup_eraseDups _
-  obtain ⟨q0, sp, u, hq0mem, hq0v, hsp, href, hHout, hVout, hbridge⟩ := hout
+  have hpairs : ComboPairs all_tape_nos overlaps ast g l0 ps := by
+    rw [hps]
+    exact AutomataBuilder.CompileTapesEnumeration.comboPairs_map all_tape_nos overlaps ast g l0
+      ch hch
+  obtain ⟨q0, sp, u, hq0mem, hq0v, hsp, href, hHout, hVout, hbridge⟩ :=
+    comboOutputFacts_of_binding hwr hfg hvalid hH hV hkeys hch hzero hps hbind
   have hb := pathOfVec_eq_mkPath_of_pairs hwr hfg hvalid hH hV hkey hps hch hq0mem hq0v hsp
   refine comboStepFactsOf_of_choice hwr hfg hvalid hH hV hkeys hch hzero hwf hpairs hts hden
     hq0mem hq0v hsp href hHout hVout ?_
@@ -389,21 +475,29 @@ theorem comboStepFactsOf_of_pairs {r : RemapC} {rep : RepIdx} {pw : WriteMap}
 
 /-! ## §6 What is left of `hstep`
 
-After §5 the step's residue is `ComboOutputFacts r pw tapes P ps` — and it is a statement about the
-*code* only (no assignment, no `mkPath`, no denotation equation), quantified over the combo's pair
-list.  Its five fields have named producers, all of them unconditional on the enumeration:
+After §5 the step's residue is `∀ p ∈ l0, ComboBindingFacts r pw tapes P all_tape_nos
+overlaps ast p` — a statement about the *code* only (no assignment, no `mkPath`, no denotation
+equation, and no pair list: `comboOutputFacts_of_binding` is the bridge, and `ComboOutputFacts`
+itself survives only as the intermediate it is stated through).  Its four fields have named
+producers, all of them unconditional on the enumeration:
 
-* `q0`/`hsp` — `ComboEnumerationAppSpecs.resolvable_of_pairs` (so this field is, strictly, free);
-* `href`/`hHout`/`hVout` — `RemapInvariants.href_of_genList_mem` with
-  `WhitelistContentSpecs.outputPath_build_global_state_path_remap`: the reassigned path must be one
-  of the binding's whitelisted `genList` paths (a closure of the whitelist under the writes:
-  `WritesWhitelisted`, `StatesClosed`/`OverlapClosed`);
-* `hbridge` — `OutputPathGlue.pathOfVec_reassignedPath_eq_applyWritesToPath`, from `WritesBound`
-  (`hTapes` is `GenListPaths.genList_tape_no_val_eq`).
+* `href` — `RemapInvariants.href_of_genList_mem` (`:1174`), which wants an `sp : MPaths` with
+  `sp.val.map (fun x => x.val) = genList p.2 overlaps ast all_tape_nos.val []` and `Covers r sp.val`
+  (so it is a statement at the binding's own `MultiTapeStatesMap`, which is how it lines up with
+  `ComboBindingFacts`'s `∀ v ∈ insertAll eqL [] (genList p.2 …)`), plus
+  **(the real content)** `(reassignedPath sp0 pw).val ∈ genList p.2 overlaps ast
+  all_tape_nos.val []` — the whitelist is closed under the writes (`WritesWhitelisted`,
+  `StatesClosed`/`OverlapClosed`);
+* `HaltB`/`VoidB` on the reassigned path — `WhitelistContentSpecs.outputPath_build_global_state_path_remap`
+  (`:1080`), from `WritesBound` + `ProductStatesNe`;
+* `hbridge` — `OutputPathGlue.pathOfVec_reassignedPath_eq_applyWritesToPath` (`:103`), from the
+  path's tape numbers (`GenListPaths.genList_tape_no_val_eq`) and `hpw` (`WritesBound` +
+  `WritesWhitelisted`).
 
-The natural next refinement is to state this per *binding and path* (`∀ p ∈ l0, ∀ sp ∈ whitelist p,
-…`) rather than per pair list, which is the form those three lemmas have; the identification
-`pathOfVec sp` ↔ the pair's id then needs `revLookupRes_det` at `resolvable_of_pairs`' witness.
+So each binding's half is the conjunction of the three lemmas above, instantiated at that
+binding's states map; what is left is to assemble `ComboBindingFacts` from them (the `∃ u` and the
+four conjuncts are exactly their outputs, and the `∃ v` of `insertAll` becomes the `Covers`
+membership), which is where `WritesBound`/`ProductStatesNe`/`StatesClosed`/`OverlapClosed` enter.
 -/
 
 

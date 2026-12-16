@@ -389,8 +389,8 @@ def EnumComplete (all_tape_nos : Slice Std.U16)
 /-- **`hsound` from `EnumSound`**: the combo's pair list gives the choice
 (`exists_choice_of_comboPairs`), `EnumSound` gives the assignment and its consistency test, and
 `termReading_of_choice` gives the denotation equation.  What is left is the *code's* side of the
-step (`ComboOutputFacts`, over the combo's pair list), the representability gate (`hwf`) and the
-fact that offset `0` is a key (`hzero`) — see `BuildTransitionsStepFactsSpecs.comboStepFactsOf_of_pairs`.
+step (`ComboBindingFacts`, per binding — `BuildTransitionsStepFactsSpecs.comboStepFactsOf_of_pairs`),
+the representability gate (`hwf`) and the fact that offset `0` is a key (`hzero`).
 -/
 theorem hsound_of_enum {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     {tapes : TapeOrder} {products : List AutomataBuilder.SingleTapeCompilation.MProduct}
@@ -431,9 +431,9 @@ theorem hsound_of_enum {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     (hwr : AutomataBuilder.RemapInvariants.WF r)
     (hzero : (0 : Pos) ∈ offsetsOf P)
     (hwf : ∀ ts ∈ l, ComboWellFormed r rep (alloc.vec.Vec.deref ts))
-    (hstep : ∀ ps : List (Std.I64 × Std.U32),
-      ComboPairs all_tape_nos overlaps ast g l0 ps →
-      ComboOutputFacts r pw tapes P ps) :
+    (hstep : ∀ p ∈ l0,
+      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboBindingFacts r pw tapes P
+        all_tape_nos overlaps ast p) :
     ∀ ts ∈ l, ∃ a : Pos → StatePath,
       (P, a) ∈ iteratedPairs tapes products asg ∧
         (alloc.vec.Vec.deref ts).val.map
@@ -477,13 +477,13 @@ theorem hsound_of_enum {r : RemapC} {rep : RepIdx} {pw : WriteMap}
       (fun p hp => idOf_mkPath hidx hfg hvalid hH hV hkey hp (hch p hp))
   exact ⟨mkPath l0 ch, hpa, hden,
     AutomataBuilder.BuildTransitionsStepFactsSpecs.comboStepFactsOf_of_pairs hwr hfg hvalid hH hV
-      hkeys hch hzero (hwf ts hts) hpairs htsv hps hden (hstep ps hpairs)⟩
+      hkeys hch hzero (hwf ts hts) htsv hps hden hstep⟩
 
 /-- **`hcomplete` from `EnumComplete`**: the assignment's own choice is the code-path function
 `cp` (`EnumComplete`), and `idOf_mkPath` reads its ids back as the assignment's.  The step's facts
-then come from the *code's* side (`ComboOutputFacts`, at the pair list `cp` induces —
-`CompileTapesEnumeration.comboPairs_map`), transferred from the choice's reading to `a` by the
-agreement `EnumComplete` gives. -/
+then come from the *code's* side (`ComboBindingFacts`, which speaks of each binding's whitelist and
+of no pair list at all), transferred from the choice's reading to `a` by the agreement
+`EnumComplete` gives. -/
 theorem hcomplete_of_enum {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     {tapes : TapeOrder} {products : List AutomataBuilder.SingleTapeCompilation.MProduct}
     {asg : Assignments}
@@ -519,9 +519,9 @@ theorem hcomplete_of_enum {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     (hwr : AutomataBuilder.RemapInvariants.WF r)
     (hzero : (0 : Pos) ∈ offsetsOf P)
     (hwf : ∀ ts ∈ l, ComboWellFormed r rep (alloc.vec.Vec.deref ts))
-    (hstep : ∀ ps : List (Std.I64 × Std.U32),
-      ComboPairs all_tape_nos overlaps ast g l0 ps →
-      ComboOutputFacts r pw tapes P ps) :
+    (hstep : ∀ p ∈ l0,
+      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboBindingFacts r pw tapes P
+        all_tape_nos overlaps ast p) :
     ∀ a : Pos → StatePath, (P, a) ∈ iteratedPairs tapes products asg →
       ∃ cp : Std.I64 × MTSM → List MState,
         (∀ p ∈ l0, cp p ∈ AutomataBuilder.GetStatesForTapeSpecs.insertAll
@@ -544,10 +544,6 @@ theorem hcomplete_of_enum {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     rw [hagree p.1.val ho]
     exact (idOf_mkPath hidx hfg hvalid hH hV hkey hp (hch p hp)).symm
   · intro ts hts hval
-    have hpairs : ComboPairs all_tape_nos overlaps ast g l0
-        (l0.map (fun p => (p.1, g (ch p)))) :=
-      AutomataBuilder.CompileTapesEnumeration.comboPairs_map all_tape_nos overlaps ast g l0
-        ch hch
     have hden : (alloc.vec.Vec.deref ts).val.map
         (fun tm => (tm.position.val, ((0 : TapeNo), tm.state.val))) =
         (offsetsOf P).map
@@ -557,7 +553,7 @@ theorem hcomplete_of_enum {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     exact AutomataBuilder.BuildTransitionsStepFactsSpecs.comboStepFactsOf_congr hzero
       (fun o ho => hagree o ho)
       (AutomataBuilder.BuildTransitionsStepFactsSpecs.comboStepFactsOf_of_pairs hwr hfg hvalid hH
-        hV hkeys hch hzero (hwf ts hts) hpairs hval rfl hden (hstep _ hpairs))
+        hV hkeys hch hzero (hwf ts hts) hval rfl hden hstep)
 
 
 
@@ -655,9 +651,9 @@ theorem hcomplete_of_covers {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     (hwr : AutomataBuilder.RemapInvariants.WF r)
     (hzero : (0 : Pos) ∈ offsetsOf P)
     (hwf : ∀ ts ∈ l, ComboWellFormed r rep (alloc.vec.Vec.deref ts))
-    (hstep : ∀ ps : List (Std.I64 × Std.U32),
-      ComboPairs all_tape_nos overlaps ast g l0 ps →
-      ComboOutputFacts r pw tapes P ps) :
+    (hstep : ∀ p ∈ l0,
+      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboBindingFacts r pw tapes P
+        all_tape_nos overlaps ast p) :
     ∀ a : Pos → StatePath, (P, a) ∈ iteratedPairs tapes products asg →
       ∃ cp : Std.I64 × MTSM → List MState,
         (∀ p ∈ l0, cp p ∈ AutomataBuilder.GetStatesForTapeSpecs.insertAll
@@ -687,17 +683,18 @@ over an arbitrary model remap `ρ`.  This section restates it with
   that is the only model remap the compiled product can mean, and fixing it is what makes the
   denotation provable at all (`idOf_mkPath`);
 * `hsound`/`hcomplete` **replaced** by the two `l0`-statements of §3 (`EnumSound`, `EnumComplete`)
-  together with the step's residue as a hypothesis over the combo's *pair list* (`hstep`, i.e.
-  `ComboOutputFacts`: the code's `rev_lookup`/`remap`/`HaltB`/`VoidB` and the `OutputPathGlue`
-  bridge at the pair at offset `0` — no model assignment, no denotation equation), plus
-  `hPprod : toMProduct P writes ∈ products` (which `hsound` used to bundle inside `iteratedPairs`),
-  `hwf` and `hzero`.
+  together with the step's residue as a hypothesis *per binding* (`hstep`, i.e.
+  `BuildTransitionsStepFactsSpecs.ComboBindingFacts`: the code's `remap`/`HaltB`/`VoidB` and the
+  `OutputPathGlue` bridge at every whitelisted path of the binding — no model assignment, no
+  denotation equation, and no pair list: `comboOutputFacts_of_binding` reconstructs the pair at
+  offset `0`), plus `hPprod : toMProduct P writes ∈ products` (which `hsound` used to bundle inside
+  `iteratedPairs`), `hwf` and `hzero`.
 
-What is left is then `hstep`'s content (`BuildTransitionsProductSpecs.ComboOutputFacts`, whose five
-fields are named code facts: `resolvable_of_pairs` for `hsp`, `href_of_genList_mem` for `href`,
+What is left is then `hstep`'s content (`ComboBindingFacts`, whose four conjuncts are named code
+facts at each binding's own states map: `href_of_genList_mem` for the `remap` equation,
 `outputPath_build_global_state_path_remap` for the halt/void exclusions, and
-`pathOfVec_reassignedPath_eq_applyWritesToPath` for the bridge — the first is free, the other three
-are `Covers`/`WritesWhitelisted`/`StatesClosed`/`OverlapClosed`/`WritesBound`), `RemapTermsBounded`,
+`pathOfVec_reassignedPath_eq_applyWritesToPath` for the bridge — the closure content is
+`Covers`/`WritesWhitelisted`/`StatesClosed`/`OverlapClosed`/`WritesBound`), `RemapTermsBounded`,
 `WritesOk` and `ComboStepTotal`, plus the two `l0`-statements — and *those* no longer mention a
 combo, a `Result` or a container.  `EnumComplete` in the premise list may itself be replaced by the per-binding
 coverage of §3b (`enumComplete_of_covers`, `hcomplete_of_covers`). -/
@@ -756,10 +753,10 @@ theorem productFill_of_denotation
           (combinations (((alloc.vec.Vec.deref pvc).val.take k).map (fun s => s.val))).length
             ≤ Std.Usize.max) →
        ((alloc.vec.Vec.deref pvc).val.map (fun s => s.val)).length + 1 ≤ Std.Usize.max →
-       (∀ ps : List (Std.I64 × Std.U32),
-          ComboPairs all_tape_nos overlaps ast g ((wmb (back vm)).entries) ps →
-          ComboOutputFacts rr pw tapes
-            (AutomataBuilder.CompileTapesBridge.toMProduct P writes) ps) →
+       (∀ p ∈ (wmb (back vm)).entries,
+          AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboBindingFacts rr pw tapes
+            (AutomataBuilder.CompileTapesBridge.toMProduct P writes) all_tape_nos overlaps ast
+            p) →
        (EnumSound all_tape_nos overlaps ast g ((wmb (back vm)).entries) tapes
           (AutomataBuilder.CompileTapesBridge.toMProduct P writes) asg) →
        (EnumComplete all_tape_nos overlaps ast g ((wmb (back vm)).entries)
@@ -874,10 +871,12 @@ After §4 the residues are, in decreasing order of size:
    that a path of `genList` satisfies the product's terms at its offset
    (`RemapInvariants.mem_reassigned_of_mem` is the per-tape form).  Nothing here mentions the
    compilation *of a product*, only the overlap analysis' output.
-2. **`hstep`** — *restated*, and reduced to `ComboOutputFacts`
-   (`BuildTransitionsProductSpecs`): the code's `rev_lookup` at the pair at offset `0`, the `remap`
-   of its reassigned path with the halt/void exclusions, and the `OutputPathGlue` bridge.  Of
-   `ComboStepFactsOf`'s three conjuncts, `app`'s element and `hres` are now *derived*
+2. **`hstep`** — *restated twice*: first from `∀ ts a` to the combo's pair list
+   (`BuildTransitionsProductSpecs.ComboOutputFacts`), then from the pair list to the binding
+   (`BuildTransitionsStepFactsSpecs.ComboBindingFacts`), which is the form the producers have.  Its
+   content is the code's `remap` of the write-reassigned path at every whitelisted path of the
+   binding, with the halt/void exclusions and the `OutputPathGlue` bridge.  Of `ComboStepFactsOf`'s
+   three conjuncts, `app`'s element and `hres` are now *derived*
    (`BuildTransitionsStepFactsSpecs` §2–§5), and `ComboWellFormed` is the separate `hwf`.  What is
    left is exactly the four code facts, and they are the four outputs of
    `href_of_genList_mem` + `outputPath_build_global_state_path_remap` +

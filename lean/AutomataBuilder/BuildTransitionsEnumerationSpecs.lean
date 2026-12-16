@@ -292,11 +292,10 @@ theorem productFill_of_enumeration
           (combinations (((alloc.vec.Vec.deref pvc).val.take k).map (fun s => s.val))).length
             ≤ Std.Usize.max) →
        ((alloc.vec.Vec.deref pvc).val.map (fun s => s.val)).length + 1 ≤ Std.Usize.max →
-       (∀ ps : List (Std.I64 × Std.U32),
-          AutomataBuilder.CompileTapesEnumeration.ComboPairs all_tape_nos overlaps ast g
-            ((wmb (back vm)).entries) ps →
-          ComboOutputFacts rr pw tapes
-            (AutomataBuilder.CompileTapesBridge.toMProduct P writes) ps) →
+       (∀ p ∈ (wmb (back vm)).entries,
+          AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboBindingFacts rr pw tapes
+            (AutomataBuilder.CompileTapesBridge.toMProduct P writes) all_tape_nos overlaps ast
+            p) →
        (∀ ch : Std.I64 × MTSM → List MState,
           (∀ p ∈ (wmb (back vm)).entries, ch p ∈ wlOf overlaps ast all_tape_nos p) →
           (AutomataBuilder.CompileTapesBridge.toMProduct P writes).terms.all
