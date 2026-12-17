@@ -23,6 +23,11 @@ which is what this module proves, in the two parts the enumeration's own loops s
   (`mem_cellStatesAt_insertAt`); `loop1`'s merge (`foldWL`) then changes nothing at a tape the
   entry already carries (`cellStates_foldWL_of_mem`, from the merge's own
   `build_transitions_for_product_loop1_spec`: it inserts a tape only when it is *absent*).
+  `cellStatesAt_foldl_insertAt_sub` reads that content statement in the direction the step
+  residue `hsub` (`GenListSubSpecs`) needs: if every term's state is whitelisted in the phase's
+  map `asts` at its own tape, the binding's per-tape sets are inside `asts`'s — the `loop0` half
+  of `comboOutputRemap_of_global`'s `hsub` (the `loop1` half is
+  `GenListSubSpecs.cellStates_foldWL_sub`).
 * **§3 the merged entry list, in closed form** — the prelude's three call equations
   (`values_mut` + `loop1`) give `l0 = m1.entries.map (fun p => (p.1, foldWL astm p.2))`.
 * **§4 the keys of the fold** — every term's position is a key of `loop0`'s map, so every term
@@ -169,6 +174,44 @@ theorem mem_cellStatesAt_foldl_insertAt :
       · exact Or.inl h2
       · exact Or.inr ⟨t0, List.mem_cons_self .., hk, htn, hc⟩
     · exact Or.inr ⟨t, List.mem_cons_of_mem _ ht, hk, htn, hc⟩
+
+/-- **The `loop0` half of the sub-whitelist hypothesis.**  If every term whose position is an
+offset of the map has its state whitelisted in `asts` at its own tape, then every cell state the
+fold leaves at any offset and tape is a state of `asts` at that tape.
+
+This is the first half of `BuildTransitionsStepFactsSpecs.comboOutputRemap_of_global`'s `hsub`
+(`cellStates (binding) tn ⊆ cellStates asts tn`): `build_transitions_for_product`'s `loop0` builds
+the binding from the product's **input** terms (`multi_tape_builder.rs:1712`), so the binding's
+per-tape sets are the term states the fold put there, and those are whitelisted in the phase's
+map (`WhitelistContentSpecs.content_build_global_state_path_remap_loop0`'s term half).  The second
+half — the merge — is `GenListSubSpecs.cellStates_foldWL_sub`. -/
+theorem cellStatesAt_foldl_insertAt_sub {asts : MTSM} {ts : List MTT}
+    (h : ∀ t ∈ ts, t.state.2 ∈ cellStates asts t.state.1)
+    (es : Entries) (hsub : ∀ (k : Std.I64) (tn : Std.U16),
+      cellStatesAt es k tn ⊆ cellStates asts tn) :
+    ∀ (k : Std.I64) (tn : Std.U16),
+      cellStatesAt (ts.foldl AutomataBuilder.TransitionProductSpecs.insertAt es) k tn ⊆
+        cellStates asts tn := by
+  intro k tn c hc
+  rcases mem_cellStatesAt_foldl_insertAt ts es k tn c hc with h1 | ⟨t, ht, hk, htn, hc'⟩
+  · exact hsub k tn h1
+  · subst hk
+    subst htn
+    rw [hc']
+    exact h t ht
+
+/-- An empty offset map holds no state, so `loop0`'s fold starts from the vacuous case. -/
+theorem cellStatesAt_nil (k : Std.I64) (tn : Std.U16) : cellStatesAt [] k tn = [] := by
+  simp [cellStatesAt, lookupBy]
+
+/-- **The `loop0` half, from the empty map** — the form the prelude's map is built in. -/
+theorem cellStatesAt_foldl_insertAt_sub_nil {asts : MTSM} {ts : List MTT}
+    (h : ∀ t ∈ ts, t.state.2 ∈ cellStates asts t.state.1) (k : Std.I64) :
+    ∀ tn : Std.U16,
+      cellStatesAt (ts.foldl AutomataBuilder.TransitionProductSpecs.insertAt []) k tn ⊆
+        cellStates asts tn :=
+  (cellStatesAt_foldl_insertAt_sub h []
+    (fun k' tn' c hc => by rw [cellStatesAt_nil] at hc; exact absurd hc (by simp))) k
 
 /-- **A term's state is whitelisted at its own offset and tape.** -/
 theorem mem_cellStatesAt_insertAt_self (es : Entries) (t : MTT) :
