@@ -203,7 +203,12 @@ The conditional clause at the end is `prelude_value_facts` (two value facts, one
 `cartesian_product_eq` (the combos are the cartesian product).  Its premises only mention the
 offset map and the sequence list the *code* produced, so they are discharged by `intro`
 (`hvalid`/`hglen` uniformly in the binding `p`, `hprod`/`hlen` as the two `usize` bounds of the
-product). -/
+product).
+
+The last conjunct pins the existential `pw`: it is the value `ProductWritesMap::get` returns for
+the product (`ok_or_else`'s input, `ok_or_else_eq_ok`), i.e. *the product's own write table* — what
+`WriteTableAgreesStateEqMapSpecs.writeTableAgrees_of_state_eq_map` needs to match the agreement
+against the table the trie holds. -/
 
 theorem build_transitions_for_product_prelude
     (all_tape_nos : Slice Std.U16) (asts : MTSM)
@@ -244,6 +249,7 @@ theorem build_transitions_for_product_prelude
           { num_states := none, transitions_map := { entries := [] },
             transitions := alloc.vec.Vec.new ATr }
           pw (alloc.vec.Vec.new MTP) none = Result.ok (tg, unp, none) ∧
+      automata.product_writes_map.ProductWritesMap.get pwm P = Result.ok (some pw) ∧
       ((∀ p ∈ (wmb (back vm)).entries, ∀ sp : alloc.vec.Vec MState,
           sp.val ∈ AutomataBuilder.GetStatesForTapeSpecs.insertAll
             AutomataBuilder.BuildTransitionsLoop2Specs.eqL []
@@ -290,6 +296,11 @@ theorem build_transitions_for_product_prelude
     simp only [Result.ok.injEq] at h
     cases h
   | Ok pw =>
+    -- the read that produced `pw`: `ProductWritesMap::get pwm P = ok (some pw)`
+    have hget : automata.product_writes_map.ProductWritesMap.get pwm P = Result.ok (some pw) := by
+      have ho' : o = some pw := ok_or_else_eq_ok _ o _ pw horr
+      rw [ho'] at ho
+      exact ho
     obtain ⟨cf, hcf, h⟩ := bind_eq_ok h
     have heq : cf = core.ops.control_flow.ControlFlow.Continue pw := by
       have b1 := hcf
@@ -387,7 +398,7 @@ theorem build_transitions_for_product_prelude
             rw [hbt] at h2
             exact h2
           refine ⟨pw, m1, vmut, wmb, vm, back, iter2, ppc, sc, iter3, hloop0', hvm, hloop1, hb',
-            hiter2v, hloop2, hcp, hiter3, hiter3v, hp', ?_⟩
+            hiter2v, hloop2, hcp, hiter3, hiter3v, hp', hget, ?_⟩
           intro hvalid hglen hlen hprod hlen2
           have hiter0 : AutomataBuilder.LoopSpecs.remaining
               (⟨P._terms.deref, 0#usize⟩ : core.slice.iter.Iter MTT) = P._terms.val := by
@@ -547,7 +558,7 @@ theorem productFill_of_build_transitions_for_product
        AutomataBuilder.CompileTapesFold.ProductFill ρ tapes products asg
           (AutomataBuilder.CompileTapesBridge.toMProduct P writes) tg) := by
   obtain ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop0, hvm, hloop1, hb,
-    hiter2, hloop2, hcp, hiter3, hiter3v, hloop3, hcond⟩ :=
+    hiter2, hloop2, hcp, hiter3, hiter3v, hloop3, _hget, hcond⟩ :=
     build_transitions_for_product_prelude all_tape_nos asts overlaps rr pre pwm rep P writes ast
       f g hf hast h
   refine ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop3, ?_⟩
