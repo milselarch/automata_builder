@@ -234,10 +234,10 @@ theorem enumSound_enumAsg {P : AutomataBuilder.SingleTapeCompilation.MProduct}
 premises over an abstract `asg`.  Both are now facts about `enumAsg` (§2, §3), so the only thing the
 caller still supplies about the enumeration is the whitelist's **consistency** with the product's
 terms (`hcons`).  Everything else is as in §4 there — `hnd`/`hinj` free (§1 of the previous
-module), `ρ = absB rr`, and `hstep` stated *per binding* (`ComboBindingFacts`: the
-code's own `remap`/`halt`/`void` and `OutputPathGlue` facts at every whitelisted path of the
-binding, with no model assignment and no pair list in it), which is what
-`BuildTransitionsStepFactsSpecs` §5 turns into `ComboStepFactsOf` at both use sites. -/
+module), `ρ = absB rr`, and `hstep` stated *per binding* (`ComboReassignFacts`: the binding's
+whitelist is closed under the write map and the model image of a reassigned path is the model's
+write application — no model assignment, no pair list, no `Covers`/`Indexed`/`WF` in it), which is
+what `BuildTransitionsStepFactsSpecs` §5–§6 turn into `ComboStepFactsOf` at both use sites. -/
 
 theorem productFill_of_enumeration
     (all_tape_nos : Slice Std.U16) (asts : MTSM)
@@ -293,7 +293,7 @@ theorem productFill_of_enumeration
             ≤ Std.Usize.max) →
        ((alloc.vec.Vec.deref pvc).val.map (fun s => s.val)).length + 1 ≤ Std.Usize.max →
        (∀ p ∈ (wmb (back vm)).entries,
-          AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboBindingFacts rr pw tapes
+          AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts pw tapes
             (AutomataBuilder.CompileTapesBridge.toMProduct P writes) all_tape_nos overlaps ast
             p) →
        (∀ ch : Std.I64 × MTSM → List MState,
@@ -424,12 +424,10 @@ a statement about `MultiTapeStatesMap`'s *contents*, in two parts:
 Neither part is structural, and neither is about the enumeration: they are about the *analysis'*
 output at one offset.  The rest of the residue list is unchanged from
 `BuildTransitionsDenotationSpecs` §5, except that `hstep` is now the *code-side* bundle
-`BuildTransitionsStepFactsSpecs.ComboBindingFacts`, whose four conjuncts at each binding are the
-outputs of `RemapInvariants.href_of_genList_mem`,
-`WhitelistContentSpecs.outputPath_build_global_state_path_remap` and
-`OutputPathGlue.pathOfVec_reassignedPath_eq_applyWritesToPath`, assembled by
-`BuildTransitionsStepFactsSpecs.comboBindingFacts_of_whitelist`): `hstep`, `RemapTermsBounded`,
-`WritesOk`, `ComboWellFormed`, `ComboStepTotal`, and the four `usize` bounds.
+`BuildTransitionsStepFactsSpecs.ComboReassignFacts`, whose two conjuncts at each binding are
+`WritesWhitelisted` + `AllowedClosed` for the whitelist's closure, and `genList_tape_no_val_eq` +
+`WritesBound`'s value half for the bridge — `comboReassignFacts_of_analysis`): `hstep`,
+`RemapTermsBounded`, `WritesOk`, `ComboWellFormed`, `ComboStepTotal`, and the four `usize` bounds.
 -/
 
 end AutomataBuilder.BuildTransitionsEnumerationSpecs
