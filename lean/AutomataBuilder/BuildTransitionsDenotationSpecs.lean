@@ -431,7 +431,7 @@ theorem hsound_of_enum {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     (hwr : AutomataBuilder.RemapInvariants.WF r)
     (hzero : (0 : Pos) ∈ offsetsOf P)
     (hwf : ∀ ts ∈ l, ComboWellFormed r rep (alloc.vec.Vec.deref ts))
-    (hstep : ∀ p ∈ l0,
+    (hstep : ∀ p ∈ l0, p.1.val = 0 →
       AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts pw tapes P
         all_tape_nos overlaps ast p) :
     ∀ ts ∈ l, ∃ a : Pos → StatePath,
@@ -519,7 +519,7 @@ theorem hcomplete_of_enum {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     (hwr : AutomataBuilder.RemapInvariants.WF r)
     (hzero : (0 : Pos) ∈ offsetsOf P)
     (hwf : ∀ ts ∈ l, ComboWellFormed r rep (alloc.vec.Vec.deref ts))
-    (hstep : ∀ p ∈ l0,
+    (hstep : ∀ p ∈ l0, p.1.val = 0 →
       AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts pw tapes P
         all_tape_nos overlaps ast p) :
     ∀ a : Pos → StatePath, (P, a) ∈ iteratedPairs tapes products asg →
@@ -651,7 +651,7 @@ theorem hcomplete_of_covers {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     (hwr : AutomataBuilder.RemapInvariants.WF r)
     (hzero : (0 : Pos) ∈ offsetsOf P)
     (hwf : ∀ ts ∈ l, ComboWellFormed r rep (alloc.vec.Vec.deref ts))
-    (hstep : ∀ p ∈ l0,
+    (hstep : ∀ p ∈ l0, p.1.val = 0 →
       AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts pw tapes P
         all_tape_nos overlaps ast p) :
     ∀ a : Pos → StatePath, (P, a) ∈ iteratedPairs tapes products asg →
@@ -684,10 +684,11 @@ over an arbitrary model remap `ρ`.  This section restates it with
   denotation provable at all (`idOf_mkPath`);
 * `hsound`/`hcomplete` **replaced** by the two `l0`-statements of §3 (`EnumSound`, `EnumComplete`)
   together with the step's residue as a hypothesis *per binding* (`hstep`, i.e.
-  `BuildTransitionsStepFactsSpecs.ComboReassignFacts`: the binding's whitelist is closed under the
-  write map and the model image of a reassigned path is the model's write application — no model
-  assignment, no denotation equation, no pair list, and no `Covers`/`Indexed`/`WF` (the pair at
-  offset `0` is reconstructed by `comboOutputFacts_of_binding`)), plus
+  `BuildTransitionsStepFactsSpecs.ComboReassignFacts`, at the binding at offset `0`: that binding's
+  whitelist is closed under the write map and the model image of a reassigned path is the model's
+  write application — no model assignment, no denotation equation, no pair list, no
+  `Covers`/`Indexed`/`WF` (the pair at offset `0` is reconstructed by
+  `comboOutputFacts_of_binding`)), plus
   `hPprod : toMProduct P writes ∈ products` (which `hsound` used to bundle inside `iteratedPairs`),
   `hwf` and `hzero`.
 
@@ -752,7 +753,7 @@ theorem productFill_of_denotation
           (combinations (((alloc.vec.Vec.deref pvc).val.take k).map (fun s => s.val))).length
             ≤ Std.Usize.max) →
        ((alloc.vec.Vec.deref pvc).val.map (fun s => s.val)).length + 1 ≤ Std.Usize.max →
-       (∀ p ∈ (wmb (back vm)).entries,
+       (∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
           AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts pw tapes
             (AutomataBuilder.CompileTapesBridge.toMProduct P writes) all_tape_nos overlaps ast
             p) →
@@ -873,8 +874,8 @@ After §4 the residues are, in decreasing order of size:
 2. **`hstep`** — *restated three times*: from `∀ ts a` to the combo's pair list
    (`BuildTransitionsProductSpecs.ComboOutputFacts`), from the pair list to the binding
    (`BuildTransitionsStepFactsSpecs.ComboBindingFacts`), and from the four facts at a path to the two
-   facts about the binding's whitelist (`ComboReassignFacts: closure under the write map + the
-   `OutputPathGlue` bridge).  Of `ComboStepFactsOf`'s three conjuncts, `app`'s element and `hres`
+   facts about the binding's whitelist (`ComboReassignFacts`, at the binding at offset `0`: closure
+   under the write map + the `OutputPathGlue` bridge).  Of `ComboStepFactsOf`'s three conjuncts, `app`'s element and `hres`
    are now *derived* (`BuildTransitionsStepFactsSpecs` §2–§5), and `ComboWellFormed` is the
    separate `hwf`.  What is left is `ComboReassignFacts` at each binding, whose two conjuncts are
    `WritesWhitelisted` + `AllowedClosed` (`mem_genList_map_reassignState`) and

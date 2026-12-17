@@ -32,9 +32,11 @@ the assembly of (2)+(3) at the assignment `mkPath l0 ch` (the one `EnumSound` pr
   output path *is* the assignment's offset-`0` path, so those inputs need no model assignment) and
   `comboStepFactsOf_of_pairs` — the same step with those inputs taken per binding;
 * §6 `ComboReassignFacts` — the *reduced* form of that residue, and the one `hstep` now takes
-  (`∀ p ∈ l0, ComboReassignFacts … p`; no pair list, no `ComboPairs`): the binding's whitelist is
-  closed under the write map, and the model image of a reassigned path is the model's write
-  application.  `comboBindingFacts_of_reassign` shows that the four facts of §5 follow from these
+  (`∀ p ∈ l0, p.1.val = 0 → ComboReassignFacts … p`; no pair list, no `ComboPairs`): the binding's
+  whitelist is closed under the write map, and the model image of a reassigned path is the model's
+  write application.  The `p.1.val = 0` is not an accident — the step reads the pair at offset `0`
+  only, and elsewhere the write map's states (which are the *output* side's) need not be in that
+  position's whitelist.  `comboBindingFacts_of_reassign` shows that the four facts of §5 follow from these
   two *plus the site's standing `hvalid`/`hH`/`hV`* — so `Covers`, `Indexed` and `WF r` are not
   needed at all;
 * §7 `comboReassignFacts_of_analysis` — both conjuncts of `ComboReassignFacts` have producers in the
@@ -301,11 +303,13 @@ fact about *one whitelisted path of one binding*, and all three of their produce
 transfers `ComboOutputFacts` *down* to the per-binding predicate `ComboBindingFacts`, and §6 then
 reduces *that* to `ComboReassignFacts` — the form `hstep` asks for:
 
-    ∀ p ∈ l0, ComboReassignFacts pw tapes P all_tape_nos overlaps ast p
+    ∀ p ∈ l0, p.1.val = 0 → ComboReassignFacts pw tapes P all_tape_nos overlaps ast p
 
 — no pair list, no `ComboPairs`, no `mkPath`, no `Covers`/`Indexed`/`WF` (the pair at offset `0` is
 reconstructed with `hzero`, and its id is `g` of the binding's chosen path, so `revLookupRes`'s hit
-is that path).
+is that path).  The offset condition is what the use site needs and no more: `ComboOutputFacts` is
+about the pair at offset `0`, so the residue is *not* claimed at the other bindings, where the write
+map's states (the output side's) need not be in that position's whitelist.
 -/
 
 /-- **The code's output-path facts at one whitelisted path of one binding.**  At every path `v` of
@@ -354,7 +358,8 @@ theorem comboOutputFacts_of_binding {r : RemapC} {pw : WriteMap} {tapes : TapeOr
     (hch : ∀ p ∈ l0, ch p ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []))
     (hzero : (0 : Pos) ∈ offsetsOf P)
     (hps : ps = l0.map (fun p => (p.1, g (ch p))))
-    (hbind : ∀ p ∈ l0, ComboBindingFacts r pw tapes P all_tape_nos overlaps ast p) :
+    (hbind : ∀ p ∈ l0, p.1.val = 0 →
+      ComboBindingFacts r pw tapes P all_tape_nos overlaps ast p) :
     ComboOutputFacts r pw tapes P ps := by
   obtain ⟨p0, hp0, hp0v⟩ := List.mem_map.mp (by rw [← hkeys]; exact hzero)
   have hgen : ch p0 ∈ genList p0.2 overlaps ast all_tape_nos.val [] := by
@@ -366,7 +371,7 @@ theorem comboOutputFacts_of_binding {r : RemapC} {pw : WriteMap} {tapes : TapeOr
     (p := p0) hgen
   have hmem : v0.val ∈ insertAll eqL [] (genList p0.2 overlaps ast all_tape_nos.val []) := by
     rw [hv0]; exact hch p0 hp0
-  obtain ⟨u, href, hHout, hVout, hbridge⟩ := hbind p0 hp0 v0 hmem
+  obtain ⟨u, href, hHout, hVout, hbridge⟩ := hbind p0 hp0 hp0v v0 hmem
   have hsp : AutomataBuilder.ComboLeafSpecs.revLookupRes r (g (ch p0)) = .Ok (some v0) :=
     AutomataBuilder.RemapInvariants.revLookupRes_of_remapRes hwr
       (hH p0 hp0 v0 hmem) (hV p0 hp0 v0 hmem)
@@ -581,14 +586,16 @@ theorem comboStepFactsOf_of_pairs {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     (hden : ts.val.map (fun tm => (tm.position.val, ((0 : TapeNo), tm.state.val))) =
       (offsetsOf P).map (fun o => (o, ((0 : TapeNo),
         idOf (absR r) (AutomataBuilder.CompileTapesEnumeration.mkPath l0 ch o)))))
-    (hstep : ∀ p ∈ l0, ComboReassignFacts pw tapes P all_tape_nos overlaps ast p) :
+    (hstep : ∀ p ∈ l0, p.1.val = 0 →
+      ComboReassignFacts pw tapes P all_tape_nos overlaps ast p) :
     ComboStepFactsOf r rep pw (absR r) tapes P ts
       (AutomataBuilder.CompileTapesEnumeration.mkPath l0 ch) := by
   have hkey : (l0.map (fun p => p.1.val)).Nodup := by
     rw [← hkeys]; exact nodup_eraseDups _
-  have hbind : ∀ p ∈ l0, ComboBindingFacts r pw tapes P all_tape_nos overlaps ast p :=
-    fun p hp => comboBindingFacts_of_reassign (fun v hv => hvalid p hp v hv)
-      (fun v hv => hH p hp v hv) (fun v hv => hV p hp v hv) (hstep p hp)
+  have hbind : ∀ p ∈ l0, p.1.val = 0 →
+      ComboBindingFacts r pw tapes P all_tape_nos overlaps ast p :=
+    fun p hp hp0 => comboBindingFacts_of_reassign (fun v hv => hvalid p hp v hv)
+      (fun v hv => hH p hp v hv) (fun v hv => hV p hp v hv) (hstep p hp hp0)
   have hpairs : ComboPairs all_tape_nos overlaps ast g l0 ps := by
     rw [hps]
     exact AutomataBuilder.CompileTapesEnumeration.comboPairs_map all_tape_nos overlaps ast g l0
@@ -602,7 +609,7 @@ theorem comboStepFactsOf_of_pairs {r : RemapC} {rep : RepIdx} {pw : WriteMap}
 
 /-! ## §6 What is left of `hstep`
 
-`ComboReassignFacts` is the residue `hstep` takes:
+`ComboReassignFacts` is the residue `hstep` takes, at the binding at offset `0`:
 
     (∀ v ∈ whitelist p, (reassignedPath (deref v) pw).val ∈ whitelist p)
   ∧ (∀ v ∈ whitelist p, pathOfVec (reassignedPath (deref v) pw)

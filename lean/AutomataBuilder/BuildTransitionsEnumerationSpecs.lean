@@ -234,9 +234,10 @@ theorem enumSound_enumAsg {P : AutomataBuilder.SingleTapeCompilation.MProduct}
 premises over an abstract `asg`.  Both are now facts about `enumAsg` (§2, §3), so the only thing the
 caller still supplies about the enumeration is the whitelist's **consistency** with the product's
 terms (`hcons`).  Everything else is as in §4 there — `hnd`/`hinj` free (§1 of the previous
-module), `ρ = absB rr`, and `hstep` stated *per binding* (`ComboReassignFacts`: the binding's
-whitelist is closed under the write map and the model image of a reassigned path is the model's
-write application — no model assignment, no pair list, no `Covers`/`Indexed`/`WF` in it), which is
+module), `ρ = absB rr`, and `hstep` stated *per binding*, conditioned on the binding being at
+offset `0` (`ComboReassignFacts`: that binding's whitelist is closed under the write map and the model
+image of a reassigned path is the model's write application — no model assignment, no pair list, no
+`Covers`/`Indexed`/`WF` in it), which is
 what `BuildTransitionsStepFactsSpecs` §5–§6 turn into `ComboStepFactsOf` at both use sites. -/
 
 theorem productFill_of_enumeration
@@ -292,7 +293,7 @@ theorem productFill_of_enumeration
           (combinations (((alloc.vec.Vec.deref pvc).val.take k).map (fun s => s.val))).length
             ≤ Std.Usize.max) →
        ((alloc.vec.Vec.deref pvc).val.map (fun s => s.val)).length + 1 ≤ Std.Usize.max →
-       (∀ p ∈ (wmb (back vm)).entries,
+       (∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
           AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts pw tapes
             (AutomataBuilder.CompileTapesBridge.toMProduct P writes) all_tape_nos overlaps ast
             p) →
