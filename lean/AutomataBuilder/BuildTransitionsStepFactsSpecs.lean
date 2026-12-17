@@ -40,8 +40,13 @@ the assembly of (2)+(3) at the assignment `mkPath l0 ch` (the one `EnumSound` pr
   two *plus the site's standing `hvalid`/`hH`/`hV`* — so `Covers`, `Indexed` and `WF r` are not
   needed at all;
 * §7 `comboReassignFacts_of_analysis` — both conjuncts of `ComboReassignFacts` have producers in the
-  tree (`WritesWhitelisted` + `AllowedClosed` for the closure, `genList_tape_no_val_eq` + `hpw`
-  for the bridge), so the residue is four named code facts per binding.
+  tree (`WritesWhitelisted` + `AllowedClosed` for the closure, `genList_tape_no_val_eq` +
+  `WriteTableAgrees` for the bridge), so the residue is four named code facts.  At the top-level
+  theorems (`BuildTransitionsDenotationSpecs.productFill_of_denotation`,
+  `BuildTransitionsEnumerationSpecs.productFill_of_enumeration`) it is stated in exactly that form
+  — `htapes`, `AllowedClosed overlaps ast pw`, and `WritesWhitelisted p.2 pw` /
+  `WriteTableAgrees … p.2` at the bindings at offset `0` — and `ComboReassignFacts` is a
+  definition those statements no longer mention.
 
 Sections:
 
@@ -666,10 +671,31 @@ binding is not a bespoke statement at all:
   halves of "the write map's cells are whitelisted and the overlap test is preserved by them"
   (`WritesWhitelisted`, `AllowedClosed` — the latter from `StatesClosed` + `OverlapClosed`);
 * the **bridge** is `OutputPathGlue.pathOfVec_reassignedPath_eq_applyWritesToPath`, whose inputs are
-  the tape order (`GenListPaths.genList_tape_no_val_eq`) and the value-level `hpw`
-  (`WritesBound`'s "the write map holds the product's writes" half — `WritesOk`'s `cpw = pw`, the
-  one residue this section does not discharge).
+  the tape order (`GenListPaths.genList_tape_no_val_eq`) and `WriteTableAgrees` — the value-level
+  "the write table holds the product's writes" (`WritesBound`'s second half, `WritesOk`'s `cpw = pw`
+  read at `pw`'s contents; the one residue this section does not discharge).
 -/
+
+/-- **The write table holds the product's writes** — the one residue of `ComboReassignFacts` that
+is about the *trie* rather than about the overlap analysis.  At a whitelisted path `v` of the
+binding `mtsm` and one of its states `s`, the write table maps `s`'s tape to a state that agrees
+with the product's writes where they are defined, and the fallback (a tape the product does not
+write) is the state the model reads there, i.e. `s`'s own cell state.
+
+This is the value-level form of `WritesOk`'s `cpw = pw` half: `pw` is the table
+`ProductWritesMap::get` returned, so its agreement with `P.writes` is the trie's coherence (a
+preexisting product matching this combination must write what this product writes) — not a fact
+about `_apply_matching_product_writes`. -/
+noncomputable def WriteTableAgrees (pw : WriteMap) (tapes : TapeOrder) (P : MProduct)
+    (all_tape_nos : Slice Std.U16) (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (mtsm : MTSM) : Prop :=
+  ∀ v : MStateVec,
+    v.val ∈ insertAll eqL [] (genList mtsm overlaps ast all_tape_nos.val []) →
+    ∀ s ∈ (alloc.vec.Vec.deref v).val, ∃ w : Std.U32,
+      AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 s.tape_no pw.entries
+        = some w ∧
+      w.val = (writeOf P.writes s.tape_no.val).getD
+        (lookupPath tapes (pathOfVec v) s.tape_no.val)
 
 /-- **The binding's whitelist is closed under the writes.** -/
 theorem mem_whitelist_reassigned {pw : WriteMap}
@@ -696,18 +722,12 @@ theorem mem_whitelist_reassigned {pw : WriteMap}
   exact (AutomataBuilder.EntryTermsValueSpecs.insertAll_mem_iff
     eqL AutomataBuilder.EntryTermsValueSpecs.eqL_iff [] _ _).mpr (Or.inr hmap)
 
-/-- **The bridge at one path**, from the tape order and the value-level `hpw`. -/
+/-- **The bridge at one path**, from the tape order and `WriteTableAgrees`. -/
 theorem pathOfVec_reassigned_eq_applyWrites {pw : WriteMap} {tapes : TapeOrder} {P : MProduct}
     {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
     {p : Std.I64 × MTSM}
-    (htapes : all_tape_nos.val.map (fun u => u.val) = tapes)
-    (hpw : ∀ v : MStateVec,
-      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
-      ∀ s ∈ (alloc.vec.Vec.deref v).val, ∃ w : Std.U32,
-        AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 s.tape_no pw.entries
-          = some w ∧
-        w.val = (writeOf P.writes s.tape_no.val).getD
-          (lookupPath tapes (pathOfVec v) s.tape_no.val))
+    (htapes : tapes = all_tape_nos.val.map (fun u => u.val))
+    (hpw : WriteTableAgrees pw tapes P all_tape_nos overlaps ast p.2)
     {v : MStateVec}
     (hv : v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val [])) :
     pathOfVec (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw)
@@ -721,7 +741,7 @@ theorem pathOfVec_reassigned_eq_applyWrites {pw : WriteMap} {tapes : TapeOrder} 
     (hpw v hv)
   rw [AutomataBuilder.RemapCodeGlue.deref_val,
     AutomataBuilder.GenListPaths.genList_tape_no_val_eq p.2 overlaps ast all_tape_nos.val [] hgen]
-  simpa using htapes
+  simpa using htapes.symm
 
 /-- **`ComboReassignFacts` from the analysis' four facts.**  `hstep`'s per-binding residue is thus
 `WritesWhitelisted p.2 pw`, `AllowedClosed overlaps ast pw` (i.e. `StatesClosed` + `OverlapClosed`),
@@ -732,14 +752,8 @@ theorem comboReassignFacts_of_analysis {pw : WriteMap} {tapes : TapeOrder} {P : 
     {p : Std.I64 × MTSM}
     (hw : AutomataBuilder.OutputPathGlue.WritesWhitelisted p.2 pw)
     (ha : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw)
-    (htapes : all_tape_nos.val.map (fun u => u.val) = tapes)
-    (hpw : ∀ v : MStateVec,
-      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
-      ∀ s ∈ (alloc.vec.Vec.deref v).val, ∃ w : Std.U32,
-        AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 s.tape_no pw.entries
-          = some w ∧
-        w.val = (writeOf P.writes s.tape_no.val).getD
-          (lookupPath tapes (pathOfVec v) s.tape_no.val)) :
+    (htapes : tapes = all_tape_nos.val.map (fun u => u.val))
+    (hpw : WriteTableAgrees pw tapes P all_tape_nos overlaps ast p.2) :
     ComboReassignFacts pw tapes P all_tape_nos overlaps ast p :=
   ⟨fun _ hv => mem_whitelist_reassigned hw ha hv,
    fun _ hv => pathOfVec_reassigned_eq_applyWrites htapes hpw hv⟩

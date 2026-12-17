@@ -20,6 +20,7 @@ with `l = specific_combos.val`, `l0` the offset map's entries.  This module prod
 | `hkeys` | `TransitionProductKeys.keys_eq_offsetsOf` (`loop0_keys`) + `loop1`'s merge keeping the keys (`loop1_keys`, via `values_mut_keys`) |
 | `hcombos` | `CompileTapesCombos.cartesian_product_eq` (`hcontents`) + `ComboEnumerationAppSpecs.combos_of_contents` |
 | `hzero` (`0 ∈ offsetsOf P`) | the code's own `contains_key … 0` check (`zero_mem_offsetsOf`), which the `else` branch turns into an error |
+| `m1.entries = ts.foldl insertAt []` | `TransitionProductSpecs.build_transitions_for_product_loop0_spec` (`loop0_contents`) — `hcons_of_prelude`'s `h0` |
 
 so the prelude's remaining obligation is exactly "`compile_tapes` calls these four functions with
 these arguments" — a `let`-by-`let` unfold, no mathematics.
@@ -29,7 +30,8 @@ Sections:
 §1  the `values_mut` write-back keeps the key list (`zipWith_keys`, `values_mut_keys`);
 §2  `loop1`'s continuation produces as many values as it consumed (`loop1_values_length`), and
     hence does not touch the offset map's keys (`loop1_keys`);
-§3  `loop0`'s and `loop2`'s value forms, read off their `dspec`s (`loop0_keys`, `loop2_contents`);
+§3  `loop0`'s and `loop2`'s value forms, read off their `dspec`s (`loop0_keys`, `loop0_contents`,
+    `loop2_contents` — the first two from the call equation the prelude hands out);
 §3b `hzero` from the code's offset-`0` check (`zero_mem_offsetsOf`);
 §4  the assembled prelude (`prelude_value_facts`).
 -/
@@ -177,6 +179,31 @@ theorem loop0_keys (P : automata.terms_multitape.MultiTapeProduct)
   have hspec := AutomataBuilder.TransitionProductKeys.keys_eq_offsetsOf P writes iter m hm hiter
   rw [h] at hspec
   exact (Std.WP.dspec_ok res).mp hspec
+
+/-- **`loop0`'s contents, from the prelude's own call**: the map is the fold of `insertAt` over the
+product's terms, starting from the empty map.  This is the `h0` of
+`BuildTransitionsConsistencySpecs.hcons_of_prelude`, read off the call equation
+`build_transitions_for_product_loop0 ⟨P._terms.deref, 0#usize⟩ { entries := [] } = Result.ok m1`
+that the prelude hands out (both the empty map and the iterator at `0` are the code's own). -/
+theorem loop0_contents {P : automata.terms_multitape.MultiTapeProduct} {m1 : OffsetMap}
+    (hloop0 : automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop0
+        (⟨P._terms.deref, 0#usize⟩ : core.slice.iter.Iter
+          automata.terms_multitape.MultiTapeTerm) { entries := [] }
+      = Result.ok m1) :
+    m1.entries = P._terms.val.foldl AutomataBuilder.TransitionProductSpecs.insertAt [] := by
+  have hspec := AutomataBuilder.TransitionProductSpecs.build_transitions_for_product_loop0_spec
+    (⟨P._terms.deref, 0#usize⟩ : core.slice.iter.Iter
+      automata.terms_multitape.MultiTapeTerm)
+    ({ entries := [] } : OffsetMap)
+  rw [hloop0] at hspec
+  have h := (Std.WP.dspec_ok m1).mp hspec
+  rw [h]
+  have hrem : AutomataBuilder.LoopSpecs.remaining
+      (⟨P._terms.deref, 0#usize⟩ : core.slice.iter.Iter
+        automata.terms_multitape.MultiTapeTerm) = P._terms.val := by
+    rw [AutomataBuilder.CompileTapesCombos.remaining_zero,
+      AutomataBuilder.CompileTapesCombos.deref_val]
+  rw [hrem]
 
 /-- **`loop2`'s value: one term list per offset binding**, appended to the accumulator. -/
 theorem loop2_contents (all_tape_nos : Slice Std.U16)

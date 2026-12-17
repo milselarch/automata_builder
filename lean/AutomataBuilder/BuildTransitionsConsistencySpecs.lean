@@ -1,6 +1,12 @@
 /-
-**The whitelist's consistency with the product's terms** — the last residue about the
-enumeration (`BuildTransitionsEnumerationSpecs` §5, `hcons`).
+**The whitelist's consistency with the product's terms** — `hcons`, the residue
+`BuildTransitionsEnumerationSpecs` used to carry.
+
+This module sits *below* `BuildTransitionsEnumerationSpecs` in the import graph (it imports only
+`CompileTapesEnumeration`, `WhitelistContentSpecs`, `ComboPreludeSpecs` and
+`TapeOverlapsSetNodupSpecs`), so that module can discharge `hcons` with `hcons_of_prelude` inside
+the `∃`-body where the prelude's own call equations are in scope — the statement of
+`productFill_of_enumeration` no longer mentions `hcons` at all.
 
 `hcons` says: for every choice of one whitelisted code path per binding of the offset map, and
 every term `t` of the product, the path chosen at `t`'s offset reads `t`'s state at `t`'s tape.
@@ -29,7 +35,7 @@ which is what this module proves, in the two parts the enumeration's own loops s
   assignment), and every term's tape is one of `all_tape_nos` (`TapesCovered` — the overlap
   analysis is built from the products, so every tape the product reads is enumerated).
 -/
-import AutomataBuilder.BuildTransitionsEnumerationSpecs
+import AutomataBuilder.CompileTapesEnumeration
 import AutomataBuilder.WhitelistContentSpecs
 import AutomataBuilder.ComboPreludeSpecs
 import AutomataBuilder.TapeOverlapsSetNodupSpecs

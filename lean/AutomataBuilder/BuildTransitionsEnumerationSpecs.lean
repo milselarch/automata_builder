@@ -1,8 +1,11 @@
 /-
 **The enumeration *defined***: the model's assignment list is the code's own enumeration of the
 offset map's bindings, read into `StatePath`s — so `EnumSound`/`EnumComplete`
-(`BuildTransitionsDenotationSpecs` §3) become a definition plus a coverage lemma, and the only
-surviving residue of the two is the whitelist's *consistency* with the product's terms.
+(`BuildTransitionsDenotationSpecs` §3) become a definition plus a coverage lemma, and the
+whitelist's *consistency* with the product's terms (`hcons`) is *proved* in the body of §4
+(`BuildTransitionsConsistencySpecs.hcons_of_prelude`, which is why that module sits below this
+one): what the caller supplies is its three inputs — the tape order, `TapesCovered`,
+`TermsConsistent`.
 
 `BuildTransitionsDenotationSpecs` reduced the product's `ProductFill` to two statements about
 `l0 = (wmb (back vm)).entries` and its per-binding whitelist
@@ -27,19 +30,21 @@ when the list is `l0.map ch`, `mkPathOf_eq_mkPath`).  Then
   `mkPathOf_eq_mkPath` — also no content;
 * `EnumSound`'s consistency half is *content*: that every whitelisted path agrees with `P`'s terms
   at its offset.  It is the statement that `loop0`'s states map holds `P`'s own states and the
-  overlap merge adds none other — a per-binding statement about `MultiTapeStatesMap`'s contents,
-  which is `hsound`'s only remaining input.
+  overlap merge adds none other — a per-binding statement about `MultiTapeStatesMap`'s contents.
+  It is `hcons`, and §4 proves it (`hcons_of_prelude`) rather than assuming it.
 
 Sections:
 
 §1  `mkPathOf` and the definition of `enumAsg`;
 §2  the coverage lemma (`exists_choice_of_mem_enumAsg`) and `EnumComplete` for `enumAsg`;
-§3  `EnumSound` for `enumAsg`, given the consistency residue;
-§4  `productFill_of_enumeration` — the product's `ProductFill` with `asg` *defined* and the two
-    enumeration residues gone;
+§3  `EnumSound` for `enumAsg`, given the consistency statement `hcons`;
+§4  `productFill_of_enumeration` — the product's `ProductFill` with `asg` *defined*, the two
+    enumeration residues gone, `hcons` derived (`hcons_of_prelude`) and `hstep` stated as the four
+    named analysis facts of `BuildTransitionsStepFactsSpecs` §7;
 §5  what is left.
 -/
 import AutomataBuilder.BuildTransitionsDenotationSpecs
+import AutomataBuilder.BuildTransitionsConsistencySpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -50,7 +55,7 @@ open AutomataBuilder.CompileTapesCombos
 open AutomataBuilder.SingleTapeCompilation
 open AutomataBuilder.BuildTransitionsDenotationSpecs
 open AutomataBuilder.CompileTapesEnumeration (pathOfList mkPath mkPath_at_mem mkPath_cons)
-open AutomataBuilder.BuildTransitionsProductSpecs (ComboStepFactsOf ComboOutputFacts)
+open AutomataBuilder.BuildTransitionsProductSpecs (ComboStepFactsOf)
 
 namespace AutomataBuilder.BuildTransitionsEnumerationSpecs
 
@@ -293,16 +298,16 @@ theorem productFill_of_enumeration
           (combinations (((alloc.vec.Vec.deref pvc).val.take k).map (fun s => s.val))).length
             ≤ Std.Usize.max) →
        ((alloc.vec.Vec.deref pvc).val.map (fun s => s.val)).length + 1 ≤ Std.Usize.max →
-       (∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
-          AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts pw tapes
+       (htapes : tapes = all_tape_nos.val.map (fun u => u.val)) →
+       (hallowed : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw) →
+       (hww : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
+          AutomataBuilder.OutputPathGlue.WritesWhitelisted p.2 pw) →
+       (hwp : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
+          AutomataBuilder.BuildTransitionsStepFactsSpecs.WriteTableAgrees pw tapes
             (AutomataBuilder.CompileTapesBridge.toMProduct P writes) all_tape_nos overlaps ast
-            p) →
-       (∀ ch : Std.I64 × MTSM → List MState,
-          (∀ p ∈ (wmb (back vm)).entries, ch p ∈ wlOf overlaps ast all_tape_nos p) →
-          (AutomataBuilder.CompileTapesBridge.toMProduct P writes).terms.all
-            (fun t => decide
-              (lookupPath tapes (mkPath ((wmb (back vm)).entries) ch t.offset) t.tape
-                = t.state)) = true) →
+            p.2) →
+       (AutomataBuilder.BuildTransitionsConsistencySpecs.TapesCovered tapes P._terms.val) →
+       (AutomataBuilder.BuildTransitionsConsistencySpecs.TermsConsistent P._terms.val) →
        (∀ ts ∈ sc.val,
           AutomataBuilder.CompileTapesRefinement.RemapTermsBounded rr
             (alloc.vec.Vec.deref ts)) →
@@ -327,7 +332,33 @@ theorem productFill_of_enumeration
     AutomataBuilder.BuildTransitionsProductSpecs.build_transitions_for_product_prelude
       all_tape_nos asts overlaps rr pre pwm rep P writes ast f g hf hast h
   refine ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop3, ?_⟩
-  intro hvalid hH hV hglen hlen hprod hlen2 hstep hcons hrm hrw hcap hwf htot
+  intro hvalid hH hV hglen hlen hprod hlen2 htapes hallowed hww hwp hcovered hconf
+    hrm hrw hcap hwf htot
+  -- the step's residue, at the analysis' own facts (`comboReassignFacts_of_analysis`)
+  have hstep : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
+      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts pw tapes
+        (AutomataBuilder.CompileTapesBridge.toMProduct P writes) all_tape_nos overlaps ast p :=
+    fun p hp hp0 =>
+      AutomataBuilder.BuildTransitionsStepFactsSpecs.comboReassignFacts_of_analysis
+        (hww p hp hp0) hallowed htapes (hwp p hp hp0)
+  -- the whitelist's consistency is a theorem (`hcons_of_prelude`), not a hypothesis: its inputs
+  -- are the prelude's own call equations plus the three facts about the product
+  have hcons : ∀ ch : Std.I64 × MTSM → List MState,
+      (∀ p ∈ (wmb (back vm)).entries, ch p ∈ wlOf overlaps ast all_tape_nos p) →
+      (AutomataBuilder.CompileTapesBridge.toMProduct P writes).terms.all
+        (fun t => decide
+          (lookupPath tapes (mkPath ((wmb (back vm)).entries) ch t.offset) t.tape
+            = t.state)) = true := by
+    refine AutomataBuilder.BuildTransitionsConsistencySpecs.hcons_of_prelude
+      (P := AutomataBuilder.CompileTapesBridge.toMProduct P writes) (tapes := tapes)
+      (all_tape_nos := all_tape_nos) (overlaps := overlaps) (ast := ast) (asts := asts)
+      (ts := P._terms.val) (m1 := m1) (vmut := vmut) (wmb := wmb) (vm := vm)
+      (back := back) (l0 := (wmb (back vm)).entries)
+      (AutomataBuilder.CompileTapesBridge.toMProduct_terms P writes)
+      (AutomataBuilder.ComboPreludeSpecs.loop0_contents hloop0) hvm hloop1 rfl htapes
+      hcovered hconf ?_
+    rw [AutomataBuilder.TransitionProductKeys.foldl_insertAt_keys_nil]
+    exact AutomataBuilder.SingleTapeCompilation.nodup_eraseDups _
   obtain ⟨hseqs, hkeys, hzero, hcombos⟩ := hcond hvalid hglen hlen hprod hlen2
   have hcombos' : sc.val.map (fun ts => (alloc.vec.Vec.deref ts).val) =
       combinations (pvc.val.map (fun x => x.val)) := by
@@ -404,14 +435,15 @@ theorem productFill_of_enumeration
 
 /-! ## §5 What is left
 
-`hcons` is now the *only* residue about the enumeration.  In full it says: for every choice of
-one whitelisted code path per binding, and every product term `t`, the path of the binding at
+Nothing is left of the enumeration: `hcons` is *proved* in §4.  Its content was: for every choice
+of one whitelisted code path per binding, and every product term `t`, the path of the binding at
 `t.offset` reads `t.state` at tape `t.tape` — i.e., unwound through `mkPath_at_mem`/`pathOfList`,
 
     ∀ p ∈ l0, ∀ sp ∈ wlOf p, ∀ t ∈ P.terms, t.offset = p.1.val →
       lookupPath tapes (pathOfList sp) t.tape = t.state,
 
-a statement about `MultiTapeStatesMap`'s *contents*, in two parts:
+a statement about `MultiTapeStatesMap`'s *contents*, in two parts (both discharged in
+`BuildTransitionsConsistencySpecs`):
 
 1. **the states map holds only the product's states**: `cellStates p.2 tn`'s members are the states
    of `P`'s terms with that `(offset, tape)` — `loop0` only inserts `P`'s own terms
@@ -423,12 +455,16 @@ a statement about `MultiTapeStatesMap`'s *contents*, in two parts:
    (`GenListPaths.genList_tape_no_val_eq`, `SingleTapeCompilation.lookupPath_encodePath`).
 
 Neither part is structural, and neither is about the enumeration: they are about the *analysis'*
-output at one offset.  The rest of the residue list is unchanged from
-`BuildTransitionsDenotationSpecs` §5, except that `hstep` is now the *code-side* bundle
-`BuildTransitionsStepFactsSpecs.ComboReassignFacts`, whose two conjuncts at each binding are
-`WritesWhitelisted` + `AllowedClosed` for the whitelist's closure, and `genList_tape_no_val_eq` +
-`WritesBound`'s value half for the bridge — `comboReassignFacts_of_analysis`): `hstep`,
-`RemapTermsBounded`, `WritesOk`, `ComboWellFormed`, `ComboStepTotal`, and the four `usize` bounds.
+output at one offset, and the price of proving them is the three inputs `hcons_of_prelude` takes
+besides the prelude's own call equations — the tape order (`htapes`), `TapesCovered` (every term's
+tape is enumerated, so `lookupPath` does not fall off the path) and `TermsConsistent` (a product
+does not demand two states at one `(offset, tape)`).
+
+The rest of the residue list is that of `BuildTransitionsDenotationSpecs` §5, with `hstep` stated
+in the *named* form of `BuildTransitionsStepFactsSpecs` §7 (`htapes`, `AllowedClosed
+overlaps ast pw`, and `WritesWhitelisted p.2 pw` / `WriteTableAgrees … p.2` at the bindings at
+offset `0`): those four, `EnumSound`, `EnumComplete`, `RemapTermsBounded`, `WritesOk`,
+`ComboWellFormed`, `ComboStepTotal`, and the four `usize` bounds.
 -/
 
 end AutomataBuilder.BuildTransitionsEnumerationSpecs
