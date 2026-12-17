@@ -684,7 +684,7 @@ over an arbitrary model remap `ρ`.  This section restates it with
   denotation provable at all (`idOf_mkPath`);
 * `hsound`/`hcomplete` **replaced** by the two `l0`-statements of §3 (`EnumSound`, `EnumComplete`)
   together with the step's residue in the *named* form of `BuildTransitionsStepFactsSpecs` §7 —
-  `htapes`, `AllowedClosed overlaps ast pw`, and `WritesWhitelisted p.2 pw` /
+  `htapes`, `tapes.Nodup`, `AllowedClosed overlaps ast pw`, and `WritesWhitelisted p.2 pw` /
   `WriteTableAgrees … p.2` at the bindings at offset `0` (each of which has a producer in the
   analysis; `comboReassignFacts_of_analysis` assembles them into the `ComboReassignFacts` this
   theorem then feeds to `hsound_of_enum`/`hcomplete_of_enum`, which the statement no longer
@@ -752,6 +752,7 @@ theorem productFill_of_denotation
             ≤ Std.Usize.max) →
        ((alloc.vec.Vec.deref pvc).val.map (fun s => s.val)).length + 1 ≤ Std.Usize.max →
        (htapes : tapes = all_tape_nos.val.map (fun u => u.val)) →
+       (hnodup : tapes.Nodup) →
        (hallowed : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw) →
        (hww : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
           AutomataBuilder.OutputPathGlue.WritesWhitelisted p.2 pw) →
@@ -787,7 +788,7 @@ theorem productFill_of_denotation
     AutomataBuilder.BuildTransitionsProductSpecs.build_transitions_for_product_prelude
       all_tape_nos asts overlaps rr pre pwm rep P writes ast f g hf hast h
   refine ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop3, ?_⟩
-  intro hvalid hH hV hglen hlen hprod hlen2 htapes hallowed hww hwp hsoundE hcompleteE
+  intro hvalid hH hV hglen hlen hprod hlen2 htapes hnodup hallowed hww hwp hsoundE hcompleteE
     hrm hrw hcap hwf htot
   -- the step's residue, at the analysis' own facts (`comboReassignFacts_of_analysis`)
   have hstep : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
@@ -795,7 +796,7 @@ theorem productFill_of_denotation
         (AutomataBuilder.CompileTapesBridge.toMProduct P writes) all_tape_nos overlaps ast p :=
     fun p hp hp0 =>
       AutomataBuilder.BuildTransitionsStepFactsSpecs.comboReassignFacts_of_analysis
-        (hww p hp hp0) hallowed htapes (hwp p hp hp0)
+        (hww p hp hp0) hallowed htapes hnodup (hwp p hp hp0)
   obtain ⟨hseqs, hkeys, hzero, hcombos⟩ := hcond hvalid hglen hlen hprod hlen2
   have hcombos' : sc.val.map (fun ts => (alloc.vec.Vec.deref ts).val) =
       combinations (pvc.val.map (fun x => x.val)) := by

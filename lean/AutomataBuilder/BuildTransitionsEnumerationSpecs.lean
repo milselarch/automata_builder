@@ -299,6 +299,7 @@ theorem productFill_of_enumeration
             ≤ Std.Usize.max) →
        ((alloc.vec.Vec.deref pvc).val.map (fun s => s.val)).length + 1 ≤ Std.Usize.max →
        (htapes : tapes = all_tape_nos.val.map (fun u => u.val)) →
+       (hnodup : tapes.Nodup) →
        (hallowed : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw) →
        (hww : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
           AutomataBuilder.OutputPathGlue.WritesWhitelisted p.2 pw) →
@@ -332,7 +333,7 @@ theorem productFill_of_enumeration
     AutomataBuilder.BuildTransitionsProductSpecs.build_transitions_for_product_prelude
       all_tape_nos asts overlaps rr pre pwm rep P writes ast f g hf hast h
   refine ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop3, ?_⟩
-  intro hvalid hH hV hglen hlen hprod hlen2 htapes hallowed hww hwp hcovered hconf
+  intro hvalid hH hV hglen hlen hprod hlen2 htapes hnodup hallowed hww hwp hcovered hconf
     hrm hrw hcap hwf htot
   -- the step's residue, at the analysis' own facts (`comboReassignFacts_of_analysis`)
   have hstep : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
@@ -340,7 +341,7 @@ theorem productFill_of_enumeration
         (AutomataBuilder.CompileTapesBridge.toMProduct P writes) all_tape_nos overlaps ast p :=
     fun p hp hp0 =>
       AutomataBuilder.BuildTransitionsStepFactsSpecs.comboReassignFacts_of_analysis
-        (hww p hp hp0) hallowed htapes (hwp p hp hp0)
+        (hww p hp hp0) hallowed htapes hnodup (hwp p hp hp0)
   -- the whitelist's consistency is a theorem (`hcons_of_prelude`), not a hypothesis: its inputs
   -- are the prelude's own call equations plus the three facts about the product
   have hcons : ∀ ch : Std.I64 × MTSM → List MState,
@@ -462,7 +463,7 @@ does not demand two states at one `(offset, tape)`).
 
 The rest of the residue list is that of `BuildTransitionsDenotationSpecs` §5, with `hstep` stated
 in the *named* form of `BuildTransitionsStepFactsSpecs` §7 (`htapes`, `AllowedClosed
-overlaps ast pw`, and `WritesWhitelisted p.2 pw` / `WriteTableAgrees … p.2` at the bindings at
+overlaps ast pw`, `tapes.Nodup`, and `WritesWhitelisted p.2 pw` / `WriteTableAgrees … p.2` at the bindings at
 offset `0`): those four, `EnumSound`, `EnumComplete`, `RemapTermsBounded`, `WritesOk`,
 `ComboWellFormed`, `ComboStepTotal`, and the four `usize` bounds.
 -/

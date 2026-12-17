@@ -41,10 +41,11 @@ the assembly of (2)+(3) at the assignment `mkPath l0 ch` (the one `EnumSound` pr
   needed at all;
 * §7 `comboReassignFacts_of_analysis` — both conjuncts of `ComboReassignFacts` have producers in the
   tree (`WritesWhitelisted` + `AllowedClosed` for the closure, `genList_tape_no_val_eq` +
-  `WriteTableAgrees` for the bridge), so the residue is four named code facts.  At the top-level
-  theorems (`BuildTransitionsDenotationSpecs.productFill_of_denotation`,
+  `lookupPath_pathOfList_of_mem` + `WriteTableAgrees` for the bridge), so the residue is five named
+  code facts.  At the top-level theorems
+  (`BuildTransitionsDenotationSpecs.productFill_of_denotation`,
   `BuildTransitionsEnumerationSpecs.productFill_of_enumeration`) it is stated in exactly that form
-  — `htapes`, `AllowedClosed overlaps ast pw`, and `WritesWhitelisted p.2 pw` /
+  — `htapes`, `tapes.Nodup`, `AllowedClosed overlaps ast pw`, and `WritesWhitelisted p.2 pw` /
   `WriteTableAgrees … p.2` at the bindings at offset `0` — and `ComboReassignFacts` is a
   definition those statements no longer mention.
 
@@ -670,17 +671,28 @@ binding is not a bespoke statement at all:
 * the **closure** is `OutputPathGlue.mem_genList_map_reassignState`, whose inputs are the two
   halves of "the write map's cells are whitelisted and the overlap test is preserved by them"
   (`WritesWhitelisted`, `AllowedClosed` — the latter from `StatesClosed` + `OverlapClosed`);
-* the **bridge** is `OutputPathGlue.pathOfVec_reassignedPath_eq_applyWritesToPath`, whose inputs are
-  the tape order (`GenListPaths.genList_tape_no_val_eq`) and `WriteTableAgrees` — the value-level
-  "the write table holds the product's writes" (`WritesBound`'s second half, `WritesOk`'s `cpw = pw`
-  read at `pw`'s contents; the one residue this section does not discharge).
+* the **bridge** is §7's own `pathOfVec_reassigned_eq_applyWrites` (the table-level twin of
+  `OutputPathGlue.pathOfVec_reassignedPath_eq_applyWritesToPath`, which asks for *totality* of the
+  table over the path's tapes and is therefore the wrong statement for a `ProductWritesMap`
+  binding), whose inputs are the tape order and its distinctness
+  (`GenListPaths.genList_tape_no_val_eq`, `tapes.Nodup` — the latter also for the model's fallback
+  read, `lookupPath_pathOfList_of_mem`) and `WriteTableAgrees` — "the write table *is* the product's
+  writes" (`WritesBound`'s second half, `WritesOk`'s `cpw = pw` read at `pw`'s contents; the one
+  residue this section does not discharge).
 -/
 
-/-- **The write table holds the product's writes** — the one residue of `ComboReassignFacts` that
-is about the *trie* rather than about the overlap analysis.  At a whitelisted path `v` of the
-binding `mtsm` and one of its states `s`, the write table maps `s`'s tape to a state that agrees
-with the product's writes where they are defined, and the fallback (a tape the product does not
-write) is the state the model reads there, i.e. `s`'s own cell state.
+/-- **The write table *is* the product's writes** — the one residue of `ComboReassignFacts` that is
+about the *trie* rather than about the overlap analysis.
+
+Stated as an agreement of *tables*, not as a value-wise existence: read at `U32.val`, `pw`'s entry
+at the tape of a whitelisted path's state *is* the product's write there — in particular there is
+no entry exactly when the product does not write that tape.  This is what the code's `reassignState` (`lookupBy`, keeping the state when
+there is no entry) and the model's `applyWritesToPath` (`writeOf … |>.getD`, likewise) actually
+compare, and it is what a `ProductWritesMap` binding can satisfy: `pw` holds the *written* tapes
+only (`ProductToStateMap.insert` inserts one `(u16, u32)` per product), so the per-state existence
+form — totality over the tapes of the path — is *false* for any product that does not write every
+tape, which is what the bridge's earlier hypothesis in
+`OutputPathGlue.pathOfVec_reassignedPath_eq_applyWritesToPath` was.
 
 This is the value-level form of `WritesOk`'s `cpw = pw` half: `pw` is the table
 `ProductWritesMap::get` returned, so its agreement with `P.writes` is the trie's coherence (a
@@ -691,11 +703,30 @@ noncomputable def WriteTableAgrees (pw : WriteMap) (tapes : TapeOrder) (P : MPro
     (mtsm : MTSM) : Prop :=
   ∀ v : MStateVec,
     v.val ∈ insertAll eqL [] (genList mtsm overlaps ast all_tape_nos.val []) →
-    ∀ s ∈ (alloc.vec.Vec.deref v).val, ∃ w : Std.U32,
-      AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 s.tape_no pw.entries
-        = some w ∧
-      w.val = (writeOf P.writes s.tape_no.val).getD
-        (lookupPath tapes (pathOfVec v) s.tape_no.val)
+    ∀ s ∈ (alloc.vec.Vec.deref v).val,
+      (AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 s.tape_no
+          pw.entries).map (fun w => w.val) = writeOf P.writes s.tape_no.val
+
+/-- **Reading a state path at one of its own tapes.**  On a path whose tape numbers are pairwise
+distinct, `lookupPath` at `s`'s tape gives `s`'s own cell state — the `lookupPath`-side counterpart
+of `pathOfList`, which the bridge below needs for the tapes the product does *not* write (there the
+model falls back to the path's own state). -/
+theorem lookupPath_pathOfList_of_mem {l : List MState} {s : MState} (hs : s ∈ l)
+    (hnodup : (l.map (fun x => x.tape_no.val)).Nodup) :
+    lookupPath (l.map (fun x => x.tape_no.val)) (pathOfList l) s.tape_no.val
+      = s.tape_cell_state.val := by
+  induction l with
+  | nil => exact absurd hs (by simp)
+  | cons a t ih =>
+    obtain ⟨ha, htape⟩ := List.nodup_cons.mp hnodup
+    rcases List.mem_cons.mp hs with rfl | hst
+    · simp [pathOfList, lookupPath]
+    · have hne : a.tape_no.val ≠ s.tape_no.val := by
+        intro heq
+        refine ha (List.mem_map.mpr ⟨s, hst, ?_⟩)
+        simpa using heq.symm
+      simp only [pathOfList, List.map_cons, lookupPath, hne, ite_false]
+      exact ih hst htape
 
 /-- **The binding's whitelist is closed under the writes.** -/
 theorem mem_whitelist_reassigned {pw : WriteMap}
@@ -722,11 +753,19 @@ theorem mem_whitelist_reassigned {pw : WriteMap}
   exact (AutomataBuilder.EntryTermsValueSpecs.insertAll_mem_iff
     eqL AutomataBuilder.EntryTermsValueSpecs.eqL_iff [] _ _).mpr (Or.inr hmap)
 
-/-- **The bridge at one path**, from the tape order and `WriteTableAgrees`. -/
+/-- **The bridge at one path**, from the tape order and `WriteTableAgrees`.  Unlike
+`OutputPathGlue.pathOfVec_reassignedPath_eq_applyWritesToPath` (whose hypothesis is a per-state
+existence, i.e. totality of the table over the path's tapes), this takes the table agreement in the
+form a `ProductWritesMap` binding can actually have: the table's entry at a tape *is* the product's
+write there (or both are absent, in which case the code and the model both keep the state).  The
+tape-order hypothesis is used twice — for the table agreement and, through
+`lookupPath_pathOfList_of_mem`, to identify the model's fallback `lookupPath` with the path's own
+state. -/
 theorem pathOfVec_reassigned_eq_applyWrites {pw : WriteMap} {tapes : TapeOrder} {P : MProduct}
     {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
     {p : Std.I64 × MTSM}
     (htapes : tapes = all_tape_nos.val.map (fun u => u.val))
+    (hnodup : tapes.Nodup)
     (hpw : WriteTableAgrees pw tapes P all_tape_nos overlaps ast p.2)
     {v : MStateVec}
     (hv : v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val [])) :
@@ -737,11 +776,45 @@ theorem pathOfVec_reassigned_eq_applyWrites {pw : WriteMap} {tapes : TapeOrder} 
       eqL AutomataBuilder.EntryTermsValueSpecs.eqL_iff [] _ v.val).mp hv with h | h
     · exact absurd h (by simp)
     · exact h
-  refine AutomataBuilder.OutputPathGlue.pathOfVec_reassignedPath_eq_applyWritesToPath ?_
-    (hpw v hv)
-  rw [AutomataBuilder.RemapCodeGlue.deref_val,
-    AutomataBuilder.GenListPaths.genList_tape_no_val_eq p.2 overlaps ast all_tape_nos.val [] hgen]
-  simpa using htapes.symm
+  have htapesv : (alloc.vec.Vec.deref v).val.map (fun s => s.tape_no.val) = tapes := by
+    rw [AutomataBuilder.RemapCodeGlue.deref_val,
+      AutomataBuilder.GenListPaths.genList_tape_no_val_eq p.2 overlaps ast all_tape_nos.val []
+        hgen]
+    simpa using htapes.symm
+  have hnodupv : ((alloc.vec.Vec.deref v).val.map (fun s => s.tape_no.val)).Nodup := by
+    rw [htapesv]; exact hnodup
+  rw [AutomataBuilder.OutputPathGlue.pathOfVec_reassignedPath, applyWritesToPath]
+  have hkey : List.map (fun tape => (writeOf P.writes tape).getD (lookupPath tapes (pathOfVec v) tape))
+        tapes
+      = List.map (fun s => (writeOf P.writes s.tape_no.val).getD
+          (lookupPath tapes (pathOfVec v) s.tape_no.val)) (alloc.vec.Vec.deref v).val := by
+    conv_lhs => enter [2]; rw [← htapesv]
+    simp only [List.map_map, Function.comp_def]
+  rw [hkey]
+  refine List.map_congr_left (fun s hs => ?_)
+  have hread : lookupPath tapes (pathOfVec v) s.tape_no.val = s.tape_cell_state.val := by
+    have hpl : pathOfVec v = pathOfList (alloc.vec.Vec.deref v).val := by
+      rw [AutomataBuilder.CompileTapesEnumeration.pathOfVec_eq,
+        AutomataBuilder.RemapCodeGlue.deref_val]
+    rw [hpl, ← htapesv]
+    exact lookupPath_pathOfList_of_mem hs hnodupv
+  have htab := hpw v hv s hs
+  cases hlook : AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 s.tape_no
+      pw.entries with
+  | some w =>
+    rw [(AutomataBuilder.OutputPathGlue.reassignState_some hlook).1]
+    have hw : writeOf P.writes s.tape_no.val = some w.val := by
+      rw [← htab, hlook]
+      rfl
+    rw [hw, hread]
+    simp
+  | none =>
+    rw [AutomataBuilder.OutputPathGlue.reassignState_none hlook]
+    have hw : writeOf P.writes s.tape_no.val = none := by
+      rw [← htab, hlook]
+      rfl
+    rw [hw, hread]
+    rfl
 
 /-- **`ComboReassignFacts` from the analysis' four facts.**  `hstep`'s per-binding residue is thus
 `WritesWhitelisted p.2 pw`, `AllowedClosed overlaps ast pw` (i.e. `StatesClosed` + `OverlapClosed`),
@@ -753,9 +826,10 @@ theorem comboReassignFacts_of_analysis {pw : WriteMap} {tapes : TapeOrder} {P : 
     (hw : AutomataBuilder.OutputPathGlue.WritesWhitelisted p.2 pw)
     (ha : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw)
     (htapes : tapes = all_tape_nos.val.map (fun u => u.val))
+    (hnodup : tapes.Nodup)
     (hpw : WriteTableAgrees pw tapes P all_tape_nos overlaps ast p.2) :
     ComboReassignFacts pw tapes P all_tape_nos overlaps ast p :=
   ⟨fun _ hv => mem_whitelist_reassigned hw ha hv,
-   fun _ hv => pathOfVec_reassigned_eq_applyWrites htapes hpw hv⟩
+   fun _ hv => pathOfVec_reassigned_eq_applyWrites htapes hnodup hpw hv⟩
 
 end AutomataBuilder.BuildTransitionsStepFactsSpecs
