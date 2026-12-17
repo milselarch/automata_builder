@@ -29,9 +29,11 @@ one-pair list are the same `if`.
 | `writeTableAgrees_of_singleton` | hence `WriteTableAgrees` at such a binding |
 | `lookupBy_all_eq` | …and the same for a table all of whose pairs are `(tn, cs)` (non-empty: duplicates of the pair do not matter, `lookupBy` takes the first hit) |
 | `writeTableAgrees_of_contents` | hence `WriteTableAgrees` from the trie's two halves: `ReverseStateEqMapContentsSpecs.reverse_state_eq_map_contents` (every pair is the output pair of a binding holding an `mpBEq`-equal product) + `…_nonempty` (no table is `[]`), together giving "all pairs are `(out.tape_no, out.tape_cell_state)`" |
+| `writeTableAgrees_of_reverse_state_eq_map` | **the residue discharged**: `WriteTableAgrees` at a binding of the map `reverse_state_eq_map` returns, from the two halves + the *uniqueness* of the output state per `mpBEq`-class product + the instantiation `P.writes = [(out.tape_no.val, out.tape_cell_state.val)]` |
 -/
 import AutomataBuilder.BuildTransitionsStepFactsSpecs
 import AutomataBuilder.ProductToStateMapContentsSpecs
+import AutomataBuilder.ReverseStateEqMapContentsSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -149,5 +151,44 @@ theorem writeTableAgrees_of_contents {pw : WriteMap} {tn : Std.U16} {cs : Std.U3
   intro v hv s hs
   rw [hwrites, writeOf_singleton]
   exact lookupBy_all_eq tn cs pw.entries hall hne s.tape_no
+
+/-- **`WriteTableAgrees` for a binding of the map `reverse_state_eq_map` returns.**
+
+The two halves of the fold (`ReverseStateEqMapContentsSpecs.reverse_state_eq_map_contents` and
+`…_nonempty`) put a binding's table in `lookupBy_all_eq`'s shape, provided the *uniqueness* of the
+output state holds: an `mpBEq`-class product is not a member of two different output states'
+expressions, so every pair the table holds is the same pair.  Together with the model-side
+instantiation `P.writes = [(out.tape_no.val, out.tape_cell_state.val)]` this is exactly the
+`WriteTableAgrees` residue of `BuildTransitionsStepFactsSpecs` §7 at such a binding. -/
+theorem writeTableAgrees_of_reverse_state_eq_map
+    {sem : indexmap.map.IndexMap automata.terms_multitape.MultiTapeState
+      automata.terms_multitape.MultiTapeExpression std.hash.random.RandomState}
+    {req : Bool} {pwm : automata.product_writes_map.ProductWritesMap}
+    (h : automata.multi_tape_automata.MultiTapeAutomata.reverse_state_eq_map sem req
+      = Result.ok (core.result.Result.Ok pwm))
+    {p : automata.terms_multitape.MultiTapeProduct}
+    {out : automata.terms_multitape.MultiTapeState}
+    (huniq : ∀ (out' : automata.terms_multitape.MultiTapeState)
+        (expr' : automata.terms_multitape.MultiTapeExpression),
+      (out', expr') ∈ sem.entries →
+      (∃ q ∈ expr'.products.deref.val, AutomataBuilder.MTProductOrdSpecs.mpBEq p q = true) →
+      out' = out)
+    {P : MProduct} {tapes : TapeOrder} {all_tape_nos : Slice Std.U16}
+    {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet} {mtsm : MTSM}
+    (hwrites : P.writes = [(out.tape_no.val, out.tape_cell_state.val)])
+    {W : WriteMap}
+    (hW : lookupBy AutomataBuilder.MTProductOrdSpecs.mpBEq p
+      pwm.prod_to_state_map.prod_to_state_map.entries = some W) :
+    AutomataBuilder.BuildTransitionsStepFactsSpecs.WriteTableAgrees W tapes P all_tape_nos
+      overlaps ast mtsm := by
+  have hne : W.entries ≠ [] :=
+    AutomataBuilder.ReverseStateEqMapContentsSpecs.reverse_state_eq_map_nonempty sem req pwm h
+      p W (by simpa using hW)
+  refine writeTableAgrees_of_contents (tn := out.tape_no) (cs := out.tape_cell_state) ?_ hne hwrites
+  intro x hx
+  obtain ⟨out', expr', hmem, hocc, hx'⟩ :=
+    AutomataBuilder.ReverseStateEqMapContentsSpecs.reverse_state_eq_map_contents sem req pwm h
+      p W (by simpa using hW) x hx
+  rw [hx', huniq out' expr' hmem hocc]
 
 end AutomataBuilder.WriteTableSingletonSpecs
