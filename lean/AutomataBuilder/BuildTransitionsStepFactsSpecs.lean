@@ -39,15 +39,16 @@ the assembly of (2)+(3) at the assignment `mkPath l0 ch` (the one `EnumSound` pr
   position's whitelist.  `comboBindingFacts_of_reassign` shows that the four facts of §5 follow from these
   two *plus the site's standing `hvalid`/`hH`/`hV`* — so `Covers`, `Indexed` and `WF r` are not
   needed at all;
-* §7 `comboReassignFacts_of_analysis` — both conjuncts of `ComboReassignFacts` have producers in the
-  tree (`WritesWhitelisted` + `AllowedClosed` for the closure, `genList_tape_no_val_eq` +
-  `lookupPath_pathOfList_of_mem` + `WriteTableAgrees` for the bridge), so the residue is five named
-  code facts.  At the top-level theorems
+* §7 `comboReassignFacts_of_analysis` — the second conjunct of `ComboReassignFacts` has a producer
+  in the tree (`genList_tape_no_val_eq` + `lookupPath_pathOfList_of_mem` + `WriteTableAgrees` for the
+  bridge); the first is the code's own output-path step (`ComboOutputRemap`, what loop3's `?`s
+  enforce).  At the top-level theorems
   (`BuildTransitionsDenotationSpecs.productFill_of_denotation`,
   `BuildTransitionsEnumerationSpecs.productFill_of_enumeration`) it is stated in exactly that form
-  — `htapes`, `tapes.Nodup`, `AllowedClosed overlaps ast pw`, and `WritesWhitelisted p.2 pw` /
+  — `hout` (the per-binding `ComboOutputRemap`), `htapes`, `tapes.Nodup`, and
   `WriteTableAgrees … p.2` at the bindings at offset `0` — and `ComboReassignFacts` is a
-  definition those statements no longer mention.
+  definition those statements no longer mention.  (Sessions 87–89 also carried
+  `WritesWhitelisted p.2 pw` here; §6 records why that form is not a fact about the code.)
 
 Sections:
 
@@ -64,6 +65,7 @@ Sections:
 import AutomataBuilder.ComboEnumerationAppSpecs
 import AutomataBuilder.CompileTapesEnumeration
 import AutomataBuilder.BuildTransitionsProductSpecs
+import AutomataBuilder.GenListSubSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -387,58 +389,141 @@ theorem comboOutputFacts_of_binding {r : RemapC} {pw : WriteMap} {tapes : TapeOr
   rw [hps]
   exact List.mem_map.mpr ⟨p0, hp0, rfl⟩
 
+/-- **The code's own step at the *output* path.**  For a binding's whitelisted path `v`, the
+write-reassigned path (`ComboAppSpecs.reassignedPath` at the combo's write table `pw`) is
+
+* accepted by the code's `remap` (`RemapInvariants` §12's `remapRes`, i.e. `MultiTapeStatePathRemap::remap`
+  with its halt/void branches), and
+* neither a `HALT` nor a `VOID` path (`ComboLeafSpecs.HaltB`/`VoidB`).
+
+This is what `_transition_for_combo`'s own `?`s discharge — `rev_lookup`, `remap` of the reassigned
+output state path, and `add_transition`'s halt/void validation all *error* rather than proceed — so
+it is the residue the loop3 spec (`CompileTapesRefinement.ComboStep`) is a statement about.
+
+It replaces, in the two top-level theorems, the whitelist closure `WritesWhitelisted p.2 pw` that
+sessions 87–89 carried (`hww`), which is **not** a fact about the code: an offset entry's per-tape
+set is the product's *input* term cells at that offset (`build_transitions_for_product`'s
+`offset_tape_states_map`), while the write at that tape is the *output* cell, so at a rewriting
+transition the written cell is not in the binding's own set (see `GenListSubSpecs`, and
+`summaries/claim2_denotation.md` §17).  What *is* true lives one level up: the write cells are
+states of the phase's map `asts` (`WhitelistContentSpecs` §7), so
+`WritesWhitelisted asts pw` + `AllowedClosed overlaps ast pw` put the reassigned path among the
+paths of `genList asts …` — exactly the set the code's remap stores
+(`BuildRemapStatePathsSpecs.build_remap_state_paths_dspec`) — and the three facts above follow.
+That route needs the sub-whitelist `hsub : cellStates p.2 tn ⊆ cellStates asts tn` of
+`GenListSubSpecs`; it is the next session's reduction of this residue. -/
+def ComboOutputRemap (r : RemapC) (pw : WriteMap) (all_tape_nos : Slice Std.U16)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (p : Std.I64 × MTSM) : Prop :=
+  ∀ v : MStateVec,
+    v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      ∃ u : Std.U32,
+        AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref
+          (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw)) = .Ok u ∧
+        AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref
+          (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw)) = false ∧
+        AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref
+          (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw)) = false
+
+/-- `insertAll eqL []` adds nothing beyond the list itself (`[]` is already a member of every
+`genList`). -/
+theorem mem_insertAll_nil_iff {l : List (List automata.terms_multitape.MultiTapeState)}
+    {v : List automata.terms_multitape.MultiTapeState} :
+    v ∈ insertAll eqL [] l ↔ v ∈ l :=
+  (AutomataBuilder.EntryTermsValueSpecs.insertAll_mem_iff eqL
+    AutomataBuilder.EntryTermsValueSpecs.eqL_iff [] _ v).trans (by simp)
+
+/-- **`ComboOutputRemap` from the phase's map** — the honest producer of §6's residue, and the
+proof that the statement is *about the code* rather than a bespoke hypothesis:
+
+* the written cells are states of the phase's map `asts` (`WritesWhitelisted asts pw`), so the
+  write-reassigned path of a path of `genList asts …` is again one of them
+  (`OutputPathGlue.mem_genList_map_reassignState`), and `AllowedClosed` is what makes the overlap
+  filter survive the reassignment;
+* that set of paths is exactly the code's remap domain
+  (`BuildRemapStatePathsSpecs.build_remap_state_paths_dspec`: `build_remap_state_paths` returns
+  `genList mtsm overlaps ast tape_nos []`), so the site's standing `remap` equation and the
+  halt/void exclusions (`hvalid`/`hH`/`hV`, here at `asts`) apply to the reassigned path;
+* the transport from the global map to the binding's is `hsub`
+  (`GenListSubSpecs.mem_insertAll_genList_mono`) — the binding's per-tape sets are sub-whitelists of
+  the phase's.
+
+So `ComboOutputRemap r pw all_tape_nos overlaps ast p` follows from `{hsub, WritesWhitelisted asts pw,
+AllowedClosed overlaps ast pw, hvalid, hH, hV}`, with no `WritesWhitelisted p.2 pw` anywhere. -/
+theorem comboOutputRemap_of_global {r : RemapC} {pw : WriteMap} {asts : MTSM}
+    {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
+    {f : MStateVec → Std.U32} {p : Std.I64 × MTSM}
+    (hsub : ∀ tn : Std.U16,
+      AutomataBuilder.BuildRemapStatePathsSpecs.cellStates p.2 tn ⊆
+        AutomataBuilder.BuildRemapStatePathsSpecs.cellStates asts tn)
+    (hw : AutomataBuilder.OutputPathGlue.WritesWhitelisted asts pw)
+    (ha : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw)
+    (hvalid : ∀ v : MStateVec,
+      v.val ∈ insertAll eqL [] (genList asts overlaps ast all_tape_nos.val []) →
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap r (alloc.vec.Vec.deref v)
+        = Result.ok (core.result.Result.Ok (f v)))
+    (hH : ∀ v : MStateVec,
+      v.val ∈ insertAll eqL [] (genList asts overlaps ast all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref v) = false)
+    (hV : ∀ v : MStateVec,
+      v.val ∈ insertAll eqL [] (genList asts overlaps ast all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref v) = false) :
+    ComboOutputRemap r pw all_tape_nos overlaps ast p := by
+  intro v hv
+  have hgen : v.val ∈ genList asts overlaps ast all_tape_nos.val [] :=
+    AutomataBuilder.GenListSubSpecs.mem_genList_mono hsub all_tape_nos.val [] (mem_insertAll_nil_iff.mp hv)
+  have hclos : (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw).val
+      ∈ genList asts overlaps ast all_tape_nos.val [] := by
+    have hmap := AutomataBuilder.OutputPathGlue.mem_genList_map_reassignState hw ha
+      all_tape_nos.val hgen
+    have hval : (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw).val
+        = v.val.map (AutomataBuilder.ComboLeafSpecs.reassignState pw) := by
+      simp only [AutomataBuilder.ComboAppSpecs.reassignedPath, alloc.vec.Vec.from_val,
+        AutomataBuilder.RemapCodeGlue.deref_val]
+    rw [hval]
+    exact hmap
+  have hmem := mem_insertAll_nil_iff.mpr hclos
+  refine ⟨f (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw),
+    AutomataBuilder.CompileTapesEnumeration.remapRes_of_remap (hvalid _ hmem), hH _ hmem, hV _ hmem⟩
+
 /-- **What the write table must give at one binding.**  Two conjuncts, both at the *list* level of
 the binding's whitelist (which is where the analysis' own predicates live):
 
-1. the whitelist is closed under the writes — reassigning one of the binding's whitelisted paths
-   gives another of them (`OutputPathGlue.WritesWhitelisted` with `StatesClosed`/`OverlapClosed`,
-   i.e. the write map's cells are in the binding's states map and the overlap predicate is
-   preserved by them);
+1. the code's output-path step succeeds on every write-reassigned path (`ComboOutputRemap` —
+   `remap` accepts it and it is neither `HALT` nor `VOID`);
 2. the model image of that reassigned path is the model's write application
    (`OutputPathGlue.pathOfVec_reassignedPath_eq_applyWritesToPath`, whose two halves are
    `GenListPaths.genList_tape_no_val_eq` and `WritesBound`'s `WritesWhitelisted`).
 
-This is *all* that is left of `hstep` at a binding — see `comboBindingFacts_of_reassign`. -/
-def ComboReassignFacts (pw : WriteMap) (tapes : TapeOrder) (P : MProduct)
+This is *all* that is left of `hstep` at a binding — see `comboBindingFacts_of_reassign`.  (Up to
+session 89 the first conjunct was the binding's whitelist *closure* under the write map,
+`WritesWhitelisted p.2 pw`; that is false at a rewriting transition, and the true form of the
+statement is `ComboOutputRemap` — see its docstring.) -/
+def ComboReassignFacts (r : RemapC) (pw : WriteMap) (tapes : TapeOrder) (P : MProduct)
     (all_tape_nos : Slice Std.U16)
     (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
     (p : Std.I64 × MTSM) : Prop :=
-  (∀ v : MStateVec,
-      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
-        (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw).val
-          ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val [])) ∧
+  ComboOutputRemap r pw all_tape_nos overlaps ast p ∧
   (∀ v : MStateVec,
       v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
         pathOfVec (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw) =
           applyWritesToPath tapes (pathOfVec v) P.writes)
 
-/-- **`ComboBindingFacts` from `ComboReassignFacts`.**  The whole of the reduction: once the
-reassigned path of a whitelisted path *is* a whitelisted path, the two facts that
-`RemapInvariants.href_of_genList_mem` and `outputPath_build_global_state_path_remap` were being
-asked for are the site's *standing* hypotheses read at that path — `hvalid` (the code's `remap`
-equation on the binding's whitelist, `loop2`'s) and `hH`/`hV` (the halt/void exclusions).  So the
-residue needs neither `Covers`, nor `Indexed`, nor `WF r`, and no `sp`-vector is exhibited. -/
+/-- **`ComboBindingFacts` from `ComboReassignFacts`.**  The whole of the reduction: the three
+facts `RemapInvariants.href_of_genList_mem` and `outputPath_build_global_state_path_remap` were
+being asked for at the reassigned path are `ComboOutputRemap`'s content read there, and the fourth
+is the bridge.  So the residue needs neither `Covers`, nor `Indexed`, nor `WF r`, and no `sp`-vector
+is exhibited. -/
 theorem comboBindingFacts_of_reassign {r : RemapC} {pw : WriteMap} {tapes : TapeOrder}
     {P : MProduct} {all_tape_nos : Slice Std.U16}
     {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
-    {f : MStateVec → Std.U32} {p : Std.I64 × MTSM}
-    (hvalid : ∀ v : MStateVec,
-      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
-      automata.multi_tape_builder.MultiTapeStatePathRemap.remap r (alloc.vec.Vec.deref v)
-        = Result.ok (core.result.Result.Ok (f v)))
-    (hH : ∀ v : MStateVec,
-      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
-      AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref v) = false)
-    (hV : ∀ v : MStateVec,
-      v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
-      AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref v) = false)
-    (h : ComboReassignFacts pw tapes P all_tape_nos overlaps ast p) :
+    {p : Std.I64 × MTSM}
+    (h : ComboReassignFacts r pw tapes P all_tape_nos overlaps ast p) :
     ComboBindingFacts r pw tapes P all_tape_nos overlaps ast p := by
   intro v hv
-  obtain ⟨hclos, hbridge⟩ := h
-  exact ⟨f (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw),
-    AutomataBuilder.CompileTapesEnumeration.remapRes_of_remap (hvalid _ (hclos v hv)),
-    hH _ (hclos v hv), hV _ (hclos v hv), hbridge v hv⟩
+  obtain ⟨hout, hbridge⟩ := h
+  obtain ⟨u, hu, hHv, hVv⟩ := hout v hv
+  exact ⟨u, hu, hHv, hVv, hbridge v hv⟩
 
 /-- **The per-binding residue from its three producers.**  `sp` is the binding's whitelist read as
 a vector of paths (`sp.val.map (fun x => x.val) = genList p.2 …`), and the hypotheses are exactly
@@ -593,15 +678,14 @@ theorem comboStepFactsOf_of_pairs {r : RemapC} {rep : RepIdx} {pw : WriteMap}
       (offsetsOf P).map (fun o => (o, ((0 : TapeNo),
         idOf (absR r) (AutomataBuilder.CompileTapesEnumeration.mkPath l0 ch o)))))
     (hstep : ∀ p ∈ l0, p.1.val = 0 →
-      ComboReassignFacts pw tapes P all_tape_nos overlaps ast p) :
+      ComboReassignFacts r pw tapes P all_tape_nos overlaps ast p) :
     ComboStepFactsOf r rep pw (absR r) tapes P ts
       (AutomataBuilder.CompileTapesEnumeration.mkPath l0 ch) := by
   have hkey : (l0.map (fun p => p.1.val)).Nodup := by
     rw [← hkeys]; exact nodup_eraseDups _
   have hbind : ∀ p ∈ l0, p.1.val = 0 →
       ComboBindingFacts r pw tapes P all_tape_nos overlaps ast p :=
-    fun p hp hp0 => comboBindingFacts_of_reassign (fun v hv => hvalid p hp v hv)
-      (fun v hv => hH p hp v hv) (fun v hv => hV p hp v hv) (hstep p hp hp0)
+    fun p hp hp0 => comboBindingFacts_of_reassign (hstep p hp hp0)
   have hpairs : ComboPairs all_tape_nos overlaps ast g l0 ps := by
     rw [hps]
     exact AutomataBuilder.CompileTapesEnumeration.comboPairs_map all_tape_nos overlaps ast g l0
@@ -617,15 +701,30 @@ theorem comboStepFactsOf_of_pairs {r : RemapC} {rep : RepIdx} {pw : WriteMap}
 
 `ComboReassignFacts` is the residue `hstep` takes, at the binding at offset `0`:
 
-    (∀ v ∈ whitelist p, (reassignedPath (deref v) pw).val ∈ whitelist p)
+    ComboOutputRemap r pw all_tape_nos overlaps ast p
   ∧ (∀ v ∈ whitelist p, pathOfVec (reassignedPath (deref v) pw)
       = applyWritesToPath tapes (pathOfVec v) P.writes)
 
-and `comboBindingFacts_of_reassign` is why it is enough: with the closure in hand the reassigned
-path *is* one of the binding's whitelisted paths, so the code's `remap` equation (`hvalid`) and the
-halt/void exclusions (`hH`/`hV`) — standing hypotheses at every use site — apply to it directly, and
-neither `Covers` nor `Indexed` nor `WF r` is needed.  §7 then supplies both conjuncts from the
-analysis.
+where the first conjunct (`ComboOutputRemap`) is the code's *own* step at the output path: the
+write-reassigned path is accepted by `remap` and is neither `HALT` nor `VOID`.  That is exactly what
+`_transition_for_combo`'s `?`s (`rev_lookup`, `remap` of the reassigned output state path) and
+`add_transition`'s halt/void validation enforce — they *error* otherwise — so it is the residue the
+loop3 spec (`CompileTapesRefinement.ComboStep`) is about, and `comboBindingFacts_of_reassign` reads
+it as the first three fields of `ComboBindingFacts` while `htapes`/`hpw` supply the fourth.
+
+Sessions 87–89 stated this first conjunct as the binding's whitelist *closure* under the write map
+(`WritesWhitelisted p.2 pw`).  That form is **not** a fact about the code and had to go: the binding
+map's per-tape set at offset `0` is the product's *input* term cells at that offset
+(`build_transitions_for_product`'s `offset_tape_states_map`), while the write at that tape is the
+*output* cell — so at a rewriting transition (`T1:0 → T1:1`) the written cell is not in the binding's
+set, and no `StatesClosed`/`OverlapClosed` hypothesis can put it there.  The true statement lives at
+the *global* map, which is the map the code's remap is built from: the write cells are states of the
+phase's map `asts` (`WhitelistContentSpecs` §7), `WritesWhitelisted asts pw` + `AllowedClosed` put the
+reassigned path among the paths of `genList asts …`, and those are exactly the remap's stored paths
+(`BuildRemapStatePathsSpecs.build_remap_state_paths_dspec`).  The one missing input of that route is
+the sub-whitelist `hsub : cellStates p.2 tn ⊆ cellStates asts tn` (`GenListSubSpecs`), which is the
+contents statement of `loop0`'s entries and `loop1`'s merge; `mem_whitelist_reassigned` below is
+already the global-map form of the closure, and `GenListSubSpecs.mem_genList_mono` transports it.
 
 For the record, the same content stated at `ComboBindingFacts` (`∀ p ∈ l0, ComboBindingFacts r pw
 tapes P all_tape_nos overlaps ast p`) is a statement about the *code* only (no assignment, no `mkPath`, no denotation
@@ -660,6 +759,16 @@ So what is left of `hstep` is precisely: per binding, the four lines above.  Thr
 `mtsm` built from the *product's* terms; the fourth, `hclos`, is the only one with content of its
 own (the whitelist closed under the write map: `StatesClosed`/`OverlapClosed` instantiated at the
 inserted cells).
+
+**The `hclos` half is stated at the wrong map.**  Up to session 89 `ComboReassignFacts` carried it
+as `WritesWhitelisted p.2 pw`, and that is false at a rewriting transition: the binding's offset-`0`
+set for a tape is the product's own *input* term cell there, not the written (output) cell.  The
+statement of record is at the *global* map (`WritesWhitelisted asts pw`, `WhitelistContentSpecs` §7),
+whose `genList` *is* the code's remap domain; the transport from the global map to the binding's is
+`GenListSubSpecs.mem_genList_mono` under `hsub : cellStates p.2 tn ⊆ cellStates asts tn`.  So the
+`hclos`-based assembly above is kept as the *statement-level* record of the global route, while the
+residue `hstep` actually takes is §6's `ComboOutputRemap` (the code's own output-path step), which is
+derivable along that route and is what the two top-level theorems state.
 -/
 
 
@@ -728,7 +837,10 @@ theorem lookupPath_pathOfList_of_mem {l : List MState} {s : MState} (hs : s ∈ 
       simp only [pathOfList, List.map_cons, lookupPath, hne, ite_false]
       exact ih hst htape
 
-/-- **The binding's whitelist is closed under the writes.** -/
+/-- **A whitelist is closed under the writes.**  Stated at an arbitrary states map `mtsm`: it is
+true at the *global* map (the one the code's remap is built from, whose per-tape sets contain every
+write cell), and false at a binding's offset entry (which holds the product's *input* cells there) —
+see `ComboOutputRemap`. -/
 theorem mem_whitelist_reassigned {pw : WriteMap}
     {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
     {p : Std.I64 × MTSM}
@@ -816,20 +928,21 @@ theorem pathOfVec_reassigned_eq_applyWrites {pw : WriteMap} {tapes : TapeOrder} 
     rw [hw, hread]
     rfl
 
-/-- **`ComboReassignFacts` from the analysis' four facts.**  `hstep`'s per-binding residue is thus
-`WritesWhitelisted p.2 pw`, `AllowedClosed overlaps ast pw` (i.e. `StatesClosed` + `OverlapClosed`),
-the tape order, and the value-level `hpw` — no `Covers`, no `Indexed`, no `WF r`, no halt/void
-exclusion, and no vector of paths exhibited. -/
-theorem comboReassignFacts_of_analysis {pw : WriteMap} {tapes : TapeOrder} {P : MProduct}
+/-- **`ComboReassignFacts` from the analysis' facts.**  `hstep`'s per-binding residue is thus the
+code's own output-path step (`ComboOutputRemap`), the tape order, and the value-level `hpw` — no
+`WritesWhitelisted` at the binding, no `Covers`, no `Indexed`, no `WF r`, and no vector of paths
+exhibited.  (`mem_whitelist_reassigned` above is the *global*-map route to the first conjunct: it
+would apply to `asts`, not to `p.2`.) -/
+theorem comboReassignFacts_of_analysis {r : RemapC} {pw : WriteMap} {tapes : TapeOrder}
+    {P : MProduct}
     {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
     {p : Std.I64 × MTSM}
-    (hw : AutomataBuilder.OutputPathGlue.WritesWhitelisted p.2 pw)
-    (ha : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw)
+    (hout : ComboOutputRemap r pw all_tape_nos overlaps ast p)
     (htapes : tapes = all_tape_nos.val.map (fun u => u.val))
     (hnodup : tapes.Nodup)
     (hpw : WriteTableAgrees pw tapes P all_tape_nos overlaps ast p.2) :
-    ComboReassignFacts pw tapes P all_tape_nos overlaps ast p :=
-  ⟨fun _ hv => mem_whitelist_reassigned hw ha hv,
+    ComboReassignFacts r pw tapes P all_tape_nos overlaps ast p :=
+  ⟨hout,
    fun _ hv => pathOfVec_reassigned_eq_applyWrites htapes hnodup hpw hv⟩
 
 end AutomataBuilder.BuildTransitionsStepFactsSpecs

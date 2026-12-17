@@ -433,7 +433,7 @@ theorem hsound_of_enum {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     (hzero : (0 : Pos) ∈ offsetsOf P)
     (hwf : ∀ ts ∈ l, ComboWellFormed r rep (alloc.vec.Vec.deref ts))
     (hstep : ∀ p ∈ l0, p.1.val = 0 →
-      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts pw tapes P
+      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts r pw tapes P
         all_tape_nos overlaps ast p) :
     ∀ ts ∈ l, ∃ a : Pos → StatePath,
       (P, a) ∈ iteratedPairs tapes products asg ∧
@@ -521,7 +521,7 @@ theorem hcomplete_of_enum {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     (hzero : (0 : Pos) ∈ offsetsOf P)
     (hwf : ∀ ts ∈ l, ComboWellFormed r rep (alloc.vec.Vec.deref ts))
     (hstep : ∀ p ∈ l0, p.1.val = 0 →
-      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts pw tapes P
+      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts r pw tapes P
         all_tape_nos overlaps ast p) :
     ∀ a : Pos → StatePath, (P, a) ∈ iteratedPairs tapes products asg →
       ∃ cp : Std.I64 × MTSM → List MState,
@@ -653,7 +653,7 @@ theorem hcomplete_of_covers {r : RemapC} {rep : RepIdx} {pw : WriteMap}
     (hzero : (0 : Pos) ∈ offsetsOf P)
     (hwf : ∀ ts ∈ l, ComboWellFormed r rep (alloc.vec.Vec.deref ts))
     (hstep : ∀ p ∈ l0, p.1.val = 0 →
-      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts pw tapes P
+      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts r pw tapes P
         all_tape_nos overlaps ast p) :
     ∀ a : Pos → StatePath, (P, a) ∈ iteratedPairs tapes products asg →
       ∃ cp : Std.I64 × MTSM → List MState,
@@ -685,9 +685,9 @@ over an arbitrary model remap `ρ`.  This section restates it with
   denotation provable at all (`idOf_mkPath`);
 * `hsound`/`hcomplete` **replaced** by the two `l0`-statements of §3 (`EnumSound`, `EnumComplete`)
   together with the step's residue in the *named* form of `BuildTransitionsStepFactsSpecs` §7 —
-  `htapes`, `tapes.Nodup`, `AllowedClosed overlaps ast pw`, and `WritesWhitelisted p.2 pw` at the
-  bindings at offset `0` (each of which has a producer in the analysis;
-  `comboReassignFacts_of_analysis` assembles them into the `ComboReassignFacts` this theorem then
+  `htapes`, `tapes.Nodup`, `AllowedClosed overlaps ast pw`, and `hout` (`ComboOutputRemap`, the
+  code's own output-path step) at the bindings at offset `0`
+  (`comboReassignFacts_of_analysis` assembles them into the `ComboReassignFacts` this theorem then
   feeds to `hsound_of_enum`/`hcomplete_of_enum`, which the statement no longer mentions), plus
   `hPprod : toMProduct P writes ∈ products` (which `hsound` used to bundle inside `iteratedPairs`),
   `hwf` and `hzero`.
@@ -764,8 +764,9 @@ theorem productFill_of_denotation
        (htapes : tapes = all_tape_nos.val.map (fun u => u.val)) →
        (hnodup : tapes.Nodup) →
        (hallowed : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw) →
-       (hww : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
-          AutomataBuilder.OutputPathGlue.WritesWhitelisted p.2 pw) →
+       (hout : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
+          AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboOutputRemap rr pw all_tape_nos
+            overlaps ast p) →
        (hrev : automata.multi_tape_automata.MultiTapeAutomata.reverse_state_eq_map sem req
           = Result.ok (core.result.Result.Ok pwm)) →
        (huniq : AutomataBuilder.WriteTableAgreesStateEqMapSpecs.StateEqMapUnique sem) →
@@ -798,7 +799,7 @@ theorem productFill_of_denotation
     AutomataBuilder.BuildTransitionsProductSpecs.build_transitions_for_product_prelude
       all_tape_nos asts overlaps rr pre pwm rep P writes ast f g hf hast h
   refine ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop3, ?_⟩
-  intro hvalid hH hV hglen hlen hprod hlen2 htapes hnodup hallowed hww hrev huniq horig hsoundE
+  intro hvalid hH hV hglen hlen hprod hlen2 htapes hnodup hallowed hout hrev huniq horig hsoundE
     hcompleteE hrm hrw hcap hwf htot
   -- the write table's agreement is a consequence of the trie's provenance, not a hypothesis
   -- (`WriteTableAgreesStateEqMapSpecs` §3: the agreement does not mention the binding)
@@ -810,11 +811,11 @@ theorem productFill_of_denotation
       hrev huniq horig hget ((wmb (back vm)).entries)
   -- the step's residue, at the analysis' own facts (`comboReassignFacts_of_analysis`)
   have hstep : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
-      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts pw tapes
+      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts rr pw tapes
         (AutomataBuilder.CompileTapesBridge.toMProduct P writes) all_tape_nos overlaps ast p :=
     fun p hp hp0 =>
       AutomataBuilder.BuildTransitionsStepFactsSpecs.comboReassignFacts_of_analysis
-        (hww p hp hp0) hallowed htapes hnodup (hwp p hp hp0)
+        (hout p hp hp0) htapes hnodup (hwp p hp hp0)
   obtain ⟨hseqs, hkeys, hzero, hcombos⟩ := hcond hvalid hglen hlen hprod hlen2
   have hcombos' : sc.val.map (fun ts => (alloc.vec.Vec.deref ts).val) =
       combinations (pvc.val.map (fun x => x.val)) := by
@@ -903,17 +904,25 @@ After §4 the residues are, in decreasing order of size:
 2. **`hstep`** — *restated three times*: from `∀ ts a` to the combo's pair list
    (`BuildTransitionsProductSpecs.ComboOutputFacts`), from the pair list to the binding
    (`BuildTransitionsStepFactsSpecs.ComboBindingFacts`), and from the facts at a path to the two
-   facts about the binding's whitelist (`ComboReassignFacts`, at the binding at offset `0`: closure
-   under the write map + the `OutputPathGlue` bridge).  Of `ComboStepFactsOf`'s three conjuncts, `app`'s element and `hres`
-   are now *derived* (`BuildTransitionsStepFactsSpecs` §2–§5), and `ComboWellFormed` is the
-   separate `hwf`.  What is left are the *named* facts of `BuildTransitionsStepFactsSpecs` §7 —
-   `htapes`, `AllowedClosed`, and `WritesWhitelisted p.2 pw` at the bindings at offset `0` — which
+   facts about the binding (`ComboReassignFacts`, at the binding at offset `0`: the code's own
+   output-path step + the `OutputPathGlue` bridge).  Of `ComboStepFactsOf`'s three conjuncts,
+   `app`'s element and `hres` are now *derived* (`BuildTransitionsStepFactsSpecs` §2–§5), and
+   `ComboWellFormed` is the separate `hwf`.  What is left are the *named* facts of
+   `BuildTransitionsStepFactsSpecs` §7 — `htapes`, `AllowedClosed`, and `hout`
+   (`ComboOutputRemap`, the code's own output-path step) at the bindings at offset `0` — which
    the theorem states directly (`ComboReassignFacts` is assembled from them inside, by
-   `comboReassignFacts_of_analysis`, and no longer appears in the statement).  Their companion
+   `comboReassignFacts_of_analysis`, and no longer appears in the statement).  `AllowedClosed
+   overlaps ast pw` stays a hypothesis although the present derivation does not consume it: it is
+   the closure half that the *reduction* of `hout` uses
+   (`BuildTransitionsStepFactsSpecs.comboOutputRemap_of_global`), together with
+   `WritesWhitelisted asts pw` and the sub-whitelist `hsub`.  Their companion
    `WriteTableAgrees … p.2` is *derived* since session 89 (see §4) from the trie's provenance
-   `hrev`/`huniq`/`horig`, so the harder half of the old gap 1 is the only thing left of it:
-   `WritesWhitelisted`, which needs the overlap merge's output to be a state of the product's own
-   terms.
+   `hrev`/`huniq`/`horig`.  The harder half of the old gap 1 has therefore changed *kind*:
+   `WritesWhitelisted p.2 pw` (sessions 87–89) is not a fact — a binding's offset-`0` sets hold
+   the product's *input* cells, not its output cell — so the residue is now the code's own
+   `remap`/halt/void step on the reassigned path, whose producer is the phase's map `asts`
+   (`WritesWhitelisted asts pw` + `AllowedClosed` + the sub-whitelist of `GenListSubSpecs`); see
+   `BuildTransitionsStepFactsSpecs.ComboOutputRemap` and `summaries/claim2_denotation.md` §17.
 3. **`RemapTermsBounded`, `WritesOk`, `ComboStepTotal`** — the per-combo code-level residues;
    `WritesOk` is the trie one and is untouched by everything above (`ProductWritesSpecs` proves
    only totality; its `cpw = pw`/`res = Ok ()` halves need the preexisting-products coherence,

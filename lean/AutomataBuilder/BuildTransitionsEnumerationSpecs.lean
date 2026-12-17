@@ -304,8 +304,9 @@ theorem productFill_of_enumeration
        (htapes : tapes = all_tape_nos.val.map (fun u => u.val)) →
        (hnodup : tapes.Nodup) →
        (hallowed : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw) →
-       (hww : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
-          AutomataBuilder.OutputPathGlue.WritesWhitelisted p.2 pw) →
+       (hout : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
+          AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboOutputRemap rr pw all_tape_nos
+            overlaps ast p) →
        (hrev : automata.multi_tape_automata.MultiTapeAutomata.reverse_state_eq_map sem req
           = Result.ok (core.result.Result.Ok pwm)) →
        (huniq : AutomataBuilder.WriteTableAgreesStateEqMapSpecs.StateEqMapUnique sem) →
@@ -336,7 +337,7 @@ theorem productFill_of_enumeration
     AutomataBuilder.BuildTransitionsProductSpecs.build_transitions_for_product_prelude
       all_tape_nos asts overlaps rr pre pwm rep P writes ast f g hf hast h
   refine ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop3, ?_⟩
-  intro hvalid hH hV hglen hlen hprod hlen2 htapes hnodup hallowed hww hrev huniq horig hcovered
+  intro hvalid hH hV hglen hlen hprod hlen2 htapes hnodup hallowed hout hrev huniq horig hcovered
     hconf hrm hrw hcap hwf htot
   -- the write table's agreement is a consequence of the trie's provenance, not a hypothesis
   -- (`WriteTableAgreesStateEqMapSpecs` §3: the agreement does not mention the binding)
@@ -348,11 +349,11 @@ theorem productFill_of_enumeration
       hrev huniq horig hget ((wmb (back vm)).entries)
   -- the step's residue, at the analysis' own facts (`comboReassignFacts_of_analysis`)
   have hstep : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
-      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts pw tapes
+      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts rr pw tapes
         (AutomataBuilder.CompileTapesBridge.toMProduct P writes) all_tape_nos overlaps ast p :=
     fun p hp hp0 =>
       AutomataBuilder.BuildTransitionsStepFactsSpecs.comboReassignFacts_of_analysis
-        (hww p hp hp0) hallowed htapes hnodup (hwp p hp hp0)
+        (hout p hp hp0) htapes hnodup (hwp p hp hp0)
   -- the whitelist's consistency is a theorem (`hcons_of_prelude`), not a hypothesis: its inputs
   -- are the prelude's own call equations plus the three facts about the product
   have hcons : ∀ ch : Std.I64 × MTSM → List MState,
@@ -474,7 +475,12 @@ does not demand two states at one `(offset, tape)`).
 
 The rest of the residue list is that of `BuildTransitionsDenotationSpecs` §5, with `hstep` stated
 in the *named* form of `BuildTransitionsStepFactsSpecs` §7 (`htapes`, `AllowedClosed
-overlaps ast pw`, `tapes.Nodup`, and `WritesWhitelisted p.2 pw` at the bindings at offset `0`):
+overlaps ast pw`, `tapes.Nodup`, and `hout` — `ComboOutputRemap`, the code's own output-path
+step — at the bindings at offset `0`; sessions 87–89 stated the last as `WritesWhitelisted p.2 pw`,
+which is not a fact at a rewriting transition, see `BuildTransitionsStepFactsSpecs.ComboOutputRemap`
+and `summaries/claim2_denotation.md` §17 — and `AllowedClosed` is kept though the present derivation
+does not consume it: it is the closure half `comboOutputRemap_of_global` needs, with
+`WritesWhitelisted asts pw` and the sub-whitelist `hsub`):
 those four, `EnumSound`, `EnumComplete`, `RemapTermsBounded`, `WritesOk`, `ComboWellFormed`,
 `ComboStepTotal`, and the four `usize` bounds.  `WriteTableAgrees … p.2` is *not* on the list: the
 prelude pins `pw` as `ProductWritesMap::get pwm P`, and the agreement is derived from the trie's
