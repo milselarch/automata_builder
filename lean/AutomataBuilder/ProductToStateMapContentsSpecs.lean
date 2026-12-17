@@ -21,6 +21,9 @@ composite `IndexMap::entry` + `Entry::or_default` + `BTreeMap::insert`, read as 
 | `orDefault_vacant` / `orDefault_occupied` | `Entry::or_default` returns the empty map / the stored value |
 | `ptsm_insert_contents` | the binding list after a *successful* insert |
 | `ptsm_insert_lookup` / `…_fresh` | the product's table, read through `lookupBy` (a fresh product's is `[(tn, cs)]`) |
+| `lookupBy_congr` / `lookupBy_entryInsert_other` / `ptsm_insert_class_self` / `…_class_other` / `…_class_mem` | §5: the fold's step — what one insert does to *one* product's table |
+| `ptsm_insert_contents_err` / `ptsm_insert_err_occupied` | §5/§6: the conflict branch (the table is written back unchanged, and its entry must have been occupied) |
+| `ptsm_insert_lookup_nonempty` | §6: a non-empty table stays non-empty (the fold's presence step) |
 
 §4 is what a caller consumes: `ptsm_insert_lookup_fresh` is the `pw.entries = [(tn, cs)]`
 hypothesis of `WriteTableSingletonSpecs.writeTableAgrees_of_singleton`, which is the
@@ -323,5 +326,616 @@ theorem ptsm_insert_lookup_fresh (self : P2S) (product : MTP) (tn : Std.U16) (cs
     lookupBy mpBEq product self'.prod_to_state_map.entries = some { entries := [(tn, cs)] } := by
   rw [ptsm_insert_lookup self product tn cs self' h, hfresh]
   rfl
+
+/-! ## §5 Reading a table by its `mpBEq`-class, and what an insert does to *one* product
+
+The fold that builds the trie (`reverse_state_eq_map`) asks a question §3/§4 do not answer: what
+does one insert do to the table of a product **other** than the inserted one, and does it ever
+*drop* a pair?  Both halves are here, at the level `ptsm_insert_contents` composes with:
+
+* `lookupBy_congr` — `lookupBy mpBEq` sees a key only through its `mpBEq`-class (so a product and
+  an `mpBEq`-equal one read the same table; `entryInsert` replaces by class, too);
+* `lookupBy_entryInsert_other` — an insert at another class is invisible;
+* `insertBy_subset` / `insertBy_mem_self` — `insertBy` adds the pair and keeps a copy of it, so a
+  pair already in the table survives every later insert of the same pair;
+* `ptsm_insert_contents_err` — the conflict branch's binding list (the old table, re-keyed);
+* `ptsm_insert_class_self` / `ptsm_insert_class_other` — the two class cases as one statement
+  about `lookupBy`, which is what the loop induction folds.
+-/
+
+open AutomataBuilder.ProductToStateMapUniqSpecs
+
+/-! ### §5.1 The two scans agree on the *value*, at class level
+
+`entryIndexBy` compares `bEq k k'` and `lookupBy` compares `bEq k' k`: with a symmetric `bEq` they
+report the same stored value (the *position* differs, which is why §1 states them separately). -/
+
+/-- **The value an `entryIndexBy` scan reports is the value `lookupBy` reports.** -/
+theorem lookupBy_eq_of_entryIndexBy (k : MTP) :
+    ∀ {es : List (MTP × WriteMap)} {B : WriteMap} {i : Nat},
+      entryIndexBy mpBEq k es = some (B, i) → lookupBy mpBEq k es = some B := by
+  intro es
+  induction es with
+  | nil => intro B i hk; simp [entryIndexBy] at hk
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro B i hk
+    rw [entryIndexBy_cons] at hk
+    by_cases h : mpBEq k k' = true
+    · rw [ite_eq_left h] at hk
+      obtain ⟨rfl, -⟩ := Option.some.inj hk
+      rw [lookupBy, ite_eq_left (by rw [mpBEq_symm]; exact h)]
+    · rw [ite_eq_right h] at hk
+      have h' : mpBEq k k' = false := by
+        cases hv : mpBEq k k' with
+        | false => rfl
+        | true => exact absurd hv h
+      have hk' : ¬(mpBEq k' k = true) := by rw [mpBEq_symm, h']; simp
+      cases hr : entryIndexBy mpBEq k rest with
+      | none => rw [hr] at hk; simp at hk
+      | some q =>
+        obtain ⟨B', i'⟩ := q
+        rw [hr, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hk
+        obtain ⟨rfl, -⟩ := hk
+        rw [lookupBy, ite_eq_right hk', ih hr]
+
+/-- **A `none` `entryIndexBy` scan means the lookup finds nothing.** -/
+theorem lookupBy_none_of_entryIndexBy_none (k : MTP) :
+    ∀ {es : List (MTP × WriteMap)}, entryIndexBy mpBEq k es = none →
+      lookupBy mpBEq k es = none := by
+  intro es
+  induction es with
+  | nil => intro _; rfl
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro hk
+    rw [entryIndexBy_cons] at hk
+    by_cases h : mpBEq k k' = true
+    · rw [ite_eq_left h] at hk
+      exact absurd hk (by simp)
+    · rw [ite_eq_right h] at hk
+      have h' : mpBEq k k' = false := by
+        cases hv : mpBEq k k' with
+        | false => rfl
+        | true => exact absurd hv h
+      have hk' : ¬(mpBEq k' k = true) := by rw [mpBEq_symm, h']; simp
+      rw [lookupBy, ite_eq_right hk']
+      cases hr : entryIndexBy mpBEq k rest with
+      | none => exact ih hr
+      | some q => rw [hr] at hk; simp at hk
+
+/-- **The table `insertBy` works on is the table `lookupBy` reports** — the bridge between §3's
+`entryIndexBy`-shaped value and §4's `lookupBy`-shaped one. -/
+theorem entryIndexBy_table_eq (k : MTP) {es : List (MTP × WriteMap)} {B : WriteMap}
+    (hB : lookupBy mpBEq k es = some B) :
+    (match entryIndexBy mpBEq k es with
+     | none => ([] : List (Std.U16 × Std.U32))
+     | some q => q.1.entries) = B.entries := by
+  cases hk : entryIndexBy mpBEq k es with
+  | none => rw [lookupBy_none_of_entryIndexBy_none k hk] at hB; cases hB
+  | some q =>
+    obtain ⟨B', i⟩ := q
+    have h1 : lookupBy mpBEq k es = some B' := lookupBy_eq_of_entryIndexBy k hk
+    rw [h1] at hB
+    rw [(Option.some.inj hB).symm]
+
+/-- **A `none` `lookupBy` means the entry scan finds nothing.** -/
+theorem entryIndexBy_none_of_lookupBy_none (k : MTP) :
+    ∀ {es : List (MTP × WriteMap)}, lookupBy mpBEq k es = none →
+      entryIndexBy mpBEq k es = none := by
+  intro es h
+  cases hk : entryIndexBy mpBEq k es with
+  | none => rfl
+  | some q =>
+    obtain ⟨B, i⟩ := q
+    rw [lookupBy_eq_of_entryIndexBy k hk] at h
+    cases h
+
+/-- **The two scans agree on the *table* too, at `none` as well**: with any default, the
+`lookupBy` value's bindings and `entryIndexBy`'s value's bindings are the same list. -/
+theorem lookupBy_match_entryIndexBy (k : MTP) :
+    ∀ (es : List (MTP × WriteMap)) (d : List (Std.U16 × Std.U32)),
+      (match lookupBy mpBEq k es with
+       | none => d
+       | some B => B.entries)
+        = (match entryIndexBy mpBEq k es with
+           | none => d
+           | some q => q.1.entries) := by
+  intro es
+  induction es with
+  | nil => intro d; rfl
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro d
+    rw [entryIndexBy_cons]
+    by_cases h : mpBEq k k' = true
+    · have h' : mpBEq k' k = true := by rw [mpBEq_symm]; exact h
+      rw [ite_eq_left h, lookupBy, ite_eq_left h']
+    · have h' : mpBEq k k' = false := by
+        cases hv : mpBEq k k' with
+        | false => rfl
+        | true => exact absurd hv h
+      have h'' : ¬(mpBEq k' k = true) := by rw [mpBEq_symm, h']; simp
+      rw [ite_eq_right (by rw [h']; simp), lookupBy, ite_eq_right h'', ih]
+      cases hr : entryIndexBy mpBEq k rest with
+      | none => rfl
+      | some q => obtain ⟨B, i⟩ := q; rfl
+
+/-- **`lookupBy` sees a key only through its `mpBEq`-class.** -/
+theorem lookupBy_congr {p q : MTP} (h : mpBEq p q = true) :
+    ∀ es : List (MTP × WriteMap), lookupBy mpBEq p es = lookupBy mpBEq q es := by
+  intro es
+  induction es with
+  | nil => rfl
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    have hpq : mpBEq p q = true := h
+    have hqp : mpBEq q p = true := by rw [mpBEq_symm]; exact h
+    have hiff : (mpBEq k' p = true) ↔ (mpBEq k' q = true) := by
+      constructor
+      · intro h1; exact mpBEq_trans h1 hpq
+      · intro h1; exact mpBEq_trans h1 hqp
+    rw [lookupBy, lookupBy]
+    by_cases h1 : mpBEq k' p = true
+    · rw [ite_eq_left h1, ite_eq_left (hiff.mp h1)]
+    · have h1' : ¬(mpBEq k' q = true) := fun h2 => h1 (hiff.mpr h2)
+      rw [ite_eq_right h1, ite_eq_right h1', ih]
+
+/-! ### §5.2 An insert at another class is invisible -/
+
+/-- **`entryInsert` at one class leaves another class's binding alone.** -/
+theorem lookupBy_entryInsert_other {p q : MTP} (h : mpBEq q p = false) (w : WriteMap) :
+    ∀ es : List (MTP × WriteMap),
+      lookupBy mpBEq q (entryInsert mpBEq p w es) = lookupBy mpBEq q es := by
+  intro es
+  have hpq : ¬(mpBEq p q = true) := by rw [mpBEq_symm, h]; simp
+  induction es with
+  | nil =>
+    rw [entryInsert]
+    show (if mpBEq p q = true then some w else none) = none
+    rw [ite_eq_right hpq]
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    rw [entryInsert]
+    by_cases hp : mpBEq p k' = true
+    · -- the inserted key is replaced by one of a class `q` does not see
+      have hk'q : mpBEq k' q = false := by
+        cases hh : mpBEq k' q with
+        | false => rfl
+        | true =>
+          have h1 : mpBEq p q = true := mpBEq_trans hp hh
+          have h2 : mpBEq q p = true := by rw [mpBEq_symm]; exact h1
+          rw [h] at h2
+          exact absurd h2 (by simp)
+      have hk'q' : ¬(mpBEq k' q = true) := by rw [hk'q]; simp
+      rw [ite_eq_left hp, lookupBy, lookupBy, ite_eq_right hk'q', ite_eq_right hpq]
+    · have hp' : mpBEq p k' = false := by
+        cases hv : mpBEq p k' with
+        | false => rfl
+        | true => exact absurd hv hp
+      have hp'' : ¬(mpBEq p k' = true) := by rw [hp']; simp
+      rw [ite_eq_right hp'', lookupBy, lookupBy, ih]
+
+/-- **`insertBy` contains the pair it inserts.** -/
+theorem insertBy_mem_self {K V : Type _} (eq : K → K → Bool) (heq : ∀ a b : K, eq a b = true → a = b)
+    (k : K) (v : V) :
+    ∀ es : List (K × V), (k, v) ∈ (insertBy eq k v es).2 := by
+  intro es
+  induction es with
+  | nil => rw [insertBy]; exact List.mem_cons_self
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    rw [insertBy]
+    by_cases h : eq k k' = true
+    · rw [ite_eq_left h, heq k k' h]
+      exact List.mem_cons_self
+    · rw [ite_eq_right h]
+      exact List.mem_cons_of_mem _ ih
+
+/-! ### §5.3 On the write map: `insertBy` adds the pair, and (conditionally) keeps the old ones -/
+
+/-- **`insertBy` only adds**: every binding of the result is an old one or the inserted pair. -/
+theorem insertBy_subset {K V : Type _} (eq : K → K → Bool) (heq : ∀ a b : K, eq a b = true → a = b)
+    (k : K) (v : V) :
+    ∀ (es : List (K × V)) (x : K × V),
+      x ∈ (insertBy eq k v es).2 → x ∈ es ∨ x = (k, v) := by
+  intro es
+  induction es with
+  | nil =>
+    intro x hx
+    rw [insertBy] at hx
+    exact Or.inr (by simpa using hx)
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro x hx
+    rw [insertBy] at hx
+    by_cases h : eq k k' = true
+    · rw [ite_eq_left h] at hx
+      rcases List.mem_cons.mp hx with rfl | hx'
+      · right
+        rw [← heq k k' h]
+      · exact Or.inl (List.mem_cons_of_mem _ hx')
+    · rw [ite_eq_right h] at hx
+      rcases List.mem_cons.mp hx with rfl | hx'
+      · exact Or.inl (List.mem_cons_self)
+      · rcases ih x hx' with h1 | h1
+        · exact Or.inl (List.mem_cons_of_mem _ h1)
+        · exact Or.inr h1
+
+/-! ### §5.4 The conflict branch's binding list -/
+
+/-- **The conflict branch**: the write map is written back *unchanged*, so the binding list is
+`entryInsert` with the table that was already there. -/
+theorem ptsm_insert_contents_err (self : P2S) (product : MTP) (tn : Std.U16) (cs : Std.U32)
+    (e : PWE) (self' : P2S)
+    (h : automata.product_writes_map.ProductToStateMap.insert self product tn cs
+      = Result.ok (core.result.Result.Err e, self')) :
+    ∃ W : WriteMap,
+      self'.prod_to_state_map.entries = entryInsert mpBEq product W self.prod_to_state_map.entries ∧
+      W.entries = (match entryIndexBy mpBEq product self.prod_to_state_map.entries with
+                   | none => []
+                   | some p => p.1.entries) := by
+  have hh := h
+  unfold automata.product_writes_map.ProductToStateMap.insert at hh
+  obtain ⟨mtp, hcl, hh⟩ := bind_eq_ok hh
+  obtain ⟨p1, hent, hh⟩ := bind_eq_ok hh
+  obtain ⟨en, eb⟩ := p1
+  obtain ⟨p2, hod, hh⟩ := bind_eq_ok hh
+  obtain ⟨wm, odb⟩ := p2
+  obtain ⟨o, hget, hh⟩ := bind_eq_ok hh
+  obtain ⟨o1, hom, hh⟩ := bind_eq_ok hh
+  obtain ⟨ex, hu, hh⟩ := bind_eq_ok hh
+  have hmtp : mtp = product := by
+    rw [AutomataBuilder.MTProductOrdSpecs.product_clone_id] at hcl
+    exact (Result.ok_injective hcl).symm
+  subst mtp
+  have key : ∀ (V : WriteMap),
+      (eb (odb V)).entries = entryInsert mpBEq product V self.prod_to_state_map.entries := by
+    intro V
+    exact entry_back_eq (hh := _) (bh := _) (defInst := _) (m := _) (k := product)
+      (e := en) (eb := eb) (wm := wm) (odb := odb) hent hod V
+  -- the entry scan's shape, exactly as in `ptsm_insert_contents`
+  have he : en = entryGo mpBEq product self.prod_to_state_map.entries
+      self.prod_to_state_map.entries 0 := by
+    have hgo : indexmap.map.IndexMap._entryOfGo
+        automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq product
+          self.prod_to_state_map.entries self.prod_to_state_map.entries 0
+        = Result.ok (entryGo mpBEq product self.prod_to_state_map.entries
+            self.prod_to_state_map.entries 0) :=
+      entryOfGo_eq _ mpBEq (fun a b => AutomataBuilder.OverlapProductsSpecs.mtp_eq_eq a b) product
+        self.prod_to_state_map.entries self.prod_to_state_map.entries 0
+    have hh' : Aeneas.Std.bind
+        (indexmap.map.IndexMap._entryOf
+          automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq product
+            self.prod_to_state_map.entries)
+        (fun e => Result.ok (e, indexmap.map.IndexMap._entryBack))
+        = Result.ok (en, eb) := hent
+    rw [show indexmap.map.IndexMap._entryOf
+          automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq product
+            self.prod_to_state_map.entries
+          = Result.ok (entryGo mpBEq product self.prod_to_state_map.entries
+              self.prod_to_state_map.entries 0) from hgo,
+      Aeneas.Std.bind_ok] at hh'
+    exact (Prod.mk.inj (Result.ok_injective hh')).1.symm
+  have hwmv : wm.entries
+      = (match entryIndexBy mpBEq product self.prod_to_state_map.entries with
+         | none => []
+         | some p => p.1.entries) := by
+    cases hk : entryIndexBy mpBEq product self.prod_to_state_map.entries with
+    | none =>
+      rw [he, entryGo_eq_vacant product _ _ 0 hk] at hod
+      exact orDefault_vacant hod
+    | some p =>
+      obtain ⟨w, j⟩ := p
+      rw [he, entryGo_eq_occupied product _ _ 0 hk] at hod
+      show wm.entries = w.entries
+      rw [orDefault_occupied hod]
+  split at hh
+  · -- the conflict branch: the map is `or_default`'s value, unmodified
+    obtain ⟨ep, hidx, hh⟩ := bind_eq_ok hh
+    obtain ⟨s, hga, hh⟩ := bind_eq_ok hh
+    obtain ⟨s1, hsc, hh⟩ := bind_eq_ok hh
+    obtain ⟨s2, hga2, hh⟩ := bind_eq_ok hh
+    obtain ⟨s3, hsc2, hh⟩ := bind_eq_ok hh
+    obtain ⟨y, harr, hh⟩ := bind_eq_ok hh
+    have hp := Result.ok_injective hh
+    have h2 : ({ self with prod_to_state_map := eb (odb wm) } : P2S) = self' :=
+      (Prod.mk.inj hp).2
+    subst h2
+    exact ⟨wm, key wm, hwmv⟩
+  · -- the inserting branch answers `.Ok ()`, which the hypothesis excludes
+    obtain ⟨p3, hbi, hh⟩ := bind_eq_ok hh
+    obtain ⟨p4, hhi, hh⟩ := bind_eq_ok hh
+    have h1 := (Prod.mk.inj (Result.ok_injective hh)).1
+    cases h1
+
+/-! ### §5.5 One insert, seen from one product
+
+`ptsm_insert_class_self` is the loop induction's step in the form the *contents* invariant needs
+(the new table's pairs are old pairs or the inserted pair), and `ptsm_insert_class_mem` is the same
+step in the form the *presence* invariant needs (an insert of this class re-inserts this very pair,
+so a pair already in the table survives it). -/
+
+/-- **An insert at another class does nothing to this product's table.** -/
+theorem ptsm_insert_class_other (self : P2S) (product : MTP) (tn : Std.U16) (cs : Std.U32)
+    (r : core.result.Result Unit PWE) (self' : P2S) (p : MTP) (hcls : mpBEq p product = false)
+    (h : automata.product_writes_map.ProductToStateMap.insert self product tn cs
+      = Result.ok (r, self')) :
+    lookupBy mpBEq p self'.prod_to_state_map.entries
+      = lookupBy mpBEq p self.prod_to_state_map.entries := by
+  cases r with
+  | Ok u =>
+    rw [ptsm_insert_contents self product tn cs self' h,
+      lookupBy_entryInsert_other (p := product) (q := p) hcls]
+  | Err e =>
+    obtain ⟨W, hent, -⟩ := ptsm_insert_contents_err self product tn cs e self' h
+    rw [hent, lookupBy_entryInsert_other (p := product) (q := p) hcls]
+
+/-- **An insert of this product's class extends its table by the one pair, and by nothing else**
+(the loop induction's step, contents form).  Stated about the *new* table read by `lookupBy`, with
+the old table as the `match` on the old `lookupBy`, so that a class the map does not hold yet (the
+entry is vacant and the insert can only succeed) needs no existence hypothesis; the one impossible
+combination, vacant plus conflict, is the table `[]` and so vacuous. -/
+theorem ptsm_insert_class_self (self : P2S) (product : MTP) (tn : Std.U16) (cs : Std.U32)
+    (r : core.result.Result Unit PWE) (self' : P2S) (p : MTP) (hcls : mpBEq p product = true)
+    (h : automata.product_writes_map.ProductToStateMap.insert self product tn cs
+      = Result.ok (r, self')) :
+    ∀ (W : WriteMap), lookupBy mpBEq p self'.prod_to_state_map.entries = some W →
+      ∀ x ∈ W.entries,
+        (x ∈ (match lookupBy mpBEq p self.prod_to_state_map.entries with
+              | none => ([] : List (Std.U16 × Std.U32))
+              | some B => B.entries)) ∨ x = (tn, cs) := by
+  have heqU16 : ∀ a b : Std.U16, eqU16 a b = true → a = b := fun a b hv =>
+    Aeneas.Std.UScalar.val_eq_imp a b (decide_eq_true_eq.mp hv)
+  have hB' : lookupBy mpBEq p self'.prod_to_state_map.entries
+      = lookupBy mpBEq product self'.prod_to_state_map.entries := lookupBy_congr hcls _
+  intro W hW x hx
+  cases hbold : lookupBy mpBEq product self.prod_to_state_map.entries with
+  | none =>
+    -- the class is not in the map, so the entry is vacant
+    have hnone : entryIndexBy mpBEq product self.prod_to_state_map.entries = none :=
+      entryIndexBy_none_of_lookupBy_none product hbold
+    have hWv : W.entries = [] ∨ W.entries = [(tn, cs)] := by
+      cases r with
+      | Ok u =>
+        right
+        have hf := ptsm_insert_lookup_fresh self product tn cs self' h hnone
+        rw [hB'] at hW
+        rw [hf] at hW
+        exact congrArg (fun m : WriteMap => m.entries) (Option.some.inj hW).symm ▸ rfl
+      | Err e =>
+        left
+        obtain ⟨W', hent, hWv⟩ := ptsm_insert_contents_err self product tn cs e self' h
+        rw [hB', hent, lookupBy_entryInsert_self] at hW
+        have hWW : W' = W := Option.some.inj hW
+        rw [← hWW, hWv, hnone]
+    rcases hWv with h0 | h1
+    · rw [h0] at hx
+      exact absurd hx (List.not_mem_nil)
+    · rw [h1] at hx
+      simp only [List.mem_singleton] at hx
+      rw [hx]
+      exact Or.inr rfl
+  | some B =>
+    have hkey : (match entryIndexBy mpBEq product self.prod_to_state_map.entries with
+        | none => ([] : List (Std.U16 × Std.U32))
+        | some q => q.1.entries) = B.entries := entryIndexBy_table_eq product hbold
+    have hBp : lookupBy mpBEq p self.prod_to_state_map.entries = some B := by
+      rw [lookupBy_congr hcls _, hbold]
+    rw [hBp]
+    cases r with
+    | Ok u =>
+      have hWv : W.entries = (insertBy eqU16 tn cs B.entries).2 := by
+        rw [hB', ptsm_insert_lookup self product tn cs self' h, hkey] at hW
+        exact congrArg (fun m : WriteMap => m.entries) (Option.some.inj hW).symm ▸ rfl
+      rw [hWv] at hx
+      exact insertBy_subset eqU16 heqU16 tn cs B.entries x hx
+    | Err e =>
+      obtain ⟨W', hent, hWv⟩ := ptsm_insert_contents_err self product tn cs e self' h
+      rw [hB', hent, lookupBy_entryInsert_self] at hW
+      have hWW : W' = W := Option.some.inj hW
+      have hWe : W.entries = B.entries := by rw [← hWW, hWv, hkey]
+      rw [hWe] at hx
+      exact Or.inl hx
+
+/-- **An insert of this product's class re-inserts this very pair**, so a pair already in the table
+survives it (the loop induction's step, presence form). -/
+theorem ptsm_insert_class_mem (self : P2S) (product : MTP) (tn : Std.U16) (cs : Std.U32)
+    (r : core.result.Result Unit PWE) (self' : P2S) (p : MTP) (hcls : mpBEq p product = true)
+    (h : automata.product_writes_map.ProductToStateMap.insert self product tn cs
+      = Result.ok (r, self'))
+    (B : WriteMap) (hB : lookupBy mpBEq p self.prod_to_state_map.entries = some B)
+    (hmem : (tn, cs) ∈ B.entries) :
+    ∃ W : WriteMap, lookupBy mpBEq p self'.prod_to_state_map.entries = some W ∧
+      (tn, cs) ∈ W.entries := by
+  have heqU16 : ∀ a b : Std.U16, eqU16 a b = true → a = b := fun a b hv =>
+    Aeneas.Std.UScalar.val_eq_imp a b (decide_eq_true_eq.mp hv)
+  have hB₁ : lookupBy mpBEq p self.prod_to_state_map.entries
+      = lookupBy mpBEq product self.prod_to_state_map.entries := lookupBy_congr hcls _
+  have hB' : lookupBy mpBEq p self'.prod_to_state_map.entries
+      = lookupBy mpBEq product self'.prod_to_state_map.entries := lookupBy_congr hcls _
+  rw [hB₁] at hB
+  have hkey : (match entryIndexBy mpBEq product self.prod_to_state_map.entries with
+      | none => ([] : List (Std.U16 × Std.U32))
+      | some q => q.1.entries) = B.entries := entryIndexBy_table_eq product hB
+  cases r with
+  | Ok u =>
+    refine ⟨{ entries := (insertBy eqU16 tn cs B.entries).2 }, ?_, ?_⟩
+    · rw [hB', ptsm_insert_lookup self product tn cs self' h, hkey]
+    · exact insertBy_mem_self eqU16 heqU16 tn cs B.entries
+  | Err e =>
+    obtain ⟨W, hent, hWv⟩ := ptsm_insert_contents_err self product tn cs e self' h
+    refine ⟨W, ?_, ?_⟩
+    · rw [hB', hent]
+      exact lookupBy_entryInsert_self product W _
+    · rw [hWv, hkey]
+      exact hmem
+
+
+/-! ## §6 The map has no empty tables
+
+The fold's *presence* half (`ReverseStateEqMapContentsSpecs` §5) needs one shape fact about the
+map: **no binding's write table is empty** — every binding was created by an insert, and an insert
+always puts a pair into the table.  The only case that could break it is a *vacant* entry taking
+the *conflict* branch, which is impossible: a vacant entry hands out the empty `BTreeMap`, so the
+value read at the tape is `cs` and `existing != cs` is false. -/
+
+/-- The `Option::map` closure `ProductToStateMap::insert` uses is the identity. -/
+theorem optionMap_insert_closure (o : Option Std.U32) :
+    core.option.Option.map
+      automata.product_writes_map.ProductToStateMap.insert.closure.Insts.CoreOpsFunctionFnOnceTupleShared0U32U32
+      o () = Result.ok o := by
+  cases o with
+  | none => rfl
+  | some x =>
+    simp [core.option.Option.map,
+      automata.product_writes_map.ProductToStateMap.insert.closure.Insts.CoreOpsFunctionFnOnceTupleShared0U32U32.call_once]
+
+/-- `Option::unwrap_or` is `getD`. -/
+theorem unwrapOr_eq_getD {T : Type _} (o : Option T) (d : T) :
+    core.option.Option.unwrap_or o d = o.getD d := by
+  cases o with
+  | none => rfl
+  | some x => rfl
+
+/-- The value `insert` compares against `cs`: the table's entry at the tape, or `cs`. -/
+theorem existing_eq (wm : WriteMap) (tn : Std.U16) (cs : Std.U32) (o o1 : Option Std.U32)
+    (ex : Std.U32)
+    (hget : alloc.collections.btree.map.BTreeMap.get
+        alloc.alloc.Global.Insts.CoreAllocAllocatorClone (core.borrow.Borrow.Blanket Std.U16)
+        core.cmp.OrdU16 core.cmp.OrdU16 wm tn = Result.ok o)
+    (hom : core.option.Option.map
+        automata.product_writes_map.ProductToStateMap.insert.closure.Insts.CoreOpsFunctionFnOnceTupleShared0U32U32
+        o () = Result.ok o1)
+    (hu : Aeneas.Std.lift (core.option.Option.unwrap_or o1 cs) = Result.ok ex) :
+    ex = (lookupBy eqU16 tn wm.entries).getD cs := by
+  rw [btree_get_eq alloc.alloc.Global.Insts.CoreAllocAllocatorClone core.cmp.OrdU16
+    AutomataBuilder.ContainersAeneas.totalOrd_u16 eqU16 cmpEq_u16 wm tn] at hget
+  have ho : o = lookupBy eqU16 tn wm.entries := (Result.ok_injective hget).symm
+  have ho1 : o1 = o := by
+    rw [optionMap_insert_closure o] at hom
+    exact (Result.ok_injective hom).symm
+  have hex : ex = core.option.Option.unwrap_or o1 cs := (Result.ok_injective hu).symm
+  rw [hex, ho1, ho, unwrapOr_eq_getD]
+
+/-- **The conflict branch's entry was occupied** (a vacant entry cannot conflict). -/
+theorem ptsm_insert_err_occupied (self : P2S) (product : MTP) (tn : Std.U16) (cs : Std.U32)
+    (e : PWE) (self' : P2S)
+    (h : automata.product_writes_map.ProductToStateMap.insert self product tn cs
+      = Result.ok (core.result.Result.Err e, self')) :
+    ∃ B : WriteMap, lookupBy mpBEq product self.prod_to_state_map.entries = some B := by
+  have hh := h
+  unfold automata.product_writes_map.ProductToStateMap.insert at hh
+  obtain ⟨mtp, hcl, hh⟩ := bind_eq_ok hh
+  obtain ⟨p1, hent, hh⟩ := bind_eq_ok hh
+  obtain ⟨en, eb⟩ := p1
+  obtain ⟨p2, hod, hh⟩ := bind_eq_ok hh
+  obtain ⟨wm, odb⟩ := p2
+  obtain ⟨o, hget, hh⟩ := bind_eq_ok hh
+  obtain ⟨o1, hom, hh⟩ := bind_eq_ok hh
+  obtain ⟨ex, hu, hh⟩ := bind_eq_ok hh
+  have hmtp : mtp = product := by
+    rw [AutomataBuilder.MTProductOrdSpecs.product_clone_id] at hcl
+    exact (Result.ok_injective hcl).symm
+  subst mtp
+  have hex := existing_eq wm tn cs o o1 ex hget hom hu
+  -- the entry scan's shape
+  have he : en = entryGo mpBEq product self.prod_to_state_map.entries
+      self.prod_to_state_map.entries 0 := by
+    have hgo : indexmap.map.IndexMap._entryOfGo
+        automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq product
+          self.prod_to_state_map.entries self.prod_to_state_map.entries 0
+        = Result.ok (entryGo mpBEq product self.prod_to_state_map.entries
+            self.prod_to_state_map.entries 0) :=
+      entryOfGo_eq _ mpBEq (fun a b => AutomataBuilder.OverlapProductsSpecs.mtp_eq_eq a b) product
+        self.prod_to_state_map.entries self.prod_to_state_map.entries 0
+    have hh' : Aeneas.Std.bind
+        (indexmap.map.IndexMap._entryOf
+          automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq product
+            self.prod_to_state_map.entries)
+        (fun e => Result.ok (e, indexmap.map.IndexMap._entryBack))
+        = Result.ok (en, eb) := hent
+    rw [show indexmap.map.IndexMap._entryOf
+          automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq product
+            self.prod_to_state_map.entries
+          = Result.ok (entryGo mpBEq product self.prod_to_state_map.entries
+              self.prod_to_state_map.entries 0) from hgo,
+      Aeneas.Std.bind_ok] at hh'
+    exact (Prod.mk.inj (Result.ok_injective hh')).1.symm
+  -- if the entry were vacant, the table read would be `cs` and the branch would be `Ok`
+  cases hk : entryIndexBy mpBEq product self.prod_to_state_map.entries with
+  | none =>
+    exfalso
+    rw [he, entryGo_eq_vacant product _ _ 0 hk] at hod
+    have hwm : wm.entries = [] := orDefault_vacant hod
+    rw [hwm] at hex
+    -- `existing = cs` in the vacant case
+    have hcs : (lookupBy eqU16 tn ([] : List (Std.U16 × Std.U32))).getD cs = cs := rfl
+    rw [hcs] at hex
+    split at hh
+    · -- the conflict branch: `existing != cs`, but `existing = cs`
+      rename_i hne
+      rw [hex] at hne
+      simp at hne
+    · -- the inserting branch answers `.Ok ()`, which the hypothesis excludes
+      obtain ⟨p3, hbi, hh⟩ := bind_eq_ok hh
+      obtain ⟨p4, hhi, hh⟩ := bind_eq_ok hh
+      have h1 := (Prod.mk.inj (Result.ok_injective hh)).1
+      cases h1
+  | some p =>
+    obtain ⟨B, i⟩ := p
+    exact ⟨B, lookupBy_eq_of_entryIndexBy product hk⟩
+
+/-- **`insertBy` of a non-empty list is non-empty.** -/
+theorem insertBy_ne_nil {K V : Type _} (eq : K → K → Bool) (k : K) (v : V) :
+    ∀ es : List (K × V), es ≠ [] → (insertBy eq k v es).2 ≠ [] := by
+  intro es
+  induction es with
+  | nil => intro h; exact absurd rfl h
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro _
+    rw [insertBy]
+    split <;> simp
+
+/-- **A non-empty table stays non-empty** through any insert (this is the fold's presence step at
+one insert). -/
+theorem ptsm_insert_lookup_nonempty (self : P2S) (product : MTP) (tn : Std.U16) (cs : Std.U32)
+    (r : core.result.Result Unit PWE) (self' : P2S)
+    (h : automata.product_writes_map.ProductToStateMap.insert self product tn cs
+      = Result.ok (r, self'))
+    (p : MTP) (hpres : ∃ B : WriteMap,
+      lookupBy mpBEq p self.prod_to_state_map.entries = some B ∧ B.entries ≠ []) :
+    ∃ W : WriteMap, lookupBy mpBEq p self'.prod_to_state_map.entries = some W ∧
+      W.entries ≠ [] := by
+  obtain ⟨B, hB, hne⟩ := hpres
+  by_cases hcls : mpBEq p product = true
+  · have hB₁ : lookupBy mpBEq p self.prod_to_state_map.entries
+        = lookupBy mpBEq product self.prod_to_state_map.entries := lookupBy_congr hcls _
+    rw [hB₁] at hB
+    have hkey : (match entryIndexBy mpBEq product self.prod_to_state_map.entries with
+        | none => ([] : List (Std.U16 × Std.U32))
+        | some q => q.1.entries) = B.entries := entryIndexBy_table_eq product hB
+    have hB' : lookupBy mpBEq p self'.prod_to_state_map.entries
+        = lookupBy mpBEq product self'.prod_to_state_map.entries := lookupBy_congr hcls _
+    cases r with
+    | Ok u =>
+      refine ⟨{ entries := (insertBy eqU16 tn cs B.entries).2 }, ?_, insertBy_ne_nil _ _ _ _ hne⟩
+      rw [hB', ptsm_insert_lookup self product tn cs self' h, hkey]
+    | Err e =>
+      obtain ⟨W, hent, hWv⟩ := ptsm_insert_contents_err self product tn cs e self' h
+      refine ⟨W, ?_, ?_⟩
+      · rw [hB', hent]
+        exact lookupBy_entryInsert_self product W _
+      · rw [hWv, hkey]
+        exact hne
+  · have hcls' : mpBEq p product = false := by
+      cases hv : mpBEq p product with
+      | false => rfl
+      | true => exact absurd hv hcls
+    refine ⟨B, ?_, hne⟩
+    rw [ptsm_insert_class_other self product tn cs r self' p hcls' h]
+    exact hB
+
 
 end AutomataBuilder.ProductToStateMapContentsSpecs
