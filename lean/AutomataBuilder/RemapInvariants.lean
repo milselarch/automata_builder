@@ -39,6 +39,11 @@ them until now:
   `build_remap_state_paths`-then-loop part of `build_remap_states`, with the generated paths'
   non-emptiness (`genList_length_eq`), tape order (`genList_tape_no_eq`) and validity
   (`validTapeNo`) read straight off the enumeration.
+* §17 the same assembly with the **size bound in place of §14–§15's container-level counter
+  hypothesis**: `wf_covers_build_remap_states_loop_bounded` (and its paths-level form) is what a
+  caller holding a *call equation* can use, plus `wf_new`/`build_remap_states_eq_parts`, which read
+  `MultiTapeStatePathRemap::new`'s bundle and a `build_remap_states` call's parts off the equations.
+  §17 is what pins the top-level theorems' `rr` as the code's own `build_remap_states`.
 
 The non-emptiness/tape-order hypotheses of §7 are the *generated* paths' own properties:
 `GenListPaths.genList_length_eq` (a path of a non-empty tape list is non-empty) and
@@ -1200,4 +1205,228 @@ theorem href_of_genList_mem {r : MP} (hidx : Indexed r) {sp : MPaths} (hcov : Co
   exact ⟨u, by rw [← hxe]; exact hu, by rw [← hxe]; exact hmem⟩
 
 
+/-! ## §17 The loop's counter from `WF` and one size bound, not from a container axiom
+
+§14–§15's assembled statements take
+
+    (hcounter : ∀ m : MP, ∃ c : Std.U32, remap_counter_end m = Result.ok c),
+
+a *global* statement about the container (`MultiTapeStatePathRemap`): every remap, however many
+entries it happens to hold, can allocate its next id.  Nothing in the code establishes that — a
+remap with `2 ^ 32` stored paths would overflow — and a caller holding only a *call equation*
+(`build_remap_states … = ok rr`) cannot supply it either, since an equation about one run says
+nothing about the other `m` the hypothesis quantifies over.
+
+What the code's own run supplies is the size bound: the paths handed to the loop are `genList`'s,
+so the entries never exceed their number, and §10 threads exactly `entries.length + |ps| + 2 ≤
+u32::MAX`.  §8's `remap_counter_end_eq` turns `Indexed` + that bound into the counter at each remap
+the loop actually builds, so the loop spec can be restated with the *bound* in place of
+`hcounter`.  That is the form the pinning of `rr` as `build_remap_states` needs: from `WF` of the
+remap `new` returned and `entries.length + #paths + 2 ≤ u32::MAX`, the loop's output is `WF` and
+`Covers` — no container-level counter hypothesis anywhere. -/
+
+/-- The counter exists, from `Indexed`'s consecutive ids (§8), as soon as the entries fit. -/
+theorem counter_exists_of_wf {r : MP} (hwf : WF r)
+    (hbound : r.tape_state_path_remap.entries.length + 2 ≤ Std.U32.max) :
+    ∃ c : Std.U32,
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap_counter_end r = Result.ok c := by
+  obtain ⟨c, hc, -⟩ := remap_counter_end_eq hwf.toRemapLinked.toIndexed hbound
+  exact ⟨c, hc⟩
+
+/-- The fold spec with the counter derived from the bundle and the size bound. -/
+theorem build_remap_states_loop_spec_bounded_aux (l : List MPV) :
+    ∀ (iter : alloc.vec.into_iter.IntoIter MPV), iter.val = l →
+    ∀ (remap : MP), WF remap →
+      (∀ path ∈ l, ∀ s ∈ path.val, validTapeNo remap.tape_nos s = true) →
+      (∀ p ∈ l, p.val ≠ []) →
+      (∀ p ∈ l, p.val.map (fun s => s.tape_no) = remap.tape_nos.val) →
+      remap.tape_state_path_remap.entries.length + l.length + 2 ≤ Std.U32.max →
+      Std.WP.dspec
+        (automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter remap)
+        (fun m' => RemapFold remap l m') := by
+  induction l with
+  | nil =>
+    intro iter hiter remap hwf hall hne htape hbound
+    rw [automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop.eq_1,
+      next_nil iter hiter]
+    simp only [Aeneas.Std.bind_ok]
+    change Std.WP.dspec (Result.ok remap) _
+    simp only [Std.WP.dspec_ok]
+    exact RemapFold.nil remap
+  | cons p ps ih =>
+    intro iter hiter remap hwf hall hne htape hbound
+    obtain ⟨iter1, hval, hnext⟩ := next_cons iter p ps hiter
+    have hb : remap.tape_state_path_remap.entries.length + 2 ≤ Std.U32.max := by
+      simp only [List.length_cons] at hbound
+      omega
+    obtain ⟨c, hc, hcv⟩ := remap_counter_end_eq hwf.toRemapLinked.toIndexed hb
+    rw [automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop.eq_1, hnext]
+    simp only [Aeneas.Std.bind_ok]
+    refine Std.WP.dspec_bind
+      (insert_overlap_path_step remap p ?_ ⟨c, hc⟩) ?_
+    · intro s hs
+      exact hall p (by simp) s hs
+    · intro x hx
+      change Std.WP.dspec (do let _ ← core.result.Result.unwrap alloc.string.String.Insts.CoreFmtDebug x.1; automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter1 x.2) _
+      obtain ⟨c', hc', v, hv, hremap⟩ := hx
+      have hc'c : c' = c := Result.ok_injective (hc'.symm.trans hc)
+      have hremap' : x.2 = stepRemap remap p c := by rw [hremap, hc'c]
+      have hcv' : c.val = remap.tape_state_path_remap.entries.length + 2 := hc'c ▸ hcv
+      refine Std.WP.dspec_bind
+        (unwrap_dspec alloc.string.String.Insts.CoreFmtDebug x.1 ⟨v, hv⟩) ?_
+      intro u hu
+      have hrec := ih iter1 hval x.2
+        (by
+          rw [hremap']
+          exact wf_stepRemap hwf (hne p (by simp)) (htape p (by simp)) hcv')
+        (by
+          intro path hpath s hs
+          rw [hremap', stepRemap_tape_nos]
+          exact hall path (by simp [hpath]) s hs)
+        (by
+          intro p' hp'
+          exact hne p' (by simp [hp']))
+        (by
+          intro p' hp'
+          rw [hremap', stepRemap_tape_nos]
+          exact htape p' (by simp [hp']))
+        (by
+          rw [hremap']
+          have hle := stepRemap_entries_length_le remap p c
+          simp only [List.length_cons] at hbound
+          omega)
+      exact Std.WP.dspec_mono hrec
+        (fun m' hm' => RemapFold.cons remap p ps c m' hc (hremap' ▸ hm'))
+
+/-- The loop spec: `RemapFold` from `WF` and the size bound. -/
+theorem build_remap_states_loop_spec_bounded (iter : alloc.vec.into_iter.IntoIter MPV)
+    (remap : MP)
+    (hwf : WF remap)
+    (hall : ∀ path ∈ iter.val, ∀ s ∈ path.val, validTapeNo remap.tape_nos s = true)
+    (hne : ∀ p ∈ iter.val, p.val ≠ [])
+    (htape : ∀ p ∈ iter.val, p.val.map (fun s => s.tape_no) = remap.tape_nos.val)
+    (hbound : remap.tape_state_path_remap.entries.length + iter.val.length + 2 ≤ Std.U32.max) :
+    Std.WP.dspec
+      (automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter remap)
+      (fun m' => RemapFold remap iter.val m') :=
+  build_remap_states_loop_spec_bounded_aux iter.val iter rfl remap hwf hall hne htape hbound
+
+/-- **The loop's output is `WF` and `Covers`** at the size bound — §14's and §15's assembled
+statements in one, with the container-level counter hypothesis replaced by the numeric bound. -/
+theorem wf_covers_build_remap_states_loop_bounded (iter : alloc.vec.into_iter.IntoIter MPV)
+    (remap : MP)
+    (hwf : WF remap)
+    (hall : ∀ path ∈ iter.val, ∀ s ∈ path.val, validTapeNo remap.tape_nos s = true)
+    (hne : ∀ p ∈ iter.val, p.val ≠ [])
+    (htape : ∀ p ∈ iter.val, p.val.map (fun s => s.tape_no) = remap.tape_nos.val)
+    (hbound : remap.tape_state_path_remap.entries.length + iter.val.length + 2 ≤ Std.U32.max) :
+    Std.WP.dspec
+      (automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter remap)
+      (fun m' => WF m' ∧ Covers m' iter.val) :=
+  Std.WP.dspec_and
+    (Std.WP.dspec_mono
+      (build_remap_states_loop_spec_bounded iter remap hwf hall hne htape hbound)
+      (fun m' h => wf_remapFold remap iter.val m' h hwf
+        (fun p hp => ⟨hne p hp, htape p hp⟩) hbound))
+    (Std.WP.dspec_mono
+      (build_remap_states_loop_spec_bounded iter remap hwf hall hne htape hbound)
+      (fun m' h => covers_remapFold remap iter.val m' h))
+
+/-- The paths-level form of `wf_covers_build_remap_states_loop_bounded`: the loop over the
+enumeration's own path vector `sp`. -/
+theorem wf_covers_build_remap_states_from_paths_bounded (tape_nos : Slice Std.U16)
+    (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (remap : MP) (sp : MPaths) (hwf : WF remap) (hv : remap.tape_nos.val = tape_nos.val)
+    (htape_nos : tape_nos.val ≠ [])
+    (hsp : sp.val.map (fun x => x.val) =
+      AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tape_nos.val [])
+    (hbound : remap.tape_state_path_remap.entries.length
+      + (AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tape_nos.val []).length
+      + 2 ≤ Std.U32.max) :
+    Std.WP.dspec
+      (do let iter ← alloc.vec.IntoIteratorVec.into_iter sp
+          automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop iter remap)
+      (fun m' => WF m' ∧ Covers m' sp.val) := by
+  refine Std.WP.dspec_bind (intoIter_spec sp) ?_
+  intro iter hiter
+  refine Std.WP.dspec_mono
+    (wf_covers_build_remap_states_loop_bounded iter remap hwf ?_ ?_ ?_ ?_)
+    (fun m' h => by rw [← hiter]; exact h)
+  · rw [hiter]
+    intro path hpath s hs
+    have hpv : path.val ∈ sp.val.map (fun x => x.val) := List.mem_map_of_mem hpath
+    rw [hsp] at hpv
+    exact genList_validTapeNo mtsm overlaps ast remap.tape_nos (hv ▸ hpv) s hs
+  · rw [hiter]
+    intro p hp
+    have hpv : p.val ∈ sp.val.map (fun x => x.val) := List.mem_map_of_mem hp
+    rw [hsp] at hpv
+    have hlen := AutomataBuilder.GenListPaths.genList_length_eq mtsm overlaps ast tape_nos.val []
+      hpv
+    simp only [List.length_nil, Nat.zero_add] at hlen
+    intro h
+    exact htape_nos (List.eq_nil_of_length_eq_zero (by rw [← hlen, h]; rfl))
+  · rw [hiter]
+    intro p hp
+    have hpv : p.val ∈ sp.val.map (fun x => x.val) := List.mem_map_of_mem hp
+    rw [hsp] at hpv
+    rw [AutomataBuilder.GenListPaths.genList_tape_no_eq mtsm overlaps ast tape_nos.val [] hpv]
+    simp only [List.map_nil, List.nil_append, hv]
+  · rw [hiter]
+    have hlen : sp.val.length =
+        (AutomataBuilder.BuildRemapStatePathsSpecs.genList mtsm overlaps ast tape_nos.val []).length := by
+      have h2 : (sp.val.map (fun x => x.val)).length = sp.val.length := by rw [List.length_map]
+      rw [hsp] at h2
+      omega
+    omega
+
+/-- **`MultiTapeStatePathRemap::new`'s output is `WF` and empty**, read off its own call equation.
+The one thing a call equation does *not* give is the `tape_nos` field's value: it comes from
+`Vec::from`, an axiom of `FunsExternal`, so `new`'s equation says only that *some* vector was
+produced (`RemapInvariants` §13 records the same caveat).  That is why the assembly states the tape
+order as its own hypothesis. -/
+theorem wf_new (tape_nos : Slice Std.U16) (start : Std.U32) {r : MP}
+    (hstart : start.val = 2)
+    (h : automata.multi_tape_builder.MultiTapeStatePathRemap.new tape_nos start = Result.ok r) :
+    WF r ∧ r.tape_state_path_remap.entries = [] := by
+  simp only [automata.multi_tape_builder.MultiTapeStatePathRemap.new] at h
+  have hge : start ≥ automata.multi_tape_builder.REMAP_COUNTER_START := by
+    show (automata.multi_tape_builder.REMAP_COUNTER_START : Std.U32) ≤ start
+    simp [hstart, automata.multi_tape_builder.REMAP_COUNTER_START]
+  rw [show massert (start ≥ automata.multi_tape_builder.REMAP_COUNTER_START) = Result.ok ()
+    from by simp only [massert, hge, ite_true], Aeneas.Std.bind_ok] at h
+  simp only [indexmap.map.IndexMapKVRandomState.new,
+    std.collections.hash.map.HashMapKVRandomStateGlobal.new,
+    alloc.collections.btree.set.BTreeSetTGlobal.new, Aeneas.Std.bind_ok] at h
+  obtain ⟨v, hv, h⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+  rw [Result.ok.injEq] at h
+  subst h
+  exact ⟨wf_remapOf v start hstart _ _ _ rfl rfl, rfl⟩
+
+/-- **The pieces of a successful `build_remap_states` call**: the remap `new` built, the paths the
+enumeration produced, the iterator over them, and the loop's run.  (`build_remap_states` is `new`
+followed by the enumeration and the loop, so this is `ResultLaws.bind_eq_ok` three times, plus
+`into_iter`'s definitional equation `iter.val = sp.val`.) -/
+theorem build_remap_states_eq_parts (tape_nos : Slice Std.U16)
+    (mtsm : automata.tape_overlaps.MultiTapeStatesMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (start : Std.U32) {r : MP}
+    (h : automata.multi_tape_builder.MultiTapeBuilder.build_remap_states
+      tape_nos mtsm overlaps start = Result.ok r) :
+    ∃ (remap : MP) (sp : MPaths) (iter : alloc.vec.into_iter.IntoIter MPV),
+      automata.multi_tape_builder.MultiTapeStatePathRemap.new tape_nos start = Result.ok remap ∧
+      automata.multi_tape_builder.MultiTapeBuilder.build_remap_state_paths
+        tape_nos mtsm overlaps = Result.ok sp ∧
+      iter.val = sp.val ∧
+      automata.multi_tape_builder.MultiTapeBuilder.build_remap_states_loop
+        iter remap = Result.ok r := by
+  simp only [automata.multi_tape_builder.MultiTapeBuilder.build_remap_states] at h
+  obtain ⟨remap, hremap, h⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+  obtain ⟨sp, hsp, h⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+  obtain ⟨iter, hiter, hloop⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+  have hii : alloc.vec.IntoIteratorVec.into_iter sp
+      = Result.ok (⟨sp.slice⟩ : alloc.vec.into_iter.IntoIter MPV) := rfl
+  have heq : iter = (⟨sp.slice⟩ : alloc.vec.into_iter.IntoIter MPV) :=
+    Result.ok_injective (hiter.symm.trans hii)
+  exact ⟨remap, sp, iter, hremap, hsp, by rw [heq], hloop⟩
 end AutomataBuilder.RemapInvariants

@@ -60,12 +60,17 @@ Sections:
    `pathOfVec_eq_mkPath_of_pairs`, `comboStepFactsOf_congr`, `comboStepFactsOf_of_pairs`;
 §6 `ComboReassignFacts`, `comboBindingFacts_of_reassign`;
 §7 `mem_whitelist_reassigned`, `pathOfVec_reassigned_eq_applyWrites`,
-   `comboReassignFacts_of_analysis`, and what is left of `hstep`.
+   `comboReassignFacts_of_analysis`, and what is left of `hstep`;
+§8 `comboOutputRemap_of_phase` — `comboOutputRemap_of_global` fed with the `asts`-level facts
+   `WhitelistContentSpecs.remapFacts_of_remap_states` proves from the code's own two calls, so
+   the top-level `hout` is a theorem given `hsub` (`BuildTransitionsConsistencySpecs`) and
+   `hallowed`.
 -/
 import AutomataBuilder.ComboEnumerationAppSpecs
 import AutomataBuilder.CompileTapesEnumeration
 import AutomataBuilder.BuildTransitionsProductSpecs
 import AutomataBuilder.GenListSubSpecs
+import AutomataBuilder.WhitelistContentSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -945,4 +950,63 @@ theorem comboReassignFacts_of_analysis {r : RemapC} {pw : WriteMap} {tapes : Tap
   ⟨hout,
    fun _ hv => pathOfVec_reassigned_eq_applyWrites htapes hnodup hpw hv⟩
 
+/-- **`hout` from the phase's own run.**  `comboOutputRemap_of_global` asks for three facts at the
+phase's map `asts` — the code's `remap` succeeds on the write-reassigned output path and neither
+`HaltB` nor `VoidB` fires there — plus `WritesWhitelisted asts pw` and the sub-whitelist `hsub`.
+`WhitelistContentSpecs.remapFacts_of_remap_states` *proves* all of them from the two calls the code
+makes (`build_global_state_path_remap_loop0` for `asts`, `build_remap_states` for `r`), so this
+lemma is the form the two top-level theorems take `hout` in: the remaining inputs are the phase
+facts (`hw`, `hE`, `hH`, `hV`), the overlap closure `ha` (= `hallowed`), and `hsub` — the last being
+`BuildTransitionsConsistencySpecs.hsub_of_prelude`'s conclusion. -/
+theorem comboOutputRemap_of_phase {r : RemapC} {pw : WriteMap} {asts : MTSM}
+    {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps}
+    {ast : MTSSet} {l0 : List (Std.I64 × MTSM)}
+    (hsub : ∀ p ∈ l0, ∀ tn : Std.U16,
+      AutomataBuilder.BuildRemapStatePathsSpecs.cellStates p.2 tn ⊆
+        AutomataBuilder.BuildRemapStatePathsSpecs.cellStates asts tn)
+    (hw : AutomataBuilder.OutputPathGlue.WritesWhitelisted asts pw)
+    (ha : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw)
+    (hE : ∀ v : MStateVec,
+      v.val ∈ AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
+        all_tape_nos.val [] →
+      ∃ u : Std.U32,
+        AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref v) = .Ok u)
+    (hH : ∀ v : MStateVec,
+      v.val ∈ AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
+        all_tape_nos.val [] →
+      AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref v) = false)
+    (hV : ∀ v : MStateVec,
+      v.val ∈ AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
+        all_tape_nos.val [] →
+      AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref v) = false) :
+    ∀ p ∈ l0, p.1.val = 0 →
+      ComboOutputRemap r pw all_tape_nos overlaps ast p := by
+  classical
+  intro p hp hp0
+  -- the id the remap answers, as a function of the path (`hvalid` is a `∀` over `f v`)
+  let f : MStateVec → Std.U32 := fun v =>
+    if h : ∃ u : Std.U32,
+        AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref v) = .Ok u then
+      Classical.choose h else 0#u32
+  have hvalid : ∀ v : MStateVec,
+      v.val ∈ AutomataBuilder.GetStatesForTapeSpecs.insertAll eqL []
+        (AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
+          all_tape_nos.val []) →
+      automata.multi_tape_builder.MultiTapeStatePathRemap.remap r (alloc.vec.Vec.deref v)
+        = Result.ok (core.result.Result.Ok (f v)) := by
+    intro v hv
+    have hv' : v.val ∈ AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
+        all_tape_nos.val [] := mem_insertAll_nil_iff.mp hv
+    have hex := hE v hv'
+    have hf : f v = Classical.choose hex := by
+      simp only [f, dite_eq_left hex]
+    have hspec : AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref v) = .Ok (f v) := by
+      rw [hf]
+      exact Classical.choose_spec hex
+    rw [AutomataBuilder.ComboLeafSpecs.remap_eq, hspec]
+  exact comboOutputRemap_of_global (hsub p hp) hw ha hvalid
+    (fun v hv => hH v (mem_insertAll_nil_iff.mp hv))
+    (fun v hv => hV v (mem_insertAll_nil_iff.mp hv))
+
 end AutomataBuilder.BuildTransitionsStepFactsSpecs
+

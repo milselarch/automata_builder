@@ -39,6 +39,13 @@ What is a hypothesis, and why:
 * `IndexMapIterNextSpec` — `indexmap.map.iter.Iter::next` is an `axiom` in `FunsExternal.lean`
   (the crate's iterator adaptors are not modelled), so *which* binding the iterator hands out is
   not derivable.  The statement is the obvious one (the head of `entries`, the tail remaining).
+* §11 the `asts`-level remap facts at the code's own `build_remap_states`:
+  `remapFacts_of_remap_states` proves, from the two calls the code makes
+  (`build_global_state_path_remap_loop0` for the map, `build_remap_states` for the remap), that
+  `WritesWhitelisted asts pw` holds and that every generated path is neither `HALT` nor `VOID` and
+  has a stored id — the three inputs `BuildTransitionsStepFactsSpecs.comboOutputRemap_of_global`
+  wants at `asts`.  The one thing a call equation cannot give is the remap's `tape_nos` (filled by
+  `Vec::from`, an axiom of `FunsExternal`), which is stated as `hinit`.
 -/
 import AutomataBuilder.OutputPathGlue
 import AutomataBuilder.TransitionProductSpecs
@@ -1465,4 +1472,181 @@ theorem keyMem_touchBack_present (self : TO) (state : MTState) (bm : OffMap) (i 
         (⟨bm.entries.set j (0#i64, bs')⟩ : OffMap))⟩ : TOMap)⟩ : TO) s ↔ KeyMem self s :=
   keysMem_set self.overlaps.entries state bm i _ h s
 
+/-! ## §11 The `asts`-level remap facts, at the code's own `build_remap_states`
+
+`BuildTransitionsStepFactsSpecs.comboOutputRemap_of_global` reduces the per-binding residue
+`hout` to `WritesWhitelisted asts pw` plus three facts at the phase's map `asts`: the code's
+`remap` accepts the write-reassigned output path, and neither `HaltB` nor `VoidB` fires there.
+§7–§8 produce the two exclusions and the whitelist; what was missing is the *storage* half — that
+the remap actually holds the output path, i.e. `RemapInvariants.Covers` of the paths the code
+handed to `build_remap_states`.
+
+This section composes the two code calls, so the remap is no longer a parameter with a bundle
+hypothesis but the *output* of
+
+    build_remap_states tns asts overlaps REMAP_COUNTER_START
+
+— the call `build_global_state_path_remap` makes at `multi_tape_builder.rs:1582`.  `WF` and
+`Covers` of it are read off the run: `RemapInvariants` §17 states the loop spec at `WF` plus the
+size bound (no container-level counter hypothesis), §14 threads the generated paths'
+non-emptiness/tape order, and §15 turns the resulting fold into `Covers`.  The inputs are
+
+* the phase's call equation — for `WritesWhitelisted asts pw` and the two exclusions (§7–§8);
+* `WritesBound pwm pw` and `ProductStatesNe pwm`, the same provenance §7 asks for;
+* `hinit`, the one thing no call equation can give: `new` fills the remap's `tape_nos` from
+  `Vec::from`, an axiom of `FunsExternal` (`RemapInvariants.wf_new` §13), so "the remap carries the
+  tape numbers it was built with" is stated, not proved.  It is also what makes the loop's
+  `validTapeNo` side condition provable (`RemapInvariants.genList_validTapeNo`);
+* the two size bounds on `genList`'s length — the caller's own `usize`/`u32` checks.
+
+With this, `comboOutputRemap_of_global` is fed entirely by code facts and `hallowed`.
+-/
+/-- A `genList` path is no halt path, if the map's states are no `HALT_STATE`. -/
+theorem haltB_genList_of_ne {mtsm : MTSM} {overlaps : automata.tape_overlaps.TapeOverlaps}
+    {ast : MTSSet} {tns : List Std.U16}
+    (hne : ∀ (tn : Std.U16) (c : Std.U32), c ∈ cellStates mtsm tn →
+      c ≠ automata.rule_generator.HALT_STATE)
+    {v : MPV} (hv : v.val ∈ genList mtsm overlaps ast tns []) :
+    AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref v) = false := by
+  simp only [AutomataBuilder.ComboLeafSpecs.HaltB, AutomataBuilder.RemapCodeGlue.deref_val,
+    List.any_eq_false]
+  intro s hs
+  simp only [decide_eq_true_eq]
+  exact hne s.tape_no s.tape_cell_state (cellStates_of_genList hv s hs)
+
+/-- A `genList` path of a non-empty tape list is no void path, if the map's states are no
+`VOID_STATE` (the non-emptiness is what `VoidB`'s `all` needs). -/
+theorem voidB_genList_of_ne {mtsm : MTSM} {overlaps : automata.tape_overlaps.TapeOverlaps}
+    {ast : MTSSet} {tns : List Std.U16} (htns : tns ≠ [])
+    (hne : ∀ (tn : Std.U16) (c : Std.U32), c ∈ cellStates mtsm tn →
+      c ≠ automata.rule_generator.VOID_STATE)
+    {v : MPV} (hv : v.val ∈ genList mtsm overlaps ast tns []) :
+    AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref v) = false := by
+  have hlen := AutomataBuilder.GenListPaths.genList_length_eq mtsm overlaps ast tns [] hv
+  simp only [List.length_nil, Nat.zero_add] at hlen
+  have hnil : v.val ≠ [] := by
+    intro h0
+    rw [h0] at hlen
+    simp only [List.length_nil] at hlen
+    exact htns (List.eq_nil_of_length_eq_zero (by simpa using hlen.symm))
+  obtain ⟨s, hs⟩ := List.exists_mem_of_ne_nil v.val hnil
+  simp only [AutomataBuilder.ComboLeafSpecs.VoidB, AutomataBuilder.RemapCodeGlue.deref_val,
+    List.all_eq_false]
+  refine ⟨s, hs, ?_⟩
+  simp only [decide_eq_true_eq]
+  intro hc
+  exact hne s.tape_no s.tape_cell_state (cellStates_of_genList hv s hs) hc
+
+theorem remapFacts_of_remap_states (hnext : IndexMapIterNextSpec) (pwm : PWM)
+    (pw : WriteMap)
+    (hb : AutomataBuilder.CompileTapesRefinement.WritesBound pwm pw) (hne : ProductStatesNe pwm)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet) (tns : Slice Std.U16)
+    (htns : tns.val ≠ [])
+    (hast : ∀ tn : Std.U16, tns.val[0]? = some tn →
+      automata.tape_overlaps.TapeOverlaps.get_states_for_tape overlaps tn = Result.ok ast)
+    {asts : MTSM}
+    (hphase : (do let mtsm ← automata.tape_overlaps.MultiTapeStatesMap.new
+                  let iter ← automata.product_writes_map.ProductWritesMap.iter pwm
+                  automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
+                    iter mtsm) = Result.ok asts)
+    {r : automata.multi_tape_builder.MultiTapeStatePathRemap}
+    (hrr : automata.multi_tape_builder.MultiTapeBuilder.build_remap_states tns asts overlaps
+      automata.multi_tape_builder.REMAP_COUNTER_START = Result.ok r)
+    (hinit : ∀ r0 : automata.multi_tape_builder.MultiTapeStatePathRemap,
+      automata.multi_tape_builder.MultiTapeStatePathRemap.new tns
+        automata.multi_tape_builder.REMAP_COUNTER_START = Result.ok r0 →
+      r0.tape_nos.val = tns.val)
+    (hlen : (genList asts overlaps ast tns.val []).length ≤ Std.Usize.max)
+    (hbound : (genList asts overlaps ast tns.val []).length + 2 ≤ Std.U32.max) :
+    AutomataBuilder.OutputPathGlue.WritesWhitelisted asts pw ∧
+    (∀ v : MPV, v.val ∈ genList asts overlaps ast tns.val [] →
+      AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref v) = false) ∧
+    (∀ v : MPV, v.val ∈ genList asts overlaps ast tns.val [] →
+      AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref v) = false) ∧
+    (∀ v : MPV, v.val ∈ genList asts overlaps ast tns.val [] →
+      ∃ u : Std.U32,
+        AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref v) = .Ok u) := by
+  -- the phase's postcondition, at the call equation
+  have hpost := (Std.WP.dspec_ok asts).mp
+    (hphase ▸ outputPath_build_global_state_path_remap hnext pwm pw hb hne overlaps ast tns.val
+      htns)
+  obtain ⟨hw, -⟩ := hpost
+  -- the phase's sentinels: no state of the map is `HALT`/`VOID`
+  obtain ⟨hneH, hneV⟩ := (Std.WP.dspec_ok asts).mp
+    (hphase ▸ cellStates_ne_halt_void_build_global_state_path_remap hnext pwm hne)
+  -- the build call's own parts
+  obtain ⟨remap, sp, iter, hnew, hpaths, hval, hloop⟩ :=
+    AutomataBuilder.RemapInvariants.build_remap_states_eq_parts tns asts overlaps
+      automata.multi_tape_builder.REMAP_COUNTER_START hrr
+  obtain ⟨hwfnew, hempty⟩ :=
+    AutomataBuilder.RemapInvariants.wf_new tns automata.multi_tape_builder.REMAP_COUNTER_START
+      (by simp [automata.multi_tape_builder.REMAP_COUNTER_START]) hnew
+  -- the enumerated paths
+  have hsp : sp.val.map (fun x => x.val) = genList asts overlaps ast tns.val [] :=
+    (Std.WP.dspec_ok sp).mp (hpaths ▸
+      AutomataBuilder.BuildRemapStatePathsSpecs.build_remap_state_paths_dspec tns asts overlaps ast
+        hast hlen)
+  -- the loop's run: `WF` and `Covers`, at the size bound
+  have hsp_len : sp.val.length = (genList asts overlaps ast tns.val []).length := by
+    have h2 : (sp.val.map (fun x => x.val)).length = sp.val.length := by rw [List.length_map]
+    rw [hsp] at h2
+    omega
+  have hbound₀ : remap.tape_state_path_remap.entries.length + iter.val.length + 2 ≤ Std.U32.max := by
+    rw [hval, hempty, List.length_nil, Nat.zero_add, hsp_len]
+    exact hbound
+  have hvalid : ∀ path ∈ iter.val, ∀ s ∈ path.val,
+      AutomataBuilder.InsertOverlapPathSpecs.validTapeNo remap.tape_nos s = true := by
+    intro path hpath s hs
+    rw [hval] at hpath
+    have hpv : path.val ∈ sp.val.map (fun x => x.val) := List.mem_map_of_mem hpath
+    rw [hsp] at hpv
+    have hrv : remap.tape_nos.val = tns.val := hinit remap hnew
+    exact AutomataBuilder.RemapInvariants.genList_validTapeNo asts overlaps ast remap.tape_nos
+      (hrv ▸ hpv) s hs
+  have hnonempty : ∀ p ∈ iter.val, p.val ≠ [] := by
+    intro p hp
+    rw [hval] at hp
+    have hpv : p.val ∈ sp.val.map (fun x => x.val) := List.mem_map_of_mem hp
+    rw [hsp] at hpv
+    have hlen' := AutomataBuilder.GenListPaths.genList_length_eq asts overlaps ast tns.val [] hpv
+    simp only [List.length_nil, Nat.zero_add] at hlen'
+    intro h
+    exact htns (List.eq_nil_of_length_eq_zero (by rw [← hlen', h]; rfl))
+  have htape : ∀ p ∈ iter.val, p.val.map (fun s => s.tape_no) = remap.tape_nos.val := by
+    intro p hp
+    rw [hval] at hp
+    have hpv : p.val ∈ sp.val.map (fun x => x.val) := List.mem_map_of_mem hp
+    rw [hsp] at hpv
+    have hrv : remap.tape_nos.val = tns.val := hinit remap hnew
+    rw [AutomataBuilder.GenListPaths.genList_tape_no_eq asts overlaps ast tns.val [] hpv]
+    simp only [List.map_nil, List.nil_append, hrv]
+  have hdspec := AutomataBuilder.RemapInvariants.wf_covers_build_remap_states_loop_bounded
+    iter remap hwfnew hvalid hnonempty htape hbound₀
+  obtain ⟨hwfr, hcov⟩ := (Std.WP.dspec_ok r).mp (hloop ▸ hdspec)
+  have hidx : AutomataBuilder.RemapAbstraction.Indexed r := hwfr.toRemapLinked.toIndexed
+  have hcov' : AutomataBuilder.RemapInvariants.Covers r sp.val := by
+    rw [← hval]; exact hcov
+  -- the plain paths: no halt/void (`ProductStatesNe` + the map's own content), and `remap` answers
+  -- their stored id (`Covers` + `Indexed`)
+  have hhalt : ∀ v : MPV, v.val ∈ genList asts overlaps ast tns.val [] →
+      AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref v) = false :=
+    fun v hv => haltB_genList_of_ne (fun tn c hc => hneH tn c hc) hv
+  have hvoid : ∀ v : MPV, v.val ∈ genList asts overlaps ast tns.val [] →
+      AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref v) = false :=
+    fun v hv => voidB_genList_of_ne htns (fun tn c hc => hneV tn c hc) hv
+  refine ⟨hw, hhalt, hvoid, fun v hv => ?_⟩
+  obtain ⟨sp0, hsp0, hsp0v⟩ := AutomataBuilder.RemapInvariants.exists_mem_of_mem_map hsp hv
+  have hgen : sp0.val ∈ genList asts overlaps ast tns.val [] := by
+    have hmem : sp0.val ∈ sp.val.map (fun x => x.val) := List.mem_map_of_mem hsp0
+    rw [hsp] at hmem
+    exact hmem
+  obtain ⟨u, hu, -⟩ := AutomataBuilder.RemapInvariants.href_of_covers hidx hcov' hsp0
+    (hhalt sp0 hgen) (hvoid sp0 hgen)
+  refine ⟨u, ?_⟩
+  rw [show alloc.vec.Vec.deref v = alloc.vec.Vec.deref sp0
+    from Slice.ext _ _ (by rw [AutomataBuilder.RemapCodeGlue.deref_val,
+      AutomataBuilder.RemapCodeGlue.deref_val, hsp0v])]
+  exact hu
+
 end AutomataBuilder.WhitelistContentSpecs
+
