@@ -3,10 +3,10 @@
 `BuildTransitionsEnumerationSpecs` used to carry.
 
 This module sits *below* `BuildTransitionsEnumerationSpecs` in the import graph (it imports only
-`CompileTapesEnumeration`, `WhitelistContentSpecs`, `ComboPreludeSpecs` and
-`TapeOverlapsSetNodupSpecs`), so that module can discharge `hcons` with `hcons_of_prelude` inside
-the `∃`-body where the prelude's own call equations are in scope — the statement of
-`productFill_of_enumeration` no longer mentions `hcons` at all.
+`CompileTapesEnumeration`, `WhitelistContentSpecs`, `ComboPreludeSpecs`,
+`TapeOverlapsSetNodupSpecs` and the leaf `GenListSubSpecs`), so that module can discharge `hcons`
+with `hcons_of_prelude` inside the `∃`-body where the prelude's own call equations are in scope —
+the statement of `productFill_of_enumeration` no longer mentions `hcons` at all.
 
 `hcons` says: for every choice of one whitelisted code path per binding of the offset map, and
 every term `t` of the product, the path chosen at `t`'s offset reads `t`'s state at `t`'s tape.
@@ -30,6 +30,11 @@ which is what this module proves, in the two parts the enumeration's own loops s
   `GenListSubSpecs.cellStates_foldWL_sub`).
 * **§3 the merged entry list, in closed form** — the prelude's three call equations
   (`values_mut` + `loop1`) give `l0 = m1.entries.map (fun p => (p.1, foldWL astm p.2))`.
+* **§3b the same content in the direction of `hsub`** — `hsub_of_prelude` composes the two halves
+  above at every binding of `l0`, so `BuildTransitionsStepFactsSpecs.comboOutputRemap_of_global`'s
+  sub-whitelist hypothesis is *derived* from one statement about the product's terms vs the
+  phase's map (`hterms`), whose producer is
+  `WhitelistContentSpecs.termsWhitelisted_build_global_state_path_remap`.
 * **§4 the keys of the fold** — every term's position is a key of `loop0`'s map, so every term
   has a binding of `l0` at its offset (no `hkeys` needed).
 * **§5 reading the path** — `lookupPath` walks the path in tape order, so the state at tape `tn`
@@ -44,6 +49,7 @@ import AutomataBuilder.CompileTapesEnumeration
 import AutomataBuilder.WhitelistContentSpecs
 import AutomataBuilder.ComboPreludeSpecs
 import AutomataBuilder.TapeOverlapsSetNodupSpecs
+import AutomataBuilder.GenListSubSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -479,6 +485,57 @@ theorem entries_after_loop1 {m1 : OffsetMap} {astm : MTSM} {vmut : VMMut}
   rw [hbvals, hnil, List.append_nil, hvals, List.map_map] at he
   rw [he]
   exact zipWith_map_self m1.entries _
+
+/-! ## §3b The sub-whitelist `hsub`, from the prelude's own loops
+
+`BuildTransitionsStepFactsSpecs.comboOutputRemap_of_global` takes the sub-whitelist relation
+`cellStates p.2 tn ⊆ cellStates asts tn` at every binding `p` of the offset map — the one
+statement that lets a fact about the phase's map `asts` be read at a *binding*'s map.  The prelude
+builds those bindings in the two steps §2 and §3 describe: `loop0` folds `insertAt` over the
+product's terms (the `loop0` half, `cellStatesAt_foldl_insertAt_sub_nil`, §2) and `loop1` merges
+the global whitelist `asts` in (the `loop1` half, `GenListSubSpecs.cellStates_foldWL_sub`).  Both
+are stated at one binding, so the composition is `List.mem_map` plus the closed form of §3: what
+is left over is only `hterms` — the product's own terms are whitelisted in `asts` at their own
+tapes (the `pwm` iteration inserts them, `WhitelistContentSpecs` §5). -/
+
+/-- **The sub-whitelist `hsub`, from the prelude's own call equations.**  If every term of the
+product has its state whitelisted in the phase's map `asts` at its own tape (`hterms`), then every
+binding of the prelude's offset map `l0` carries only states of `asts`: at a tape `loop0` gave a
+state, that state came from one of the terms (`cellStatesAt_foldl_insertAt_sub_nil`), and `loop1`'s
+merge adds only `asts`'s own states (`GenListSubSpecs.cellStates_foldWL_sub`).
+
+The `hnodup0` hypothesis is what lets a *member* `b` of `m1.entries` be addressed by its key
+(`TapeOverlapsSetNodupSpecs.lookupBy_of_mem_key_nodup`, no first-match subtlety); it is the same
+hypothesis `hcons_of_prelude` carries, so it is not a new residue. -/
+theorem hsub_of_prelude {asts : MTSM} {ts : List MTT} {m1 : OffsetMap}
+    {vmut : VMMut} {wmb : VMMut → OffsetMap} {vm : VMMut} {back : VMMut → VMMut}
+    {l0 : List (Std.I64 × MTSM)}
+    (hterms : ∀ t ∈ ts, t.state.2 ∈ cellStates asts t.state.1)
+    (h0 : m1.entries = ts.foldl AutomataBuilder.TransitionProductSpecs.insertAt [])
+    (hvm : alloc.collections.btree.map.BTreeMap.values_mut
+      alloc.alloc.Global.Insts.CoreAllocAllocatorClone m1 = Result.ok (vmut, wmb))
+    (hloop1 : automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop1
+      vmut (fun vm => vm) asts = Result.ok (vm, back))
+    (hl0 : l0 = (wmb (back vm)).entries)
+    (hnodup0 : (List.map (fun b => b.1.val)
+      (ts.foldl AutomataBuilder.TransitionProductSpecs.insertAt [])).Nodup) :
+    ∀ p ∈ l0, ∀ tn : Std.U16,
+      AutomataBuilder.BuildRemapStatePathsSpecs.cellStates p.2 tn ⊆
+        AutomataBuilder.BuildRemapStatePathsSpecs.cellStates asts tn := by
+  intro p hp tn c hc
+  rw [hl0] at hp
+  rw [entries_after_loop1 hvm hloop1] at hp
+  obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hp
+  have hnd : (m1.entries.map (fun p => p.1)).Nodup :=
+    List.Nodup.of_map (fun k : Std.I64 => k.val) (by rw [h0, List.map_map]; exact hnodup0)
+  have hlook : lookupBy eqI64 b.1 m1.entries = some b.2 :=
+    AutomataBuilder.TapeOverlapsSetNodupSpecs.lookupBy_of_mem_key_nodup eqI64 eqI64_true_iff
+      m1.entries hnd b hb
+  have hsub : cellStates b.2 tn ⊆ cellStates asts tn := by
+    have h := cellStatesAt_foldl_insertAt_sub_nil hterms b.1 tn
+    rw [← h0, cellStatesAt_some hlook] at h
+    exact h
+  exact AutomataBuilder.GenListSubSpecs.cellStates_foldWL_sub hsub hc
 
 /-! ## §4 Reading a generated path
 

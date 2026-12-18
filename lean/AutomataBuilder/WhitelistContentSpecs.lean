@@ -27,6 +27,13 @@ The two halves say different things downstream:
   and its input terms), so it is a genuine product state — which is what the *output* path's
   `hHg`/`hVg` (the path is neither `HALT` nor `VOID`) will be read off.
 
+The same content is also recorded *at a product* rather than at a write table, because that is
+the direction the step residue `hsub` (`GenListSubSpecs`, `BuildTransitionsConsistencySpecs` §3b)
+reads: `content_build_global_state_path_remap_loop0_terms` (§5) says every product of the
+iteration has its input terms whitelisted in the resulting map, and
+`termsWhitelisted_build_global_state_path_remap` (§6) is its phase-level form —
+`hsub_of_prelude`'s `hterms`.
+
 What is a hypothesis, and why:
 
 * `IndexMapIterNextSpec` — `indexmap.map.iter.Iter::next` is an `axiom` in `FunsExternal.lean`
@@ -839,6 +846,66 @@ theorem content_build_global_state_path_remap_loop0_cases (hnext : IndexMapIterN
       have hps : it'.entries = ps := by simpa using hit'
       exact Or.inr (Or.inr ⟨q.1, q.2, hps ▸ hq, hqc⟩)
 
+/-- **`loop0`, at every product of the iteration: its input terms are whitelisted.**
+
+This is the *forward* content statement at the product rather than at the map: `loop0` gives a
+product's terms to `loop0_loop1` (`{ slice := product._terms.deref, i := 0 }`, whose `remaining`
+is the term list itself, `remaining_zero`), which inserts them (`…_loop0_loop1`'s first conjunct);
+and everything the iteration does afterwards only *adds* states (`…_loop0_loop0` and
+`…_loop0_loop1`'s second conjunct), so a term inserted at one product's step stays whitelisted to
+the end.  The second conjunct is the invariant `loop0` already carries (`loop0`'s own preservation
+half), stated at the same time so that the induction goes through.
+
+This is what `hsub_of_prelude` (`BuildTransitionsConsistencySpecs` §3b) reads as `hterms`: the
+binding's `loop0` map holds the product's own states, and those are states of the phase's map. -/
+theorem content_build_global_state_path_remap_loop0_terms (hnext : IndexMapIterNextSpec) :
+    ∀ (iter : ProdIter) (m : MTSM), Std.WP.dspec
+      (automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0 iter m)
+      (fun m' =>
+        (∀ p ∈ iter.entries, ∀ t ∈ p.1._terms.deref.val,
+          t.state.2 ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m' t.state.1) ∧
+        (∀ (tn : Std.U16) (c : Std.U32),
+          c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m tn →
+          c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates m' tn)) := by
+  dspec_induction
+    automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
+  intros f hf iter m
+  cases hentries : iter.entries with
+  | nil =>
+    obtain ⟨it', hnext_eq, hit'⟩ := hnext iter [] hentries
+    simp [hnext_eq, hentries]
+  | cons p ps =>
+    obtain ⟨product, writes⟩ := p
+    obtain ⟨it', hnext_eq, hit'⟩ := hnext iter ((product, writes) :: ps) hentries
+    simp only [hnext_eq, Aeneas.Std.bind_ok]
+    simp [productWritesMap_iter_eq, slice_iter_eq,
+      AutomataBuilder.ContainersAeneas.BTreeMap.iter_eq]
+    refine Std.WP.dspec_bind
+      (content_build_global_state_path_remap_loop0_loop0 { entries := writes.entries } m) ?_
+    intro m1 hm1
+    refine Std.WP.dspec_bind
+      (content_build_global_state_path_remap_loop0_loop1
+        { slice := product._terms.deref, i := 0 } m1) ?_
+    intro m2 hm2
+    refine Std.WP.dspec_mono (hf it' m2) ?_
+    intro m' hm'
+    obtain ⟨hm'1, hm'2⟩ := hm'
+    have hps : it'.entries = ps := by simpa using hit'
+    have hrem : remaining (T := MTerm) { slice := product._terms.deref, i := 0 } =
+        product._terms.deref.val := remaining_zero _
+    -- `simp` has already split the head product off `(product, writes) :: ps`
+    refine ⟨?_, ?_, ?_⟩
+    · intro t ht
+      have hmem : t.state ∈ (List.map (fun t : MTerm => t.state)
+          (remaining (T := MTerm) { slice := product._terms.deref, i := 0 })) := by
+        rw [hrem]
+        exact List.mem_map.mpr ⟨t, ht, rfl⟩
+      exact hm'2 t.state.1 t.state.2 (hm2.1 t.state hmem)
+    · intro q w hq t ht
+      exact hm'1 (q, w) (hps ▸ hq) t ht
+    · intro tn c hc
+      exact hm'2 tn c (hm2.2 tn c (hm1.2 tn c hc))
+
 /-! ## §6 The phase of `build_global_state_path_remap` up to `get_tape_nos` -/
 
 /-- `MultiTapeStatesMap::new` is the empty states map. -/
@@ -870,6 +937,39 @@ theorem writesWhitelisted_build_global_state_path_remap (hnext : IndexMapIterNex
   obtain ⟨h1, h2⟩ := hm'
   intro p hp
   exact writesWhitelisted_of_entries (fun q hq => h1 p hp q.1 q.2 hq)
+
+/-- **A product's own terms are whitelisted in the phase's map.**  The *forward* half of §5 at the
+phase: `loop0` gives every product of the write map to `loop0_loop1`, which inserts its terms
+(`content_build_global_state_path_remap_loop0_terms`), so at a product's own tapes the phase's
+state map holds the product's own cell states.  This is `hterms` of
+`BuildTransitionsConsistencySpecs.hsub_of_prelude` — the only input left there besides the prelude's
+call equations.
+
+The membership `hmem` is the provenance half of the caller's own
+`ProductWritesMap::get pwm P = ok (some pw)`: `ProductWritesSpecs.mem_entries_of_get` turns that
+into `∃ k, (k, pw) ∈ entries` — the *stored* key, which agrees with `P` up to the map's own key
+comparison (`mtp_eq_total`) rather than syntactically.  The statement therefore takes the head
+of the iteration at `P` itself, which is the form in which the iterated product is named
+(`WritesBound`, `CompileTapesRefinement`). -/
+theorem termsWhitelisted_build_global_state_path_remap (hnext : IndexMapIterNextSpec)
+    (pwm : PWM) {P : MTP} {pw : WriteMap}
+    (hmem : (P, pw) ∈ pwm.prod_to_state_map.prod_to_state_map.entries) :
+    Std.WP.dspec
+      (do let mtsm ← automata.tape_overlaps.MultiTapeStatesMap.new
+          let iter ← automata.product_writes_map.ProductWritesMap.iter pwm
+          automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
+            iter mtsm)
+      (fun mtsm => ∀ t ∈ P._terms.val,
+        t.state.2 ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates mtsm t.state.1) := by
+  simp only [new_eq, productWritesMap_iter_eq, Aeneas.Std.bind_ok]
+  refine Std.WP.dspec_mono
+    (content_build_global_state_path_remap_loop0_terms hnext
+      { entries := pwm.prod_to_state_map.prod_to_state_map.entries }
+      AutomataBuilder.TransitionProductSpecs.emptyStates) ?_
+  intro m' hm' t ht
+  have ht' : t ∈ P._terms.deref.val := by
+    simpa [alloc.vec.Vec.deref, alloc.vec.Vec.val] using ht
+  exact hm'.1 (P, pw) hmem t ht'
 
 /-- **The whitelist's content, both directions.**  Every state the remap is built from comes from
 the products of the write map — so a whitelisted state is a *genuine product state* (not
