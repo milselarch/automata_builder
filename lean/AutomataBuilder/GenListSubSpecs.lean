@@ -28,6 +28,7 @@ transition, and why the residue moved to the code's own output-path step
 | `mem_genList_mono` | membership form: `l ∈ genList m1 … → cellStates m1 tn ⊆ cellStates m2 tn → l ∈ genList m2 …` |
 | `genList_mono` | the list form |
 | `mem_insertAll_genList_mono` | the same through `insertAll eqL []` (the form the step's hypotheses use) |
+| `mem_genList_of_mem_insertAll` | from a whitelist at one map to the *plain* `genList` of the other (the form a fact stated at `genList` consumes) |
 | `cellStates_foldWL_sub` | the `loop1` half: the merge preserves the sub-whitelist relation |
 | `mem_insertAll_genList_foldWL_mono` | the same through `genList`/`insertAll`, i.e. the form `comboOutputRemap_of_global`'s `hsub` is consumed in |
 -/
@@ -98,6 +99,20 @@ theorem mem_insertAll_genList_mono {m1 m2 : MTSM} {overlaps : TO} {ast : MTSSet}
   rw [key m1] at h
   rw [key m2]
   exact mem_genList_mono hsub tns [] h
+
+/-- The same, into the **plain** list of the larger map: the form a hypothesis stated at `genList`
+(not at an `insertAll`'d set) consumes — e.g. `remapFacts_of_remap_states`' `HaltB`/`VoidB` facts,
+which the step then needs at the binding's whitelist. -/
+theorem mem_genList_of_mem_insertAll {m1 m2 : MTSM} {overlaps : TO} {ast : MTSSet}
+    (hsub : ∀ tn : Std.U16, cellStates m1 tn ⊆ cellStates m2 tn)
+    (tns : List Std.U16) {v : List MTState} :
+    v ∈ insertAll eqL [] (genList m1 overlaps ast tns []) → v ∈ genList m2 overlaps ast tns [] := by
+  intro h
+  have key : v ∈ insertAll eqL [] (genList m1 overlaps ast tns []) ↔
+      v ∈ genList m1 overlaps ast tns [] :=
+    (AutomataBuilder.EntryTermsValueSpecs.insertAll_mem_iff eqL
+      AutomataBuilder.EntryTermsValueSpecs.eqL_iff [] _ v).trans (by simp)
+  exact mem_genList_mono hsub tns [] (key.mp h)
 
 /-! ## The `loop1` half: the merge preserves the sub-whitelist relation
 

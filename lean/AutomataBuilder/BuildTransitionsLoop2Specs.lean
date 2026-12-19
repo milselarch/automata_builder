@@ -18,9 +18,15 @@ the path contents, which is how a caller will instantiate it).
 This is obligation 2 of claim 2 for the *per-entry* part: with `build_transitions_for_product_loop0`
 (offset → state map), `loop1` (whitelist merge) and this loop, the transitions map of the emitted
 table is fully specified; `loop3` then only iterates the resulting vectors.
+
+§7 adds the *converse* of the spec's capacity hypothesis: along a run that never set
+`remap_failure`, the accumulator has exactly one combo per binding (`loop2_length_aux`,
+`loop2_length_eq`), so the offset map's `usize` bound follows from the combo list's and the loop
+needs no capacity hypothesis for it.
 -/
 import AutomataBuilder.RemapPositionStatePathsSpecs
 import AutomataBuilder.GetStatesForTapeSpecs
+import AutomataBuilder.ResultLaws
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -32,6 +38,7 @@ open AutomataBuilder.BTreeEntrySpecs AutomataBuilder.MapSpecs
 open AutomataBuilder.GetStatesForTapeSpecs
 open AutomataBuilder.BuildRemapStatePathsSpecs AutomataBuilder.RemapPositionStatePathsSpecs
 open AutomataBuilder.VecOrdSpecs AutomataBuilder.IteratorSpecs
+open AutomataBuilder.ResultLaws
 
 namespace AutomataBuilder.BuildTransitionsLoop2Specs
 
@@ -336,5 +343,89 @@ theorem build_transitions_for_product_loop2_spec (all_tape_nos : Slice Std.U16)
       rw [h2, List.map_cons]
       simp only [List.append_assoc]
       congr 2
+
+/-! ## §7 The accumulator's length: one combo per binding
+
+§6's value spec carries the capacity hypothesis `acc.length + |l| ≤ Usize.max`, because that is
+what `Vec::push` needs.  Its *consequence* — the accumulator grows by exactly one per binding —
+needs no such hypothesis: the push's `ok` result is read off the loop's own equation
+(`BuildRemapStatePathsSpecs.Vec_push_eq_of_ok`), and none of the loop's other steps (the path
+enumeration, the set's `collect`, the remap) touches the accumulator.  This is the form a *caller*
+uses: it turns the offset map's length bound into the cartesian product's.
+
+The two conclusions are the two states of the failure flag, which is sticky: once a `remap` on
+some binding's paths fails, the loop keeps the `some err` and stops pushing, so the length relation
+is only claimed along a run that started *and* stayed at `none`. -/
+
+theorem loop2_length_aux (all_tape_nos : Slice Std.U16)
+    (overlaps : automata.tape_overlaps.TapeOverlaps)
+    (r : Remap) (v : alloc.vec.Vec automata.terms_multitape.MultiTapeTerm) (b : Bool) (s : String) :
+    ∀ (l : List (Std.I64 × MTSM)) (iter : OffsetIter), iter.entries = l →
+    ∀ (mf : Option CTError) (combos : ComboVec) {mf' : Option CTError} {pvc : ComboVec},
+      automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop2
+          iter all_tape_nos overlaps r v b s mf combos = Result.ok (mf', pvc) →
+      (mf ≠ none → mf' = mf ∧ pvc.val.length = combos.val.length) ∧
+      (mf = none → mf' = none → pvc.val.length = combos.val.length + l.length) := by
+  intro l
+  induction l with
+  | nil =>
+    intro iter hentries mf combos mf' pvc h
+    obtain ⟨it1, hnext, hit1⟩ := offsetIter_next_nil iter hentries
+    rw [automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop2.eq_1,
+      hnext] at h
+    simp only [Aeneas.Std.bind_ok, uncurry_apply_pair, hit1] at h
+    simp only [Result.ok.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact ⟨fun _ => ⟨rfl, rfl⟩, fun _ _ => by simp⟩
+  | cons p rest ih =>
+    intro iter hentries mf combos mf' pvc h
+    obtain ⟨it1, hnext, hit1⟩ := offsetIter_next_cons iter p rest hentries
+    rw [automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop2.eq_1,
+      hnext] at h
+    simp only [Aeneas.Std.bind_ok, uncurry_apply_pair, hit1] at h
+    cases mf with
+    | none =>
+      -- not failed yet: the remap either pushes this binding's combo, or fails and sticks
+      simp only [core.option.Option.is_none, Option.isNone_none, reduceIte] at h
+      obtain ⟨v1, -, h⟩ := bind_eq_ok h
+      obtain ⟨ii, -, h⟩ := bind_eq_ok h
+      obtain ⟨s', hcollect, -⟩ := collect_eq ii
+      rw [hcollect] at h
+      simp only [Aeneas.Std.bind_ok] at h
+      obtain ⟨res, -, h⟩ := bind_eq_ok h
+      refine ⟨fun hc => absurd rfl hc, fun _ h' => ?_⟩
+      cases res with
+      | Ok terms =>
+        obtain ⟨combos1, hpush, h⟩ := bind_eq_ok h
+        have hlen1 : combos1.val.length = combos.val.length + 1 := by
+          rw [AutomataBuilder.BuildRemapStatePathsSpecs.Vec_push_eq_of_ok hpush]
+          simp
+        obtain ⟨-, h2⟩ := ih it1 hit1 none combos1 h
+        rw [h2 rfl h', hlen1]
+        simp only [List.length_cons]
+        omega
+      | Err err =>
+        obtain ⟨h1, -⟩ := ih it1 hit1 (some err) combos h
+        exact absurd (h1 (by simp)).1 (by rw [h']; simp)
+    | some e =>
+      -- the flag is set: nothing is pushed and it stays set
+      simp only [core.option.Option.is_none, Option.isNone_some, Bool.false_eq_true,
+        reduceIte] at h
+      refine ⟨fun _ => ?_, fun hc => absurd hc (by simp)⟩
+      have hIH := ih it1 hit1 (some e) combos h
+      exact hIH.1 (by simp)
+
+/-- **The accumulator has one combo per binding after a run that never failed**: the offset map's
+length bound, read off the loop's own equation (and so *without* the capacity hypothesis §6
+carries). -/
+theorem loop2_length_eq (all_tape_nos : Slice Std.U16)
+    (overlaps : automata.tape_overlaps.TapeOverlaps)
+    (r : Remap) (v : alloc.vec.Vec automata.terms_multitape.MultiTapeTerm) (b : Bool) (s : String)
+    {l : List (Std.I64 × MTSM)} {iter : OffsetIter} (hentries : iter.entries = l)
+    {combos pvc : ComboVec}
+    (h : automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product_loop2
+      iter all_tape_nos overlaps r v b s none combos = Result.ok (none, pvc)) :
+    pvc.val.length = combos.val.length + l.length :=
+  (loop2_length_aux all_tape_nos overlaps r v b s l iter hentries none combos h).2 rfl rfl
 
 end AutomataBuilder.BuildTransitionsLoop2Specs

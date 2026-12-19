@@ -702,6 +702,16 @@ two `genList` bounds.  The statement carries those inputs instead, plus the iter
 `hnext`, the non-emptiness `htns` of the tape list, and `AllowedClosed`, which is consumed again
 (it is `comboOutputRemap_of_phase`'s `ha`).
 
+Session 95 removes five hypotheses of the statement, none of them content: `hglens` (the phase's
+`genList` at `Usize.max`) is `hgbound`'s consequence (`|genList| + 2 ≤ U32.max < Usize.max`);
+`hcap` (`|sc|`) is `hprod` at the list's own length (`hcombos` identifies `sc` with
+`combinations (pvc.val.map val)`, and `take n n = n`); `hlen` (the number of bindings) is `hlen2`'s,
+since `loop2` pushes exactly one combo per binding
+(`BuildTransitionsLoop2Specs.loop2_length_eq`, the converse of the loop's capacity hypothesis,
+read off the loop's own equation through `Vec_push_eq_of_ok`); and the per-binding `HaltB`/`VoidB`
+facts are the `asts`-level ones (`remapFacts_of_remap_states`'s second and third conjuncts)
+transported along `GenListSubSpecs.mem_genList_mono` through `hsub`.
+
 The fourth named fact, `WriteTableAgrees … p.2` at the bindings at offset `0`, is **no longer a
 hypothesis** (session 89): the prelude pins `pw` as the value of `ProductWritesMap::get pwm P`
 (its last conjunct), and `WriteTableAgreesStateEqMapSpecs.writeTableAgrees_of_state_eq_map` derives
@@ -738,8 +748,6 @@ theorem productFill_of_denotation
         automata.multi_tape_builder.REMAP_COUNTER_START = Result.ok r0 →
       r0.tape_nos.val = all_tape_nos.val)
     (htns : all_tape_nos.val ≠ [])
-    (hglens : (AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
-      all_tape_nos.val []).length ≤ Std.Usize.max)
     (hgbound : (AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
       all_tape_nos.val []).length + 2 ≤ Std.U32.max)
     (htrie : AutomataBuilder.CompileTapesRefinement.LoadProductsTotal pre)
@@ -765,24 +773,9 @@ theorem productFill_of_denotation
               all_tape_nos.val []) →
           automata.multi_tape_builder.MultiTapeStatePathRemap.remap rr
               (alloc.vec.Vec.deref sp) = Result.ok (core.result.Result.Ok (f sp))) →
-       (∀ p ∈ (wmb (back vm)).entries, ∀ sp : alloc.vec.Vec MState,
-          sp.val ∈ AutomataBuilder.GetStatesForTapeSpecs.insertAll
-            AutomataBuilder.BuildTransitionsLoop2Specs.eqL []
-            (AutomataBuilder.BuildRemapStatePathsSpecs.genList p.2 overlaps ast
-              all_tape_nos.val []) →
-          AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref sp) = false) →
-       (∀ p ∈ (wmb (back vm)).entries, ∀ sp : alloc.vec.Vec MState,
-          sp.val ∈ AutomataBuilder.GetStatesForTapeSpecs.insertAll
-            AutomataBuilder.BuildTransitionsLoop2Specs.eqL []
-            (AutomataBuilder.BuildRemapStatePathsSpecs.genList p.2 overlaps ast
-              all_tape_nos.val []) →
-          AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref sp) = false) →
        (∀ p ∈ (wmb (back vm)).entries,
           (AutomataBuilder.BuildRemapStatePathsSpecs.genList p.2 overlaps ast
             all_tape_nos.val []).length ≤ Std.Usize.max) →
-       ((wmb (back vm)).entries.map
-          (AutomataBuilder.BuildTransitionsLoop2Specs.entryTerms all_tape_nos overlaps ast g)
-        ).length ≤ Std.Usize.max →
        (∀ k, k ≤ (alloc.vec.Vec.deref pvc).val.length →
           (combinations (((alloc.vec.Vec.deref pvc).val.take k).map (fun s => s.val))).length
             ≤ Std.Usize.max) →
@@ -804,7 +797,6 @@ theorem productFill_of_denotation
        (∀ ts ∈ sc.val,
           AutomataBuilder.CompileTapesRefinement.WritesOk pre pwm rr pw
             (alloc.vec.Vec.deref ts)) →
-       sc.val.length ≤ Std.Usize.max →
        (∀ ts ∈ sc.val, ComboWellFormed rr rep (alloc.vec.Vec.deref ts)) →
        AutomataBuilder.CompileTapesRefinement.ComboStepTotal rr rep pre pwm
           P._terms P._optimized P._annotation pw →
@@ -822,8 +814,8 @@ theorem productFill_of_denotation
     AutomataBuilder.BuildTransitionsProductSpecs.build_transitions_for_product_prelude
       all_tape_nos asts overlaps rr pre pwm rep P writes ast f g hf hast h
   refine ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop3, ?_⟩
-  intro hvalid hH hV hglen hlen hprod hlen2 htapes hnodup hallowed hrev huniq horig hsoundE
-    hcompleteE hrm hrw hcap hwf htot
+  intro hvalid hglen hprod hlen2 htapes hnodup hallowed hrev huniq horig hsoundE
+    hcompleteE hrm hrw hwf htot
   -- the write table's agreement is a consequence of the trie's provenance, not a hypothesis
   -- (`WriteTableAgreesStateEqMapSpecs` §3: the agreement does not mention the binding)
   have hwp : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
@@ -852,11 +844,37 @@ theorem productFill_of_denotation
       (asts := asts) (ts := P._terms.val) (m1 := m1) (vmut := vmut) (wmb := wmb) (vm := vm)
       (back := back) (l0 := (wmb (back vm)).entries) hterms
       (AutomataBuilder.ComboPreludeSpecs.loop0_contents hloop0) hvm hloop1 rfl hnodup0
+  -- the phase's `genList` **`usize`** bound is its `u32` counter bound: `|genList| + 2 ≤ U32.max`
+  -- and `U32.max < Usize.max`
+  have hglens : (AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
+      all_tape_nos.val []).length ≤ Std.Usize.max := by
+    have h := hgbound
+    scalar_tac
   -- the three `asts`-level remap facts, and `WF rr` itself (`WhitelistContentSpecs` §11)
   obtain ⟨hw, hHx, hVx, hEx, hwr⟩ :=
     AutomataBuilder.WhitelistContentSpecs.remapFacts_of_remap_states hnext pwm pw
       (AutomataBuilder.ProductWritesSpecs.writesBound_of_get pwm P pw hget) hne overlaps ast
       all_tape_nos htns hast hphase hrr hinit hglens hgbound
+  -- `HaltB`/`VoidB` at the *bindings'* whitelists: the `asts`-level facts, transported along
+  -- `genList`'s monotonicity in the states map (`hsub`)
+  have hH : ∀ p ∈ (wmb (back vm)).entries, ∀ sp : alloc.vec.Vec MState,
+      sp.val ∈ AutomataBuilder.GetStatesForTapeSpecs.insertAll
+        AutomataBuilder.BuildTransitionsLoop2Specs.eqL []
+        (AutomataBuilder.BuildRemapStatePathsSpecs.genList p.2 overlaps ast
+          all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.HaltB (alloc.vec.Vec.deref sp) = false := by
+    intro p hp sp hsp
+    exact hHx sp (AutomataBuilder.GenListSubSpecs.mem_genList_of_mem_insertAll
+      (m1 := p.2) (m2 := asts) (hsub p hp) all_tape_nos.val hsp)
+  have hV : ∀ p ∈ (wmb (back vm)).entries, ∀ sp : alloc.vec.Vec MState,
+      sp.val ∈ AutomataBuilder.GetStatesForTapeSpecs.insertAll
+        AutomataBuilder.BuildTransitionsLoop2Specs.eqL []
+        (AutomataBuilder.BuildRemapStatePathsSpecs.genList p.2 overlaps ast
+          all_tape_nos.val []) →
+      AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref sp) = false := by
+    intro p hp sp hsp
+    exact hVx sp (AutomataBuilder.GenListSubSpecs.mem_genList_of_mem_insertAll
+      (m1 := p.2) (m2 := asts) (hsub p hp) all_tape_nos.val hsp)
   -- ... which is `hout`, the code's own output-path step (`comboOutputRemap_of_phase`)
   have hout : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
       AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboOutputRemap rr pw all_tape_nos
@@ -870,10 +888,33 @@ theorem productFill_of_denotation
     fun p hp hp0 =>
       AutomataBuilder.BuildTransitionsStepFactsSpecs.comboReassignFacts_of_analysis
         (hout p hp hp0) htapes hnodup (hwp p hp hp0)
+  -- the offset map's **`usize`** bound: `loop2` pushes exactly one combo per binding
+  -- (`BuildTransitionsLoop2Specs.loop2_length_eq`), so the combo list's own bound (`hlen2`)
+  -- bounds it — no capacity hypothesis on `loop2` is needed for this direction
+  have hlen : ((wmb (back vm)).entries.map
+      (AutomataBuilder.BuildTransitionsLoop2Specs.entryTerms all_tape_nos overlaps ast g)).length ≤
+      Std.Usize.max := by
+    have hlen_eq : pvc.val.length = (wmb (back vm)).entries.length := by
+      have h := AutomataBuilder.BuildTransitionsLoop2Specs.loop2_length_eq
+        all_tape_nos (overlaps := overlaps) (r := rr) (v := P._terms) (b := P._optimized)
+        (s := P._annotation) (l := (wmb (back vm)).entries) (iter := iter2)
+        (hentries := hiter2v) (combos := alloc.vec.Vec.new (alloc.vec.Vec Term)) hloop2
+      simpa using h
+    have h2 : ((alloc.vec.Vec.deref pvc).val.map (fun s => s.val)).length ≤ Std.Usize.max :=
+      Nat.le_trans (Nat.le_add_right _ 1) hlen2
+    rw [List.length_map, AutomataBuilder.CompileTapesCombos.deref_val] at h2
+    rw [List.length_map, ← hlen_eq]
+    exact h2
   obtain ⟨hseqs, hkeys, hzero, hcombos⟩ := hcond hvalid hglen hlen hprod hlen2
   have hcombos' : sc.val.map (fun ts => (alloc.vec.Vec.deref ts).val) =
       combinations (pvc.val.map (fun x => x.val)) := by
     simpa only [AutomataBuilder.CompileTapesCombos.deref_val] using hcombos
+  -- the combo list's **`usize`** bound is `hprod` at the list's own length (`take n n = n`)
+  have hcap : sc.val.length ≤ Std.Usize.max := by
+    have h := hprod (alloc.vec.Vec.deref pvc).val.length (Nat.le_refl _)
+    rw [List.take_length, AutomataBuilder.CompileTapesCombos.deref_val] at h
+    rw [← hcombos', List.length_map] at h
+    exact h
   have hidx : AutomataBuilder.RemapAbstraction.Indexed rr := hwr.toRemapLinked.toIndexed
   have hsound' : ∀ ts ∈ sc.val, ∃ a : Pos → StatePath,
       (AutomataBuilder.CompileTapesBridge.toMProduct P writes, a) ∈
@@ -981,10 +1022,13 @@ After §4 the residues are, in decreasing order of size:
    `WritesOk` is the trie one and is untouched by everything above (`ProductWritesSpecs` proves
    only totality; its `cpw = pw`/`res = Ok ()` halves need the preexisting-products coherence,
    which is a statement about the trie's contents that nothing in the tree has yet).
-4. **the four `usize` bounds** (`hglen`, `hlen`, `hprod`, `hlen2`) — the sizes of the offset map's
-   entries, of the per-binding whitelists and of the cartesian product.  These are not free: the
-   whitelist has one path per reachable state combination, so its length is exponential in the
-   tape count; `hlen`/`hlen2` need the `Vec` length bounds the Aeneas model does not carry.
+4. **the size bounds** — `hglen`, `hlen2`, `hprod` and `hgbound` (of the original four `usize`
+   bounds, `hcap` — the product's own length — and `hlen` — the offset map's — are *derived*:
+   `hprod` at the list's own length and `loop2`'s length equation, session 95, and `hglens`'
+   `asts`-level `usize` bound is `hgbound`, the `u32` one).  These are not free: the whitelist has
+   one path per reachable state combination, so its length is exponential in the tape count;
+   `hlen2`/`hprod` are the `Vec` capacity the Aeneas model does not carry, and `hglen` does not
+   follow from the `asts`-level bound without a `cellStates`-`Nodup` invariant.
 -/
 
 end AutomataBuilder.BuildTransitionsDenotationSpecs
