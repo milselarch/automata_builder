@@ -45,7 +45,11 @@ What is a hypothesis, and why:
   `WritesWhitelisted asts pw` holds and that every generated path is neither `HALT` nor `VOID` and
   has a stored id — the three inputs `BuildTransitionsStepFactsSpecs.comboOutputRemap_of_global`
   wants at `asts`.  The one thing a call equation cannot give is the remap's `tape_nos` (filled by
-  `Vec::from`, an axiom of `FunsExternal`), which is stated as `hinit`.
+  `Vec::from`, an axiom of `FunsExternal`), which is stated as `hinit`.  §6's
+  `termsWhitelisted_of_entries_eq` is the same statement read through a *compared* binding: a
+  caller that only has the code's own `ProductWritesMap::get` knows its `pw` sits at the stored key
+  `k`, which agrees with `P` up to the map's comparison, so `hterms` (`hsub_of_prelude`'s last
+  input) is a theorem too (session 94) — the top-level statements no longer take it.
 -/
 import AutomataBuilder.OutputPathGlue
 import AutomataBuilder.TransitionProductSpecs
@@ -978,6 +982,33 @@ theorem termsWhitelisted_build_global_state_path_remap (hnext : IndexMapIterNext
     simpa [alloc.vec.Vec.deref, alloc.vec.Vec.val] using ht
   exact hm'.1 (P, pw) hmem t ht'
 
+/-- **The product's terms are whitelisted from a *compared* binding.**  `termsWhitelisted_…`
+above asks for `(P, pw)` to be a binding of the write map's `indexmap`; a caller holding only the
+code's own lookup (`ProductWritesMap::get pwm P = ok (some pw)`) has the *stored* key `k` instead
+(`ProductWritesSpecs.mem_entries_of_get_true`), which agrees with `P` up to the map's key
+comparison (`mtp_eq_total` unfolds to statewise equality of the terms,
+`ProductWritesSpecs.blanket_equivalent_true`).  Since the whitelist only looks at `t.state`, the
+fact transports from `k`'s terms to `P`'s. -/
+theorem termsWhitelisted_of_entries_eq (hnext : IndexMapIterNextSpec) (pwm : PWM)
+    {P k : MTP} {pw : WriteMap}
+    (hmem : (k, pw) ∈ pwm.prod_to_state_map.prod_to_state_map.entries)
+    (heqv : P._terms.val.map (fun t => t.state) = k._terms.val.map (fun t => t.state)) :
+    Std.WP.dspec
+      (do let mtsm ← automata.tape_overlaps.MultiTapeStatesMap.new
+          let iter ← automata.product_writes_map.ProductWritesMap.iter pwm
+          automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
+            iter mtsm)
+      (fun mtsm => ∀ t ∈ P._terms.val,
+        t.state.2 ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates mtsm t.state.1) := by
+  refine Std.WP.dspec_mono
+    (termsWhitelisted_build_global_state_path_remap hnext pwm hmem) ?_
+  intro m' hm' t ht
+  obtain ⟨b, hb, hstate⟩ :=
+    AutomataBuilder.ProductWritesSpecs.exists_state_eq_of_map_eq (fun t : MTerm => t.state)
+      heqv t ht
+  rw [hstate]
+  exact hm' b hb
+
 /-- **The whitelist's content, both directions.**  Every state the remap is built from comes from
 the products of the write map — so a whitelisted state is a *genuine product state* (not
 `HALT_STATE`/`VOID_STATE`), which is what the output path's `hHg`/`hVg` need. -/
@@ -1499,7 +1530,9 @@ non-emptiness/tape order, and §15 turns the resulting fold into `Covers`.  The 
   `validTapeNo` side condition provable (`RemapInvariants.genList_validTapeNo`);
 * the two size bounds on `genList`'s length — the caller's own `usize`/`u32` checks.
 
-With this, `comboOutputRemap_of_global` is fed entirely by code facts and `hallowed`.
+With this, `comboOutputRemap_of_global` is fed entirely by code facts and `hallowed`.  The fifth
+conjunct, `WF r` (session 94), is the same loop run's first half — it is what the two top-level
+theorems used to take as `hwr`, so `WF` of the code's own remap is a theorem as well.
 -/
 /-- A `genList` path is no halt path, if the map's states are no `HALT_STATE`. -/
 theorem haltB_genList_of_ne {mtsm : MTSM} {overlaps : automata.tape_overlaps.TapeOverlaps}
@@ -1565,7 +1598,8 @@ theorem remapFacts_of_remap_states (hnext : IndexMapIterNextSpec) (pwm : PWM)
       AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref v) = false) ∧
     (∀ v : MPV, v.val ∈ genList asts overlaps ast tns.val [] →
       ∃ u : Std.U32,
-        AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref v) = .Ok u) := by
+        AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref v) = .Ok u) ∧
+    AutomataBuilder.RemapInvariants.WF r := by
   -- the phase's postcondition, at the call equation
   have hpost := (Std.WP.dspec_ok asts).mp
     (hphase ▸ outputPath_build_global_state_path_remap hnext pwm pw hb hne overlaps ast tns.val
@@ -1634,7 +1668,7 @@ theorem remapFacts_of_remap_states (hnext : IndexMapIterNextSpec) (pwm : PWM)
   have hvoid : ∀ v : MPV, v.val ∈ genList asts overlaps ast tns.val [] →
       AutomataBuilder.ComboLeafSpecs.VoidB (alloc.vec.Vec.deref v) = false :=
     fun v hv => voidB_genList_of_ne htns (fun tn c hc => hneV tn c hc) hv
-  refine ⟨hw, hhalt, hvoid, fun v hv => ?_⟩
+  refine ⟨hw, hhalt, hvoid, (fun v hv => ?_), hwfr⟩
   obtain ⟨sp0, hsp0, hsp0v⟩ := AutomataBuilder.RemapInvariants.exists_mem_of_mem_map hsp hv
   have hgen : sp0.val ∈ genList asts overlaps ast tns.val [] := by
     have hmem : sp0.val ∈ sp.val.map (fun x => x.val) := List.mem_map_of_mem hsp0

@@ -256,7 +256,23 @@ theorem productFill_of_enumeration
     (hf : ∀ sp, f sp = g sp.val)
     (hast : ∀ tn : Std.U16, all_tape_nos.val[0]? = some tn →
       automata.tape_overlaps.TapeOverlaps.get_states_for_tape overlaps tn = Result.ok ast)
-    (hwr : AutomataBuilder.RemapInvariants.WF rr)
+    (hnext : AutomataBuilder.WhitelistContentSpecs.IndexMapIterNextSpec)
+    (hphase : (do let mtsm ← automata.tape_overlaps.MultiTapeStatesMap.new
+                  let iter ← automata.product_writes_map.ProductWritesMap.iter pwm
+                  automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
+                    iter mtsm) = Result.ok asts)
+    (hne : AutomataBuilder.WhitelistContentSpecs.ProductStatesNe pwm)
+    (hrr : automata.multi_tape_builder.MultiTapeBuilder.build_remap_states all_tape_nos asts
+      overlaps automata.multi_tape_builder.REMAP_COUNTER_START = Result.ok rr)
+    (hinit : ∀ r0 : automata.multi_tape_builder.MultiTapeStatePathRemap,
+      automata.multi_tape_builder.MultiTapeStatePathRemap.new all_tape_nos
+        automata.multi_tape_builder.REMAP_COUNTER_START = Result.ok r0 →
+      r0.tape_nos.val = all_tape_nos.val)
+    (htns : all_tape_nos.val ≠ [])
+    (hglens : (AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
+      all_tape_nos.val []).length ≤ Std.Usize.max)
+    (hgbound : (AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
+      all_tape_nos.val []).length + 2 ≤ Std.U32.max)
     (htrie : AutomataBuilder.CompileTapesRefinement.LoadProductsTotal pre)
     (tapes : TapeOrder) (products : List AutomataBuilder.SingleTapeCompilation.MProduct)
     (hPprod : AutomataBuilder.CompileTapesBridge.toMProduct P writes ∈ products)
@@ -304,9 +320,6 @@ theorem productFill_of_enumeration
        (htapes : tapes = all_tape_nos.val.map (fun u => u.val)) →
        (hnodup : tapes.Nodup) →
        (hallowed : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw) →
-       (hout : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
-          AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboOutputRemap rr pw all_tape_nos
-            overlaps ast p) →
        (hrev : automata.multi_tape_automata.MultiTapeAutomata.reverse_state_eq_map sem req
           = Result.ok (core.result.Result.Ok pwm)) →
        (huniq : AutomataBuilder.WriteTableAgreesStateEqMapSpecs.StateEqMapUnique sem) →
@@ -337,7 +350,7 @@ theorem productFill_of_enumeration
     AutomataBuilder.BuildTransitionsProductSpecs.build_transitions_for_product_prelude
       all_tape_nos asts overlaps rr pre pwm rep P writes ast f g hf hast h
   refine ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop3, ?_⟩
-  intro hvalid hH hV hglen hlen hprod hlen2 htapes hnodup hallowed hout hrev huniq horig hcovered
+  intro hvalid hH hV hglen hlen hprod hlen2 htapes hnodup hallowed hrev huniq horig hcovered
     hconf hrm hrw hcap hwf htot
   -- the write table's agreement is a consequence of the trie's provenance, not a hypothesis
   -- (`WriteTableAgreesStateEqMapSpecs` §3: the agreement does not mention the binding)
@@ -347,6 +360,37 @@ theorem productFill_of_enumeration
     AutomataBuilder.WriteTableAgreesStateEqMapSpecs.writeTableAgrees_all_bindings
       (sem := sem) (req := req) (pwm := pwm) (p := P) (writes := writes) (pw := pw)
       hrev huniq horig hget ((wmb (back vm)).entries)
+  -- the term whitelisting `hsub` needs, read off the phase's map and the lookup's own key
+  have hterms : ∀ t ∈ P._terms.val,
+      t.state.2 ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates asts t.state.1 := by
+    obtain ⟨k, hmem, heqv⟩ :=
+      AutomataBuilder.ProductWritesSpecs.mem_entries_of_get_true pwm P pw hget
+    exact (Std.WP.dspec_ok asts).mp (hphase ▸
+      AutomataBuilder.WhitelistContentSpecs.termsWhitelisted_of_entries_eq hnext pwm hmem
+        (AutomataBuilder.ProductWritesSpecs.blanket_equivalent_true heqv))
+  -- the sub-whitelist, from the prelude's own loops
+  have hnodup0 : (List.map (fun b => b.1.val)
+      (P._terms.val.foldl AutomataBuilder.TransitionProductSpecs.insertAt [])).Nodup := by
+    rw [AutomataBuilder.TransitionProductKeys.foldl_insertAt_keys_nil]
+    exact AutomataBuilder.SingleTapeCompilation.nodup_eraseDups _
+  have hsub : ∀ p ∈ (wmb (back vm)).entries, ∀ tn : Std.U16,
+      AutomataBuilder.BuildRemapStatePathsSpecs.cellStates p.2 tn ⊆
+        AutomataBuilder.BuildRemapStatePathsSpecs.cellStates asts tn :=
+    AutomataBuilder.BuildTransitionsConsistencySpecs.hsub_of_prelude
+      (asts := asts) (ts := P._terms.val) (m1 := m1) (vmut := vmut) (wmb := wmb) (vm := vm)
+      (back := back) (l0 := (wmb (back vm)).entries) hterms
+      (AutomataBuilder.ComboPreludeSpecs.loop0_contents hloop0) hvm hloop1 rfl hnodup0
+  -- the three `asts`-level remap facts, and `WF rr` itself (`WhitelistContentSpecs` §11)
+  obtain ⟨hw, hHx, hVx, hEx, hwr⟩ :=
+    AutomataBuilder.WhitelistContentSpecs.remapFacts_of_remap_states hnext pwm pw
+      (AutomataBuilder.ProductWritesSpecs.writesBound_of_get pwm P pw hget) hne overlaps ast
+      all_tape_nos htns hast hphase hrr hinit hglens hgbound
+  -- ... which is `hout`, the code's own output-path step (`comboOutputRemap_of_phase`)
+  have hout : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
+      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboOutputRemap rr pw all_tape_nos
+        overlaps ast p :=
+    AutomataBuilder.BuildTransitionsStepFactsSpecs.comboOutputRemap_of_phase hsub hw hallowed
+      hEx hHx hVx
   -- the step's residue, at the analysis' own facts (`comboReassignFacts_of_analysis`)
   have hstep : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
       AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts rr pw tapes
@@ -475,14 +519,21 @@ does not demand two states at one `(offset, tape)`).
 
 The rest of the residue list is that of `BuildTransitionsDenotationSpecs` §5, with `hstep` stated
 in the *named* form of `BuildTransitionsStepFactsSpecs` §7 (`htapes`, `AllowedClosed
-overlaps ast pw`, `tapes.Nodup`, and `hout` — `ComboOutputRemap`, the code's own output-path
-step — at the bindings at offset `0`; sessions 87–89 stated the last as `WritesWhitelisted p.2 pw`,
-which is not a fact at a rewriting transition, see `BuildTransitionsStepFactsSpecs.ComboOutputRemap`
-and `summaries/claim2_denotation.md` §17 — and `AllowedClosed` is kept though the present derivation
-does not consume it: it is the closure half `comboOutputRemap_of_global` needs, with
-`WritesWhitelisted asts pw` and the sub-whitelist `hsub`):
-those four, `EnumSound`, `EnumComplete`, `RemapTermsBounded`, `WritesOk`, `ComboWellFormed`,
-`ComboStepTotal`, and the four `usize` bounds.  `WriteTableAgrees … p.2` is *not* on the list: the
+overlaps ast pw`, `tapes.Nodup` — sessions 87–89 stated the third of those as
+`WritesWhitelisted p.2 pw`, which is not a fact at a rewriting transition, see
+`BuildTransitionsStepFactsSpecs.ComboOutputRemap` and `summaries/claim2_denotation.md` §17):
+`EnumSound`, `EnumComplete`, `RemapTermsBounded`, `WritesOk`, `ComboWellFormed`,
+`ComboStepTotal`, and the four `usize` bounds.
+
+Session 94: the fourth named fact, `hout` (`ComboOutputRemap`, the code's own output-path step at
+the bindings at offset `0`), is **no longer a hypothesis** either — it is derived inside, by
+`BuildTransitionsStepFactsSpecs.comboOutputRemap_of_phase`, from the two calls the code makes for
+`asts` and `rr` (`WhitelistContentSpecs` §11, `BuildTransitionsConsistencySpecs.hsub_of_prelude`).
+What the statement carries *instead* are their inputs: the phase's call equation for `asts`
+(`hphase`), the remap's (`hrr`) with `hinit` (the `new` remap carries its tape numbers — `Vec::from`
+mentions no value, session 93 finding 3), the write map's provenance `ProductStatesNe pwm`, the
+iterator step `hnext`, the non-emptiness `htns` and the two `genList` bounds (`hglens`, `hgbound`).
+`AllowedClosed` is consumed again — it is `comboOutputRemap_of_phase`'s `ha`.  `WriteTableAgrees … p.2` is *not* on the list: the
 prelude pins `pw` as `ProductWritesMap::get pwm P`, and the agreement is derived from the trie's
 provenance `hrev` / `huniq` / `horig` (`hrev` plus `WriteTableAgreesStateEqMapSpecs` §3, session
 89) — the theorem *states* those three instead.

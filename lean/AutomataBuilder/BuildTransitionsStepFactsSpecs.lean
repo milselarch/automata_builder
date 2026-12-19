@@ -44,11 +44,14 @@ the assembly of (2)+(3) at the assignment `mkPath l0 ch` (the one `EnumSound` pr
   bridge); the first is the code's own output-path step (`ComboOutputRemap`, what loop3's `?`s
   enforce).  At the top-level theorems
   (`BuildTransitionsDenotationSpecs.productFill_of_denotation`,
-  `BuildTransitionsEnumerationSpecs.productFill_of_enumeration`) it is stated in exactly that form
+  `BuildTransitionsEnumerationSpecs.productFill_of_enumeration`) it was stated in exactly that form
   — `hout` (the per-binding `ComboOutputRemap`), `htapes`, `tapes.Nodup`, and
   `WriteTableAgrees … p.2` at the bindings at offset `0` — and `ComboReassignFacts` is a
   definition those statements no longer mention.  (Sessions 87–89 also carried
   `WritesWhitelisted p.2 pw` here; §6 records why that form is not a fact about the code.)
+  Since session 94 `hout` is not a hypothesis of those statements either: §8 turns it into a
+  theorem from `hsub` + the facts `WhitelistContentSpecs.remapFacts_of_remap_states` reads off the
+  code's two calls, so `WritesWhitelisted p.2 pw` is nowhere in the tree — even as a hypothesis.
 
 Sections:
 
@@ -62,9 +65,9 @@ Sections:
 §7 `mem_whitelist_reassigned`, `pathOfVec_reassigned_eq_applyWrites`,
    `comboReassignFacts_of_analysis`, and what is left of `hstep`;
 §8 `comboOutputRemap_of_phase` — `comboOutputRemap_of_global` fed with the `asts`-level facts
-   `WhitelistContentSpecs.remapFacts_of_remap_states` proves from the code's own two calls, so
-   the top-level `hout` is a theorem given `hsub` (`BuildTransitionsConsistencySpecs`) and
-   `hallowed`.
+   `WhitelistContentSpecs.remapFacts_of_remap_states` proves from the code's own two calls; the
+   two top-level theorems *apply* it (session 94), deriving `hout` from `hsub`
+   (`BuildTransitionsConsistencySpecs`) and `hallowed`.
 -/
 import AutomataBuilder.ComboEnumerationAppSpecs
 import AutomataBuilder.CompileTapesEnumeration
@@ -955,8 +958,9 @@ phase's map `asts` — the code's `remap` succeeds on the write-reassigned outpu
 `HaltB` nor `VoidB` fires there — plus `WritesWhitelisted asts pw` and the sub-whitelist `hsub`.
 `WhitelistContentSpecs.remapFacts_of_remap_states` *proves* all of them from the two calls the code
 makes (`build_global_state_path_remap_loop0` for `asts`, `build_remap_states` for `r`), so this
-lemma is the form the two top-level theorems take `hout` in: the remaining inputs are the phase
-facts (`hw`, `hE`, `hH`, `hV`), the overlap closure `ha` (= `hallowed`), and `hsub` — the last being
+lemma is how the two top-level theorems *derive* `hout` (session 94 — it is no longer a hypothesis
+there): the remaining inputs are the phase facts (`hw`, `hE`, `hH`, `hV`), the overlap closure `ha`
+(= `hallowed`, consumed again), and `hsub` — the last being
 `BuildTransitionsConsistencySpecs.hsub_of_prelude`'s conclusion. -/
 theorem comboOutputRemap_of_phase {r : RemapC} {pw : WriteMap} {asts : MTSM}
     {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps}

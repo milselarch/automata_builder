@@ -56,6 +56,7 @@ import AutomataBuilder.CompileTapesEnumeration
 import AutomataBuilder.RemapCodeGlue
 import AutomataBuilder.BuildTransitionsStepFactsSpecs
 import AutomataBuilder.WriteTableAgreesStateEqMapSpecs
+import AutomataBuilder.BuildTransitionsConsistencySpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -685,12 +686,21 @@ over an arbitrary model remap `ρ`.  This section restates it with
   denotation provable at all (`idOf_mkPath`);
 * `hsound`/`hcomplete` **replaced** by the two `l0`-statements of §3 (`EnumSound`, `EnumComplete`)
   together with the step's residue in the *named* form of `BuildTransitionsStepFactsSpecs` §7 —
-  `htapes`, `tapes.Nodup`, `AllowedClosed overlaps ast pw`, and `hout` (`ComboOutputRemap`, the
-  code's own output-path step) at the bindings at offset `0`
-  (`comboReassignFacts_of_analysis` assembles them into the `ComboReassignFacts` this theorem then
-  feeds to `hsound_of_enum`/`hcomplete_of_enum`, which the statement no longer mentions), plus
+  `htapes`, `tapes.Nodup`, `AllowedClosed overlaps ast pw` (`comboReassignFacts_of_analysis`
+  assembles them into the `ComboReassignFacts` this theorem then feeds to
+  `hsound_of_enum`/`hcomplete_of_enum`, which the statement no longer mentions), plus
   `hPprod : toMProduct P writes ∈ products` (which `hsound` used to bundle inside `iteratedPairs`),
   `hwf` and `hzero`.
+
+Session 94: the fourth named fact of §7, `hout` (`ComboOutputRemap`, the code's own output-path
+step at the bindings at offset `0`), is **derived** — by
+`BuildTransitionsStepFactsSpecs.comboOutputRemap_of_phase`, from the phase's call equation for
+`asts`, the remap's own (`hrr`) with `hinit`, `ProductStatesNe pwm`, the sub-whitelist `hsub`
+(`BuildTransitionsConsistencySpecs.hsub_of_prelude`, whose `hterms` is
+`WhitelistContentSpecs.termsWhitelisted_of_entries_eq` read off `ProductWritesMap::get`) and the
+two `genList` bounds.  The statement carries those inputs instead, plus the iterator step
+`hnext`, the non-emptiness `htns` of the tape list, and `AllowedClosed`, which is consumed again
+(it is `comboOutputRemap_of_phase`'s `ha`).
 
 The fourth named fact, `WriteTableAgrees … p.2` at the bindings at offset `0`, is **no longer a
 hypothesis** (session 89): the prelude pins `pw` as the value of `ProductWritesMap::get pwm P`
@@ -715,7 +725,23 @@ theorem productFill_of_denotation
     (hf : ∀ sp, f sp = g sp.val)
     (hast : ∀ tn : Std.U16, all_tape_nos.val[0]? = some tn →
       automata.tape_overlaps.TapeOverlaps.get_states_for_tape overlaps tn = Result.ok ast)
-    (hwr : AutomataBuilder.RemapInvariants.WF rr)
+    (hnext : AutomataBuilder.WhitelistContentSpecs.IndexMapIterNextSpec)
+    (hphase : (do let mtsm ← automata.tape_overlaps.MultiTapeStatesMap.new
+                  let iter ← automata.product_writes_map.ProductWritesMap.iter pwm
+                  automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
+                    iter mtsm) = Result.ok asts)
+    (hne : AutomataBuilder.WhitelistContentSpecs.ProductStatesNe pwm)
+    (hrr : automata.multi_tape_builder.MultiTapeBuilder.build_remap_states all_tape_nos asts
+      overlaps automata.multi_tape_builder.REMAP_COUNTER_START = Result.ok rr)
+    (hinit : ∀ r0 : automata.multi_tape_builder.MultiTapeStatePathRemap,
+      automata.multi_tape_builder.MultiTapeStatePathRemap.new all_tape_nos
+        automata.multi_tape_builder.REMAP_COUNTER_START = Result.ok r0 →
+      r0.tape_nos.val = all_tape_nos.val)
+    (htns : all_tape_nos.val ≠ [])
+    (hglens : (AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
+      all_tape_nos.val []).length ≤ Std.Usize.max)
+    (hgbound : (AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
+      all_tape_nos.val []).length + 2 ≤ Std.U32.max)
     (htrie : AutomataBuilder.CompileTapesRefinement.LoadProductsTotal pre)
     (tapes : TapeOrder) (products : List AutomataBuilder.SingleTapeCompilation.MProduct)
     (asg : Assignments)
@@ -764,9 +790,6 @@ theorem productFill_of_denotation
        (htapes : tapes = all_tape_nos.val.map (fun u => u.val)) →
        (hnodup : tapes.Nodup) →
        (hallowed : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw) →
-       (hout : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
-          AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboOutputRemap rr pw all_tape_nos
-            overlaps ast p) →
        (hrev : automata.multi_tape_automata.MultiTapeAutomata.reverse_state_eq_map sem req
           = Result.ok (core.result.Result.Ok pwm)) →
        (huniq : AutomataBuilder.WriteTableAgreesStateEqMapSpecs.StateEqMapUnique sem) →
@@ -799,7 +822,7 @@ theorem productFill_of_denotation
     AutomataBuilder.BuildTransitionsProductSpecs.build_transitions_for_product_prelude
       all_tape_nos asts overlaps rr pre pwm rep P writes ast f g hf hast h
   refine ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop3, ?_⟩
-  intro hvalid hH hV hglen hlen hprod hlen2 htapes hnodup hallowed hout hrev huniq horig hsoundE
+  intro hvalid hH hV hglen hlen hprod hlen2 htapes hnodup hallowed hrev huniq horig hsoundE
     hcompleteE hrm hrw hcap hwf htot
   -- the write table's agreement is a consequence of the trie's provenance, not a hypothesis
   -- (`WriteTableAgreesStateEqMapSpecs` §3: the agreement does not mention the binding)
@@ -809,6 +832,37 @@ theorem productFill_of_denotation
     AutomataBuilder.WriteTableAgreesStateEqMapSpecs.writeTableAgrees_all_bindings
       (sem := sem) (req := req) (pwm := pwm) (p := P) (writes := writes) (pw := pw)
       hrev huniq horig hget ((wmb (back vm)).entries)
+  -- the term whitelisting `hsub` needs, read off the phase's map and the lookup's own key
+  have hterms : ∀ t ∈ P._terms.val,
+      t.state.2 ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates asts t.state.1 := by
+    obtain ⟨k, hmem, heqv⟩ :=
+      AutomataBuilder.ProductWritesSpecs.mem_entries_of_get_true pwm P pw hget
+    exact (Std.WP.dspec_ok asts).mp (hphase ▸
+      AutomataBuilder.WhitelistContentSpecs.termsWhitelisted_of_entries_eq hnext pwm hmem
+        (AutomataBuilder.ProductWritesSpecs.blanket_equivalent_true heqv))
+  -- the sub-whitelist, from the prelude's own loops
+  have hnodup0 : (List.map (fun b => b.1.val)
+      (P._terms.val.foldl AutomataBuilder.TransitionProductSpecs.insertAt [])).Nodup := by
+    rw [AutomataBuilder.TransitionProductKeys.foldl_insertAt_keys_nil]
+    exact AutomataBuilder.SingleTapeCompilation.nodup_eraseDups _
+  have hsub : ∀ p ∈ (wmb (back vm)).entries, ∀ tn : Std.U16,
+      AutomataBuilder.BuildRemapStatePathsSpecs.cellStates p.2 tn ⊆
+        AutomataBuilder.BuildRemapStatePathsSpecs.cellStates asts tn :=
+    AutomataBuilder.BuildTransitionsConsistencySpecs.hsub_of_prelude
+      (asts := asts) (ts := P._terms.val) (m1 := m1) (vmut := vmut) (wmb := wmb) (vm := vm)
+      (back := back) (l0 := (wmb (back vm)).entries) hterms
+      (AutomataBuilder.ComboPreludeSpecs.loop0_contents hloop0) hvm hloop1 rfl hnodup0
+  -- the three `asts`-level remap facts, and `WF rr` itself (`WhitelistContentSpecs` §11)
+  obtain ⟨hw, hHx, hVx, hEx, hwr⟩ :=
+    AutomataBuilder.WhitelistContentSpecs.remapFacts_of_remap_states hnext pwm pw
+      (AutomataBuilder.ProductWritesSpecs.writesBound_of_get pwm P pw hget) hne overlaps ast
+      all_tape_nos htns hast hphase hrr hinit hglens hgbound
+  -- ... which is `hout`, the code's own output-path step (`comboOutputRemap_of_phase`)
+  have hout : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
+      AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboOutputRemap rr pw all_tape_nos
+        overlaps ast p :=
+    AutomataBuilder.BuildTransitionsStepFactsSpecs.comboOutputRemap_of_phase hsub hw hallowed
+      hEx hHx hVx
   -- the step's residue, at the analysis' own facts (`comboReassignFacts_of_analysis`)
   have hstep : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
       AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts rr pw tapes
@@ -909,13 +963,13 @@ After §4 the residues are, in decreasing order of size:
    `app`'s element and `hres` are now *derived* (`BuildTransitionsStepFactsSpecs` §2–§5), and
    `ComboWellFormed` is the separate `hwf`.  What is left are the *named* facts of
    `BuildTransitionsStepFactsSpecs` §7 — `htapes`, `AllowedClosed`, and `hout`
-   (`ComboOutputRemap`, the code's own output-path step) at the bindings at offset `0` — which
-   the theorem states directly (`ComboReassignFacts` is assembled from them inside, by
-   `comboReassignFacts_of_analysis`, and no longer appears in the statement).  `AllowedClosed
-   overlaps ast pw` stays a hypothesis although the present derivation does not consume it: it is
-   the closure half that the *reduction* of `hout` uses
-   (`BuildTransitionsStepFactsSpecs.comboOutputRemap_of_global`), together with
-   `WritesWhitelisted asts pw` and the sub-whitelist `hsub`.  Their companion
+   (`ComboOutputRemap`, the code's own output-path step) at the bindings at offset `0`
+   (`ComboReassignFacts` is assembled from them inside, by `comboReassignFacts_of_analysis`, and no
+   longer appears in the statement).  Since session 94 `hout` too is *derived* — the phase's
+   equation, the remap's equation with `hinit`, `ProductStatesNe`, the two `genList` bounds and
+   `hnext`/`htns` are what the statement carries, and `AllowedClosed` is `comboOutputRemap_of_phase`'s
+   `ha` — so the named facts of §7 that remain hypotheses are `htapes` and `AllowedClosed`, whose
+   consumer is `comboReassignFacts_of_analysis`.  Their companion
    `WriteTableAgrees … p.2` is *derived* since session 89 (see §4) from the trie's provenance
    `hrev`/`huniq`/`horig`.  The harder half of the old gap 1 has therefore changed *kind*:
    `WritesWhitelisted p.2 pw` (sessions 87–89) is not a fact — a binding's offset-`0` sets hold

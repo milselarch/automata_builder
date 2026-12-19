@@ -222,6 +222,200 @@ theorem writesBound_of_get (self : PWM) (product : MTP) (pw : WriteMap) :
       AutomataBuilder.CompileTapesRefinement.WritesBound self pw :=
   mem_entries_of_get self product pw
 
+/-! ## §2c Soundness of the key comparison
+
+`ProductWritesMap::get` answers by *comparing* (`_getGo` scans with an `Equivalent`), so a
+successful lookup names a stored key that agrees with the query only up to that comparison: the
+`true` branch of the `indexmap` scan.  §2b's `mem_of_getGo` discards the comparison; the variants
+here keep it, which is what transports a fact stated about the *stored* key to the *queried*
+product — at the phase, the terms' whitelisting (`termsWhitelisted_of_entries_eq`).
+
+The comparison is `MultiTapeProduct`'s `PartialEq`: `PartialEqVec` over the terms, with
+`MultiTapeTerm`'s own comparison (position and `(tape, state)` pair; not the optimisation flag or
+the debug info).  So `ok true` gives statewise equality of the terms — enough for anything stated
+about `t.state`. -/
+
+/-- A `true` result of the `allM` scan makes every element pass. -/
+theorem allM_true_imp {T : Type _} (f : T → Result Bool) :
+    ∀ (l : List T), List.allM f l = Result.ok true → ∀ x ∈ l, f x = Result.ok true := by
+  intro l
+  induction l with
+  | nil => intro _ x hx; simp at hx
+  | cons a t ih =>
+    intro h x hx
+    rw [List.allM_cons] at h
+    obtain ⟨b, hb, hrest⟩ := bind_eq_ok h
+    cases b with
+    | false => rw [pure_tc_eq] at hrest; simp at hrest
+    | true =>
+      rcases List.mem_cons.mp hx with rfl | hx'
+      · exact hb
+      · exact ih (by simpa using hrest) x hx'
+
+
+/-- **The state comparison is sound**: `ok true` is equality. -/
+theorem pairState_eq_true (a b : Std.U16 × Std.U32) :
+    Pair.Insts.CoreCmpPartialEqPair.eq core.cmp.PartialEqU16 core.cmp.PartialEqU32 a b
+      = Result.ok true → a = b := by
+  obtain ⟨a1, a2⟩ := a
+  obtain ⟨b1, b2⟩ := b
+  intro h
+  rw [show Pair.Insts.CoreCmpPartialEqPair.eq core.cmp.PartialEqU16 core.cmp.PartialEqU32
+        (a1, a2) (b1, b2)
+      = Aeneas.Std.bind (core.cmp.PartialEqU16.eq a1 b1) (fun b =>
+          if b then core.cmp.PartialEqU32.eq a2 b2 else Result.ok false) from rfl,
+    AutomataBuilder.KeyEqSpecs.u16_eq, Aeneas.Std.bind_ok] at h
+  by_cases h1 : a1 = b1
+  · rw [ite_eq_left (by simp [h1]), AutomataBuilder.KeyEqSpecs.u32_eq] at h
+    simp only [Result.ok.injEq, decide_eq_true_eq] at h
+    rw [h1, h]
+  · rw [ite_eq_right (by simp [h1])] at h
+    exact absurd h (by simp)
+
+/-- **`MultiTapeTerm`'s equality is sound on the `(tape, state)` pair.**  (The comparison does not
+look at the optimisation flag or the debug info.) -/
+theorem mtt_eq_true (a b : MTT) :
+    automata.terms_multitape.MultiTapeTerm.Insts.CoreCmpPartialEqMultiTapeTerm.eq a b
+      = Result.ok true → a.state = b.state := by
+  intro h
+  rw [show automata.terms_multitape.MultiTapeTerm.Insts.CoreCmpPartialEqMultiTapeTerm.eq a b
+      = (if a.position = b.position then
+          Pair.Insts.CoreCmpPartialEqPair.eq core.cmp.PartialEqU16 core.cmp.PartialEqU32
+            a.state b.state
+        else Result.ok false) from rfl] at h
+  by_cases hp : a.position = b.position
+  · rw [ite_eq_left hp] at h
+    exact pairState_eq_true a.state b.state h
+  · rw [ite_eq_right hp] at h
+    exact absurd h (by simp)
+
+/-- Pointwise equality of a `zip` gives equality of the `map`s (at equal lengths). -/
+theorem map_eq_of_zip {α β : Type _} (f : α → β) :
+    ∀ (l1 l2 : List α), (∀ p ∈ List.zip l1 l2, f p.1 = f p.2) →
+      l1.length = l2.length → l1.map f = l2.map f
+  | [], [], _, _ => rfl
+  | [], _ :: _, _, hl => by simp at hl
+  | _ :: _, [], _, hl => by simp at hl
+  | a :: l1', b :: l2', h, hl => by
+    have hz : List.zip (a :: l1') (b :: l2') = (a, b) :: List.zip l1' l2' := List.zip_cons_cons
+    have hab : f a = f b := h (a, b) (hz ▸ List.mem_cons_self)
+    have htail : ∀ p ∈ List.zip l1' l2', f p.1 = f p.2 := by
+      intro p hp
+      exact h p (hz ▸ List.mem_cons_of_mem _ hp)
+    have hlen : l1'.length = l2'.length := by simpa using hl
+    rw [List.map_cons, List.map_cons, hab, map_eq_of_zip f l1' l2' htail hlen]
+
+/-- **`MultiTapeProduct`'s equality is sound on the terms' states.** -/
+theorem mtp_states_eq_true (a b : MTP) :
+    (automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpPartialEqMultiTapeProduct).eq a b
+      = Result.ok true → a._terms.val.map (fun t => t.state) = b._terms.val.map (fun t => t.state) := by
+  intro h
+  rw [show (automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpPartialEqMultiTapeProduct).eq
+        a b
+      = alloc.vec.partial_eq.PartialEqVec.eq
+          automata.terms_multitape.MultiTapeTerm.Insts.CoreCmpPartialEqMultiTapeTerm
+          a._terms b._terms from rfl] at h
+  rw [show alloc.vec.partial_eq.PartialEqVec.eq
+          automata.terms_multitape.MultiTapeTerm.Insts.CoreCmpPartialEqMultiTapeTerm
+          a._terms b._terms
+      = (if a._terms.length = b._terms.length then
+          List.allM (fun (p : MTT × MTT) =>
+            automata.terms_multitape.MultiTapeTerm.Insts.CoreCmpPartialEqMultiTapeTerm.eq p.1 p.2)
+            (List.zip a._terms.val b._terms.val)
+        else Result.ok false) from rfl] at h
+  by_cases hl : a._terms.length = b._terms.length
+  · rw [ite_eq_left hl] at h
+    exact map_eq_of_zip _ _ _ (fun p hp => mtt_eq_true p.1 p.2 (allM_true_imp _ _ h p hp))
+      (by simpa using hl)
+  · rw [ite_eq_right hl] at h
+    exact absurd h (by simp)
+
+/-- **The blanket comparison is sound**: `ok true` on the borrow's image is statewise equality of
+the terms. -/
+theorem blanket_equivalent_true {P k : MTP} :
+    (equivalent.Equivalent.Blanket
+        automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq
+        (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeProduct)).equivalent P k
+      = Result.ok true →
+      P._terms.val.map (fun t => t.state) = k._terms.val.map (fun t => t.state) := by
+  intro h
+  rw [show (equivalent.Equivalent.Blanket
+        automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq
+        (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeProduct)).equivalent P k
+      = Aeneas.Std.bind
+          ((core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeProduct).borrow k)
+          (fun q => automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq.partialEqInst.eq P q)
+      from rfl,
+    show (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeProduct).borrow k
+        = Result.ok k from rfl,
+    Aeneas.Std.bind_ok] at h
+  exact mtp_states_eq_true P k h
+
+/-- A `map` equality names, for every element of the left list, a state-equal element on the right. -/
+theorem exists_state_eq_of_map_eq {α : Type _} (f : α → Std.U16 × Std.U32) :
+    ∀ {l1 l2 : List α}, l1.map f = l2.map f → ∀ a ∈ l1, ∃ b ∈ l2, f a = f b
+  | [], _, _, a, ha => by simp at ha
+  | _ :: _, [], h, a, ha => by simp at h
+  | x :: l1', y :: l2', h, a, ha => by
+    rw [List.map_cons, List.map_cons, List.cons.injEq] at h
+    obtain ⟨hxy, htail⟩ := h
+    rcases List.mem_cons.mp ha with rfl | ha'
+    · exact ⟨y, List.mem_cons_self, hxy⟩
+    · obtain ⟨b, hb, hfab⟩ := exists_state_eq_of_map_eq f htail a ha'
+      exact ⟨b, List.mem_cons_of_mem _ hb, hfab⟩
+
+/-- An `indexmap` scan that returns `some v` found the value *and* its key compares `true`. -/
+theorem mem_of_getGo_true {K V Q : Type _} (inst : equivalent.Equivalent Q K) (q : Q)
+    (h : ∀ (q : Q) (k : K), ∃ b, inst.equivalent q k = Result.ok b) :
+    ∀ (es : List (K × V)) (v : V),
+      indexmap.map.IndexMap._getGo inst q es = Result.ok (some v) →
+      ∃ k, (k, v) ∈ es ∧ inst.equivalent q k = Result.ok true := by
+  intro es
+  induction es with
+  | nil =>
+    intro v hv
+    simp [indexmap.map.IndexMap._getGo] at hv
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro v hv
+    obtain ⟨b, hb⟩ := h q k'
+    rw [show indexmap.map.IndexMap._getGo inst q ((k', v') :: rest)
+        = Aeneas.Std.bind (inst.equivalent q k') (fun b =>
+            if b then Result.ok (some v')
+            else indexmap.map.IndexMap._getGo inst q rest) from rfl, hb,
+      Aeneas.Std.bind_ok] at hv
+    cases b with
+    | true =>
+      have hvv : v' = v := by
+        have h1 : some v' = some v := Result.ok_injective hv
+        simpa using h1
+      subst hvv
+      exact ⟨k', List.mem_cons_self, hb⟩
+    | false =>
+      obtain ⟨k'', hk'', heq⟩ := ih v hv
+      exact ⟨k'', List.mem_cons_of_mem _ hk'', heq⟩
+
+/-- **The container half of `WritesBound`, with the comparison**: a successful
+`ProductWritesMap::get` names a binding of the map and its key compares `true` with the query. -/
+theorem mem_entries_of_get_true (self : PWM) (product : MTP) (pw : WriteMap) :
+    automata.product_writes_map.ProductWritesMap.get self product = Result.ok (some pw) →
+      ∃ k : MTP, (k, pw) ∈ self.prod_to_state_map.prod_to_state_map.entries ∧
+        (equivalent.Equivalent.Blanket
+            automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq
+            (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeProduct)).equivalent
+          product k = Result.ok true := by
+  intro h
+  rw [show automata.product_writes_map.ProductWritesMap.get self product
+      = indexmap.map.IndexMap._getGo
+          (equivalent.Equivalent.Blanket automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq
+            (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeProduct)) product
+          self.prod_to_state_map.prod_to_state_map.entries from rfl] at h
+  exact mem_of_getGo_true _ product
+    (equivalent_total automata.terms_multitape.MultiTapeProduct.Insts.CoreCmpEq
+      (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeProduct)
+      (fun a b => mtp_eq_total a b) (fun k => ⟨k, rfl⟩))
+    self.prod_to_state_map.prod_to_state_map.entries pw h
+
 /-! ## §3 One write merge -/
 
 /-- The `Option::map` closure of `merge_write_into` returns its argument. -/
