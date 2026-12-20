@@ -2911,8 +2911,13 @@ axiom alloc.sync.Arc.Insts.CoreCloneClone.clone
     Visibility: public -/
 @[rust_fun
   "alloc::sync::{core::ops::deref::Deref<alloc::sync::Arc<@T>, @T>}::deref"]
-axiom alloc.sync.Arc.Insts.CoreOpsDerefDeref.deref
-  {T : Type _} (A : Type _) : alloc.sync.Arc T → Result T
+/- Modelled (session 96): `&Arc<T>`'s deref is the pointee.  `Arc` is modelled as its value
+(`TypesExternal.lean`), `Arc::new`/`Arc::make_mut` are modelled above as the wrapping/unwrapping
+pair, so this is `ok a.val` — and it is what makes `LoadProductsTotalSpecs`' descent into a child
+trie total.  Axiomatised until now because Aeneas translates `Deref` through a trait impl. -/
+def alloc.sync.Arc.Insts.CoreOpsDerefDeref.deref
+  {T : Type _} (A : Type _) (a : alloc.sync.Arc T) : Result T :=
+  Result.ok a.val
 
 /-- [alloc::sync::{alloc::sync::Arc<T>}::make_mut]:
     Source: '/rustc/library/alloc/src/sync.rs', lines 2646:4-2646:46

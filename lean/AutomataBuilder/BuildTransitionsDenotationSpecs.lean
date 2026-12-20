@@ -57,6 +57,7 @@ import AutomataBuilder.RemapCodeGlue
 import AutomataBuilder.BuildTransitionsStepFactsSpecs
 import AutomataBuilder.WriteTableAgreesStateEqMapSpecs
 import AutomataBuilder.BuildTransitionsConsistencySpecs
+import AutomataBuilder.LoadProductsTotalSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -749,7 +750,6 @@ theorem productFill_of_denotation
     (htns : all_tape_nos.val ≠ [])
     (hgbound : (AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
       all_tape_nos.val []).length + 2 ≤ Std.U32.max)
-    (htrie : AutomataBuilder.CompileTapesRefinement.LoadProductsTotal pre)
     (products : List AutomataBuilder.SingleTapeCompilation.MProduct)
     (asg : Assignments)
     (hPprod : AutomataBuilder.CompileTapesBridge.toMProduct P writes ∈ products)
@@ -816,6 +816,10 @@ theorem productFill_of_denotation
     hcompleteE hrm hrw hwf htot
   -- `TapeOrder` is the tape-number list: the code's is `all_tape_nos`, read as `Nat`s
   let tapes : TapeOrder := all_tape_nos.val.map (fun u => u.val)
+  -- the trie's load is total, unconditionally (`LoadProductsTotalSpecs`; its §0 is the model's
+  -- `Arc::deref` as the pointee, which is what the descent needs)
+  have htrie : AutomataBuilder.CompileTapesRefinement.LoadProductsTotal pre :=
+    AutomataBuilder.LoadProductsTotalSpecs.loadProductsTotal pre
   -- the iterator's step is `FunsExternal`'s model, so `IndexMapIterNextSpec` is a theorem
   have hnext : AutomataBuilder.WhitelistContentSpecs.IndexMapIterNextSpec :=
     AutomataBuilder.WhitelistContentSpecs.indexMapIterNextSpec
@@ -1047,6 +1051,15 @@ After §4 the residues are, in decreasing order of size:
   `TapesCovered`/`Nodup`.  `TapeOrder` is `List Nat` and `Slice U16`'s contents are `Nat`s, so
   this is definitional; the proof re-introduces `let tapes := …` for readability, and the lemmas
   that state `tapes = all_tape_nos.val.map …` are fed `rfl`.
+* **`htrie`** (`CompileTapesRefinement.LoadProductsTotal pre`) is a **theorem, unconditionally** —
+  nothing takes its place in the statement.  The load is a `partial_fixpoint` recursion, and
+  `LoadProductsTotalSpecs` proves it total by strong induction on the group path's length, whose
+  tail is what each recursive call gets; both of its loops are iterator inductions that need
+  nothing.  The one thing that had been missing was the *model*: `Arc::deref` was an
+  `axiom : Arc T → Result T` (`FunsExternal.lean:2914`) and is now modelled as `ok a.val`, exactly
+  like `Arc::new`/`Arc::make_mut`, so the descent is total by `rfl` (and the endpoints' axiom set
+  loses that name).  `WritesOk`'s `cpw = pw` half is what remains of the trie
+  (`ProductWritesSpecs` §6 unchanged).
 -/
 
 end AutomataBuilder.BuildTransitionsDenotationSpecs

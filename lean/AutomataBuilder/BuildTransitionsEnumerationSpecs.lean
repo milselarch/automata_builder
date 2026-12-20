@@ -46,6 +46,7 @@ Sections:
 -/
 import AutomataBuilder.BuildTransitionsDenotationSpecs
 import AutomataBuilder.BuildTransitionsConsistencySpecs
+import AutomataBuilder.LoadProductsTotalSpecs
 import AutomataBuilder.WriteTableAgreesStateEqMapSpecs
 
 set_option linter.unusedSimpArgs false
@@ -270,7 +271,6 @@ theorem productFill_of_enumeration
     (htns : all_tape_nos.val ≠ [])
     (hgbound : (AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
       all_tape_nos.val []).length + 2 ≤ Std.U32.max)
-    (htrie : AutomataBuilder.CompileTapesRefinement.LoadProductsTotal pre)
     (products : List AutomataBuilder.SingleTapeCompilation.MProduct)
     (hPprod : AutomataBuilder.CompileTapesBridge.toMProduct P writes ∈ products)
     {tg : Group} {unp : alloc.vec.Vec MTP}
@@ -335,6 +335,10 @@ theorem productFill_of_enumeration
     hconf hrm hrw hwf htot
   -- `TapeOrder` is the tape-number list: the code's is `all_tape_nos`, read as `Nat`s
   let tapes : TapeOrder := all_tape_nos.val.map (fun u => u.val)
+  -- the trie's load is total, unconditionally (`LoadProductsTotalSpecs`; its §0 is the model's
+  -- `Arc::deref` as the pointee, which is what the descent needs)
+  have htrie : AutomataBuilder.CompileTapesRefinement.LoadProductsTotal pre :=
+    AutomataBuilder.LoadProductsTotalSpecs.loadProductsTotal pre
   -- the iterator's step is `FunsExternal`'s model, so `IndexMapIterNextSpec` is a theorem
   have hnext : AutomataBuilder.WhitelistContentSpecs.IndexMapIterNextSpec :=
     AutomataBuilder.WhitelistContentSpecs.indexMapIterNextSpec
@@ -616,6 +620,16 @@ Session 96: two more hypotheses left the statement, and neither needed a new pro
   gone and the term is substituted for it in the conclusion (the proof re-introduces it as a
   `let` for readability).  `TapeOrder` is a model type (`List Nat`) and the slice's contents are
   `Nat`s, so the substitution is definitional — no cast, no hypothesis.
+* `htrie` (`LoadProductsTotal pre`, the trie's load) is a **theorem, unconditionally** — no
+  hypothesis takes its place.  `LoadProductsTotalSpecs` §1–§7 prove the recursion total by strong
+  induction on `group_path.val.length` (the same shape as
+  `InsertProductTotalSpecs._insert_group_path_total`), since every recursive call is on the path's
+  tail; the two loops of the load need nothing (`indexmap`'s iterators are modelled, so each step
+  is a head/tail of a list).  The only thing that had been missing was the model: `Arc::deref` was
+  an `axiom : Arc T → Result T`, and it is now modelled as `ok a.val` (like its neighbours
+  `Arc::new`/`Arc::make_mut`), so the descent into a child trie is total by `rfl`.  The endpoints'
+  own axiom set shrinks with it (`alloc.sync.Arc…deref` is a definition now — the first time a
+  session removed a name from that list).
 -/
 
 end AutomataBuilder.BuildTransitionsEnumerationSpecs

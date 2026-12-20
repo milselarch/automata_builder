@@ -686,10 +686,12 @@ theorem applyWritesLoop0_total
 
 /-! ## §6 The residue, and the function -/
 
-/-- **The named residue.**  `MultiTapeProductTrie::_load_matching_products` is the one
-non-structural recursion (`partial_fixpoint`, over the trie's `Arc` children) on this path; it
-is *not* used for its value here, only for the fact that it returns a *value*.  Everything below
-is proved from this hypothesis. -/
+/-- **The named residue** — *proved* since session 96
+(`LoadProductsTotalSpecs.loadProductsTotal`, from `Arc::deref`'s totality).
+`MultiTapeProductTrie::_load_matching_products` is the one non-structural recursion
+(`partial_fixpoint`, over the trie's `Arc` children) on this path; it is *not* used for its value
+here, only for the fact that it returns a *value*.  Everything below is proved from this
+hypothesis. -/
 def LoadProductsTotal
     (pre : automata.multi_tape_product_trie.MultiTapeProductTrie) : Prop :=
   ∀ (product : MTP),

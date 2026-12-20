@@ -264,7 +264,11 @@ abbrev MTPT := automata.multi_tape_product_trie.MultiTapeProductTrie
 /-- The one non-structural recursion on the combo step's path: the trie's
 `load_matching_products` returns a value for every product.  (This is
 `ProductWritesSpecs.LoadProductsTotal`; it lives here so that `ComboStepTotal` can state its own
-hypothesis without a module cycle.) -/
+hypothesis without a module cycle.)
+
+It is a **theorem** since session 96, from the model's `Arc::deref` totality:
+`LoadProductsTotalSpecs.loadProductsTotal` (a separate module, so that the two definitions of this
+statement stay as they are). -/
 def LoadProductsTotal (pre : MTPT) : Prop :=
   ∀ (product : MTP),
     ∃ mps, automata.multi_tape_product_trie.MultiTapeProductTrie.load_matching_products
