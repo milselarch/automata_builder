@@ -36,9 +36,11 @@ iteration has its input terms whitelisted in the resulting map, and
 
 What is a hypothesis, and why:
 
-* `IndexMapIterNextSpec` — `indexmap.map.iter.Iter::next` is an `axiom` in `FunsExternal.lean`
-  (the crate's iterator adaptors are not modelled), so *which* binding the iterator hands out is
-  not derivable.  The statement is the obvious one (the head of `entries`, the tail remaining).
+* `IndexMapIterNextSpec` — `indexmap.map.iter.Iter::next` hands out the head of the iterator's
+  remaining binding list and keeps the tail.  This was a residue (sessions 79–95) on the belief
+  that the adaptor is an `axiom` in `FunsExternal.lean`; session 39 *modelled* it, so since
+  session 96 the statement is a **theorem** (`indexMapIterNextSpec`).  It stays a `def`, and the
+  lemmas of this module keep taking it, so that nothing below has to be restated.
 * §11 the `asts`-level remap facts at the code's own `build_remap_states`:
   `remapFacts_of_remap_states` proves, from the two calls the code makes
   (`build_global_state_path_remap_loop0` for the map, `build_remap_states` for the remap), that
@@ -742,9 +744,13 @@ theorem content_build_global_state_path_remap_loop0_loop1_cases :
     have hnil : remaining iter = [] := remaining_eq_nil_of_ge hlt
     simp [hnil]
 
-/-- **Residual**: `indexmap`'s `Iter::next` hands out the bindings of the map in order.
-`FunsExternal.lean` keeps this `next` as an `axiom` (the crate's iterator adaptors are not
-modelled), so which binding the loop sees is not derivable; this is the obvious statement. -/
+/-- `indexmap`'s `Iter::next` hands out the bindings of the map in order.
+
+This was stated as a *residue* until session 96, on the belief that `FunsExternal.lean` keeps
+`next` as an axiom.  It does not: session 39 *modelled* the adaptors (`Iter` is its remaining
+binding list), so `next` is a plain `match` on `it.entries` and the statement below is `rfl` —
+see `indexMapIterNextSpec`.  The `def` is kept so that the lemmas of this module can keep taking
+the statement as an argument. -/
 def IndexMapIterNextSpec : Prop :=
   ∀ (it : ProdIter) (es : List (MTP × WriteMap)),
     it.entries = es →
@@ -754,6 +760,23 @@ def IndexMapIterNextSpec : Prop :=
             | [] => none
             | x :: _ => some x), it') ∧
         it'.entries = es.tail
+
+/-- **`IndexMapIterNextSpec` is a theorem**, not a residue: `next` is `FunsExternal`'s model of
+the adaptor (`match it.entries with | [] => none | p :: rest => some p`), so the iterator hands
+out the head of the remaining binding list and keeps the tail. -/
+theorem indexMapIterNextSpec : IndexMapIterNextSpec := by
+  intro it es hentries
+  cases es with
+  | nil =>
+    refine ⟨it, ?_, ?_⟩
+    · unfold indexmap.map.iter.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next
+      rw [hentries]
+    · rw [hentries]; rfl
+  | cons x rest =>
+    refine ⟨{ entries := rest }, ?_, ?_⟩
+    · unfold indexmap.map.iter.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next
+      rw [hentries]
+    · rfl
 
 /-- `ProductWritesMap::iter` hands out the map's bindings. -/
 theorem productWritesMap_iter_eq (pwm : PWM) :

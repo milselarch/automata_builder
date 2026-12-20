@@ -686,7 +686,7 @@ over an arbitrary model remap `ρ`.  This section restates it with
   denotation provable at all (`idOf_mkPath`);
 * `hsound`/`hcomplete` **replaced** by the two `l0`-statements of §3 (`EnumSound`, `EnumComplete`)
   together with the step's residue in the *named* form of `BuildTransitionsStepFactsSpecs` §7 —
-  `htapes`, `tapes.Nodup`, `AllowedClosed overlaps ast pw` (`comboReassignFacts_of_analysis`
+  `tapes.Nodup`, `AllowedClosed overlaps ast pw` (`comboReassignFacts_of_analysis`
   assembles them into the `ComboReassignFacts` this theorem then feeds to
   `hsound_of_enum`/`hcomplete_of_enum`, which the statement no longer mentions), plus
   `hPprod : toMProduct P writes ∈ products` (which `hsound` used to bundle inside `iteratedPairs`),
@@ -735,7 +735,6 @@ theorem productFill_of_denotation
     (hf : ∀ sp, f sp = g sp.val)
     (hast : ∀ tn : Std.U16, all_tape_nos.val[0]? = some tn →
       automata.tape_overlaps.TapeOverlaps.get_states_for_tape overlaps tn = Result.ok ast)
-    (hnext : AutomataBuilder.WhitelistContentSpecs.IndexMapIterNextSpec)
     (hphase : (do let mtsm ← automata.tape_overlaps.MultiTapeStatesMap.new
                   let iter ← automata.product_writes_map.ProductWritesMap.iter pwm
                   automata.multi_tape_builder.MultiTapeBuilder.build_global_state_path_remap_loop0
@@ -751,7 +750,7 @@ theorem productFill_of_denotation
     (hgbound : (AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
       all_tape_nos.val []).length + 2 ≤ Std.U32.max)
     (htrie : AutomataBuilder.CompileTapesRefinement.LoadProductsTotal pre)
-    (tapes : TapeOrder) (products : List AutomataBuilder.SingleTapeCompilation.MProduct)
+    (products : List AutomataBuilder.SingleTapeCompilation.MProduct)
     (asg : Assignments)
     (hPprod : AutomataBuilder.CompileTapesBridge.toMProduct P writes ∈ products)
     {tg : Group} {unp : alloc.vec.Vec MTP}
@@ -780,14 +779,13 @@ theorem productFill_of_denotation
           (combinations (((alloc.vec.Vec.deref pvc).val.take k).map (fun s => s.val))).length
             ≤ Std.Usize.max) →
        ((alloc.vec.Vec.deref pvc).val.map (fun s => s.val)).length + 1 ≤ Std.Usize.max →
-       (htapes : tapes = all_tape_nos.val.map (fun u => u.val)) →
-       (hnodup : tapes.Nodup) →
+       (hnodup : (all_tape_nos.val.map (fun u => u.val)).Nodup) →
        (hallowed : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw) →
        (hrev : automata.multi_tape_automata.MultiTapeAutomata.reverse_state_eq_map sem req
           = Result.ok (core.result.Result.Ok pwm)) →
        (huniq : AutomataBuilder.WriteTableAgreesStateEqMapSpecs.StateEqMapUnique sem) →
        (horig : AutomataBuilder.WriteTableAgreesStateEqMapSpecs.WritesOfState sem P writes) →
-       (EnumSound all_tape_nos overlaps ast g ((wmb (back vm)).entries) tapes
+       (EnumSound all_tape_nos overlaps ast g ((wmb (back vm)).entries) (all_tape_nos.val.map (fun u => u.val))
           (AutomataBuilder.CompileTapesBridge.toMProduct P writes) asg) →
        (EnumComplete all_tape_nos overlaps ast g ((wmb (back vm)).entries)
           (AutomataBuilder.CompileTapesBridge.toMProduct P writes) asg) →
@@ -807,15 +805,20 @@ theorem productFill_of_denotation
           (wmb (back vm)).entries.map (fun p => p.1.val) ∧
        (0 : Pos) ∈ offsetsOf (AutomataBuilder.CompileTapesBridge.toMProduct P writes) ∧
        sc.val.map (fun ts => ts.val) = combinations (pvc.val.map (fun x => x.val)) ∧
-       AutomataBuilder.CompileTapesFold.ProductFill (absR rr) tapes products asg
+       AutomataBuilder.CompileTapesFold.ProductFill (absR rr) (all_tape_nos.val.map (fun u => u.val)) products asg
           (AutomataBuilder.CompileTapesBridge.toMProduct P writes) tg) := by
   obtain ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop0, hvm, hloop1, hb,
     hiter2v, hloop2, hcp, hiter3, hiter3v, hloop3, hget, hcond⟩ :=
     AutomataBuilder.BuildTransitionsProductSpecs.build_transitions_for_product_prelude
       all_tape_nos asts overlaps rr pre pwm rep P writes ast f g hf hast h
   refine ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop3, ?_⟩
-  intro hvalid hglen hprod hlen2 htapes hnodup hallowed hrev huniq horig hsoundE
+  intro hvalid hglen hprod hlen2 hnodup hallowed hrev huniq horig hsoundE
     hcompleteE hrm hrw hwf htot
+  -- `TapeOrder` is the tape-number list: the code's is `all_tape_nos`, read as `Nat`s
+  let tapes : TapeOrder := all_tape_nos.val.map (fun u => u.val)
+  -- the iterator's step is `FunsExternal`'s model, so `IndexMapIterNextSpec` is a theorem
+  have hnext : AutomataBuilder.WhitelistContentSpecs.IndexMapIterNextSpec :=
+    AutomataBuilder.WhitelistContentSpecs.indexMapIterNextSpec
   -- the write table's agreement is a consequence of the trie's provenance, not a hypothesis
   -- (`WriteTableAgreesStateEqMapSpecs` §3: the agreement does not mention the binding)
   have hwp : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
@@ -887,7 +890,7 @@ theorem productFill_of_denotation
         (AutomataBuilder.CompileTapesBridge.toMProduct P writes) all_tape_nos overlaps ast p :=
     fun p hp hp0 =>
       AutomataBuilder.BuildTransitionsStepFactsSpecs.comboReassignFacts_of_analysis
-        (hout p hp hp0) htapes hnodup (hwp p hp hp0)
+        (hout p hp hp0) rfl hnodup (hwp p hp hp0)
   -- the offset map's **`usize`** bound: `loop2` pushes exactly one combo per binding
   -- (`BuildTransitionsLoop2Specs.loop2_length_eq`), so the combo list's own bound (`hlen2`)
   -- bounds it — no capacity hypothesis on `loop2` is needed for this direction
@@ -1008,9 +1011,10 @@ After §4 the residues are, in decreasing order of size:
    (`ComboReassignFacts` is assembled from them inside, by `comboReassignFacts_of_analysis`, and no
    longer appears in the statement).  Since session 94 `hout` too is *derived* — the phase's
    equation, the remap's equation with `hinit`, `ProductStatesNe`, the two `genList` bounds and
-   `hnext`/`htns` are what the statement carries, and `AllowedClosed` is `comboOutputRemap_of_phase`'s
-   `ha` — so the named facts of §7 that remain hypotheses are `htapes` and `AllowedClosed`, whose
-   consumer is `comboReassignFacts_of_analysis`.  Their companion
+   `htns` is what the statement carries, and `AllowedClosed` is `comboOutputRemap_of_phase`'s
+   `ha` — so the only named fact of §7 that remains a hypothesis is `AllowedClosed`, whose
+   consumer is `comboReassignFacts_of_analysis` (`tapes` became the `all_tape_nos` term in session
+   96, see below).  Their companion
    `WriteTableAgrees … p.2` is *derived* since session 89 (see §4) from the trie's provenance
    `hrev`/`huniq`/`horig`.  The harder half of the old gap 1 has therefore changed *kind*:
    `WritesWhitelisted p.2 pw` (sessions 87–89) is not a fact — a binding's offset-`0` sets hold
@@ -1029,6 +1033,20 @@ After §4 the residues are, in decreasing order of size:
    one path per reachable state combination, so its length is exponential in the tape count;
    `hlen2`/`hprod` are the `Vec` capacity the Aeneas model does not carry, and `hglen` does not
    follow from the `asts`-level bound without a `cellStates`-`Nodup` invariant.
+
+**Session 96** removes two more of the statement's hypotheses, neither by new mathematics:
+
+* **`hnext`** (`WhitelistContentSpecs.IndexMapIterNextSpec`) is a **theorem**
+  (`WhitelistContentSpecs.indexMapIterNextSpec`).  It had been a residue since session 79 because
+  the module's header said `indexmap`'s `Iter::next` is an `axiom` of `FunsExternal`; it is not —
+  session 39 *modelled* the adaptors, `Iter` is its remaining binding list and `next` is a `match`
+  on it, so the statement is `cases es` and `rfl` at both branches.
+* **`htapes`** (`tapes = all_tape_nos.val.map (fun u => u.val)`) was not content either: `tapes`
+  had no occurrence in the statement other than this equation, so the parameter is gone and the
+  term is *substituted* for it — in `EnumSound`, `ComboWellFormed`'s consumers, `ProductFill` and
+  `TapesCovered`/`Nodup`.  `TapeOrder` is `List Nat` and `Slice U16`'s contents are `Nat`s, so
+  this is definitional; the proof re-introduces `let tapes := …` for readability, and the lemmas
+  that state `tapes = all_tape_nos.val.map …` are fed `rfl`.
 -/
 
 end AutomataBuilder.BuildTransitionsDenotationSpecs
