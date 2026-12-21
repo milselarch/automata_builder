@@ -13,6 +13,11 @@ The function never touches the transitions group, so its only obligation towards
 `ComboStepTotal` is **totality**: every branch ends in a value.  This module proves exactly that,
 with the trie replaced by the one hypothesis `LoadProductsTotal`.
 
+It also proves the leaf's other obligation, the one `ComboStep` needs **with its value pinned**:
+that the merge step adds nothing (`cpw = pw`, §7-§10).  That half used to be a hypothesis
+(`CompileTapesRefinement.WritesOk`); it is now derived from a statement about the trie's
+*contents* (`ComboStepTotalSpecs.MatchingWritesCovered`) -- see §10.
+
 Note (session 11): the pair comparison `Pair.Insts.CoreCmpPartialEqPair.eq` had to be *modelled*
 in `FunsExternal.lean` (it was an axiom) — `MultiTapeTerm`'s equality compares its `(u16, u32)`
 state through it, so without the model no totality statement about the `IndexMap` lookups could
@@ -739,6 +744,215 @@ theorem apply_matching_product_writes_total
   | some err =>
     refine ⟨core.result.Result.Err err, cpw, ?_⟩
     simp [hloop]
+
+/-! ## §7 The pure list fact: inserting a present binding is the identity -/
+
+/-- Inserting a key that is already bound to the same value leaves the association list
+alone.  (This is what makes `merge_write_into` a no-op on a coherent write table.) -/
+theorem insertBy_lookupBy {K V : Type _} (eq : K → K → Bool)
+    (hcomm : ∀ a b : K, eq a b = eq b a) (k : K) (v : V) :
+    ∀ es : List (K × V), AutomataBuilder.MapSpecs.lookupBy eq k es = some v →
+      AutomataBuilder.MapSpecs.insertBy eq k v es = (some v, es) := by
+  intro es
+  induction es with
+  | nil => intro h; exact absurd h (by simp [AutomataBuilder.MapSpecs.lookupBy])
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro h
+    rw [show AutomataBuilder.MapSpecs.lookupBy eq k ((k', v') :: rest)
+        = (if eq k' k then some v' else AutomataBuilder.MapSpecs.lookupBy eq k rest) from rfl] at h
+    rw [show AutomataBuilder.MapSpecs.insertBy eq k v ((k', v') :: rest)
+        = (if eq k k' then (some v', (k', v) :: rest)
+            else ((AutomataBuilder.MapSpecs.insertBy eq k v rest).1,
+              (k', v') :: (AutomataBuilder.MapSpecs.insertBy eq k v rest).2)) from rfl]
+    by_cases he : eq k' k = true
+    · have h2 : eq k k' = true := by rw [hcomm k k']; exact he
+      simp only [he, h2, ite_true] at h ⊢
+      simp only [Option.some.injEq] at h
+      rw [h]
+    · have h2 : eq k k' = false := by
+        rw [hcomm k k']
+        cases hh : eq k' k with
+        | true => exact absurd hh he
+        | false => rfl
+      simp only [he, h2, ite_true, ite_false, Bool.false_eq_true] at h ⊢
+      rw [ih h]
+
+/-- The same for the concrete `u16` key order. -/
+theorem insertBy_lookupBy_u16 (k : Std.U16) (v : Std.U32) :
+    ∀ es : List (Std.U16 × Std.U32),
+      AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 k es = some v →
+      AutomataBuilder.MapSpecs.insertBy AutomataBuilder.MapSpecs.eqU16 k v es = (some v, es) :=
+  insertBy_lookupBy _ (fun a b => by simp [AutomataBuilder.MapSpecs.eqU16, eq_comm]) k v
+
+/-! ## §8 The merge step is a no-op on a coherent table -/
+
+/-- **`merge_write_into` of a binding that is already there returns the table unchanged** (and
+no conflict).  The written value is the same, so the model's `insert`, which keeps the existing
+key and only replaces the value, rebuilds the very same binding list. -/
+theorem merge_write_into_present (pw : WriteMap) (tn : Std.U16) (tcs : Std.U32)
+    (h : AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 tn pw.entries
+      = some tcs) :
+    automata.product_writes_map.ProductWritesMap.merge_write_into pw tn tcs =
+      Result.ok (none, pw) := by
+  rw [show automata.product_writes_map.ProductWritesMap.merge_write_into
+      pw tn tcs
+      = (do
+        let o ← alloc.collections.btree.map.BTreeMap.get
+          alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+          (core.borrow.Borrow.Blanket Std.U16) core.cmp.OrdU16 core.cmp.OrdU16 pw tn
+        let o1 ← core.option.Option.map
+          automata.product_writes_map.ProductWritesMap.merge_write_into.closure.Insts.CoreOpsFunctionFnOnceTupleShared0U32U32
+          o ()
+        let existing ← lift (core.option.Option.unwrap_or o1 tcs)
+        if existing = tcs
+        then
+          let (_, writes1) ←
+            alloc.collections.btree.map.BTreeMap.insert
+              alloc.alloc.Global.Insts.CoreAllocAllocatorClone core.cmp.OrdU16 pw
+              tn tcs
+          Result.ok (none, writes1)
+        else Result.ok (some (existing, tcs), pw)) from rfl]
+  rw [AutomataBuilder.MapSpecs.btree_get_eq
+    alloc.alloc.Global.Insts.CoreAllocAllocatorClone core.cmp.OrdU16
+    totalOrd_u16 AutomataBuilder.MapSpecs.eqU16
+    AutomataBuilder.MapSpecs.cmpEq_u16 pw tn]
+  rw [h]
+  simp only [Aeneas.Std.bind_ok]
+  rw [optionMap_closure_some tcs]
+  simp only [Aeneas.Std.bind_ok]
+  rw [AutomataBuilder.MapSpecs.btree_insert_eq
+    alloc.alloc.Global.Insts.CoreAllocAllocatorClone core.cmp.OrdU16
+    totalOrd_u16 AutomataBuilder.MapSpecs.eqU16
+    AutomataBuilder.MapSpecs.cmpEq_u16 pw tn tcs]
+  rw [insertBy_lookupBy_u16 tn tcs pw.entries h]
+  simp [lift]
+
+/-! ## §9 The two loops preserve a coherent accumulator -/
+
+/-- **The inner loop is a no-op on a coherent table**: if every binding of the matching product's
+write table is already in `pw` with the same value, walking that table leaves `pw` alone and
+records no conflict. -/
+theorem applyWritesLoop0Loop0_preserve (multi_tape_prod matching_product : MTP) (pw : WriteMap) :
+    ∀ (l : List (Std.U16 × Std.U32)),
+      (∀ k v, (k, v) ∈ l →
+        AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 k pw.entries = some v) →
+      automata.multi_tape_builder.MultiTapeBuilder._apply_matching_product_writes_loop0_loop0
+        { entries := l } multi_tape_prod pw none matching_product =
+        Result.ok (pw, none) := by
+  intro l
+  induction l with
+  | nil =>
+    intro h
+    rw [automata.multi_tape_builder.MultiTapeBuilder._apply_matching_product_writes_loop0_loop0.eq_1]
+    rw [show alloc.collections.btree.map.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next
+          ({ entries := ([] : List (Std.U16 × Std.U32)) } :
+            alloc.collections.btree.map.Iter Std.U16 Std.U32)
+        = Result.ok (none, { entries := [] }) from rfl]
+    simp only [Aeneas.Std.bind_ok]
+    rfl
+  | cons kv rest ih =>
+    obtain ⟨tn, tcs⟩ := kv
+    intro h
+    rw [automata.multi_tape_builder.MultiTapeBuilder._apply_matching_product_writes_loop0_loop0.eq_1]
+    rw [show alloc.collections.btree.map.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next
+          ({ entries := (tn, tcs) :: rest } :
+            alloc.collections.btree.map.Iter Std.U16 Std.U32)
+        = Result.ok (some (tn, tcs), { entries := rest }) from rfl]
+    simp only [Aeneas.Std.bind_ok, uncurry_apply_pair]
+    rw [show core.option.Option.is_none (none :
+        Option automata.multi_tape_builder.CompileTapesError) = true from rfl]
+    simp only [ite_true]
+    rw [merge_write_into_present pw tn tcs (h tn tcs (by simp))]
+    simp only [Aeneas.Std.bind_ok]
+    exact ih (fun k v hkv => h k v (by simp [hkv]))
+
+/-- **The outer loop is a no-op on a coherent table**: if every product the trie hands back has
+its write table already contained in `pw`, walking the matching products leaves `pw` alone. -/
+theorem applyWritesLoop0_preserve (product_writes_map : PWM) (multi_tape_prod : MTP)
+    (pw : WriteMap) :
+    ∀ (l : List MTP),
+      (∀ mp, mp ∈ l → ∃ w,
+        automata.product_writes_map.ProductWritesMap.get product_writes_map mp
+            = Result.ok (some w) ∧
+        ∀ k v, (k, v) ∈ w.entries →
+          AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 k pw.entries
+            = some v) →
+      automata.multi_tape_builder.MultiTapeBuilder._apply_matching_product_writes_loop0
+        { elems := l } product_writes_map multi_tape_prod pw none = Result.ok (pw, none) := by
+  intro l
+  induction l with
+  | nil =>
+    intro h
+    rw [automata.multi_tape_builder.MultiTapeBuilder._apply_matching_product_writes_loop0.eq_1]
+    rw [show indexmap.set.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.next
+          ({ elems := ([] : List MTP) } : indexmap.set.iter.Iter MTP)
+        = Result.ok (none, { elems := [] }) from rfl]
+    simp only [Aeneas.Std.bind_ok]
+    rfl
+  | cons mp rest ih =>
+    intro h
+    rw [automata.multi_tape_builder.MultiTapeBuilder._apply_matching_product_writes_loop0.eq_1]
+    rw [show indexmap.set.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.next
+          ({ elems := mp :: rest } : indexmap.set.iter.Iter MTP)
+        = Result.ok (some mp, { elems := rest }) from rfl]
+    simp only [Aeneas.Std.bind_ok, uncurry_apply_pair]
+    rw [show core.option.Option.is_none (none :
+        Option automata.multi_tape_builder.CompileTapesError) = true from rfl]
+    simp only [ite_true]
+    obtain ⟨w, hget, hw⟩ := h mp (by simp)
+    rw [hget]
+    simp only [Aeneas.Std.bind_ok, uncurry_apply_pair]
+    rw [show alloc.collections.btree.map.BTreeMap.iter
+          alloc.alloc.Global.Insts.CoreAllocAllocatorClone w
+        = Result.ok { entries := w.entries } from rfl]
+    simp only [Aeneas.Std.bind_ok, uncurry_apply_pair]
+    rw [applyWritesLoop0Loop0_preserve multi_tape_prod mp pw w.entries hw]
+    simp only [Aeneas.Std.bind_ok]
+    exact ih (fun mp' hmp' => h mp' (by simp [hmp']))
+
+/-! ## §10 The leaf, with its value pinned -/
+
+/-- **`_apply_matching_product_writes` adds nothing when the trie is coherent.**
+
+This is `CompileTapesRefinement.WritesOk`'s `cpw = pw` half, *proved*: the only input is a
+content fact about the trie (stated there as `ComboStepTotalSpecs.MatchingWritesCovered`) --
+every product the trie returns for the remapped terms has a write table in `pwm`, and every
+binding of that table is already in `pw` with the same value.  The two sides are what the caller
+builds from the same product list (the trie's keys and the writes map's keys), so this is the
+faithfulness of the merge step given that coherence, not a statement about the run's value. -/
+theorem apply_matching_product_writes_value
+    (pre : automata.multi_tape_product_trie.MultiTapeProductTrie)
+    (pwm : PWM) (val : MTP) (pw : WriteMap)
+    (mps : indexmap.set.IndexSet MTP std.hash.random.RandomState)
+    (hmps : automata.multi_tape_product_trie.MultiTapeProductTrie.load_matching_products
+      pre val = Result.ok mps)
+    (h : ∀ mp, mp ∈ mps.elems → ∃ w,
+      automata.product_writes_map.ProductWritesMap.get pwm mp = Result.ok (some w) ∧
+      ∀ k v, (k, v) ∈ w.entries →
+        AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 k pw.entries
+          = some v) :
+    automata.multi_tape_builder.MultiTapeBuilder._apply_matching_product_writes
+        pre pwm val pw = Result.ok (core.result.Result.Ok (), pw) := by
+  rw [show automata.multi_tape_builder.MultiTapeBuilder._apply_matching_product_writes
+      pre pwm val pw
+      = (do
+        let matching_products ←
+          automata.multi_tape_product_trie.MultiTapeProductTrie.load_matching_products pre val
+        let iter ← indexmap.set.IndexSet.iter matching_products
+        let (current_product_writes1, failure) ←
+          automata.multi_tape_builder.MultiTapeBuilder._apply_matching_product_writes_loop0
+            iter pwm val pw none
+        match failure with
+        | none => Result.ok (core.result.Result.Ok (), current_product_writes1)
+        | some err => Result.ok (core.result.Result.Err err, current_product_writes1)) from rfl]
+  rw [hmps]
+  simp only [Aeneas.Std.bind_ok]
+  rw [show indexmap.set.IndexSet.iter mps = Result.ok { elems := mps.elems } from rfl]
+  simp only [Aeneas.Std.bind_ok]
+  rw [applyWritesLoop0_preserve pwm val pw mps.elems h]
+  simp only [Aeneas.Std.bind_ok]
+  rfl
 
 end AutomataBuilder.ProductWritesSpecs
 

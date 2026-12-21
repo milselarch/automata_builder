@@ -311,7 +311,7 @@ theorem productFill_of_enumeration
           AutomataBuilder.CompileTapesRefinement.RemapTermsBounded rr
             (alloc.vec.Vec.deref ts)) →
        (∀ ts ∈ sc.val,
-          AutomataBuilder.CompileTapesRefinement.WritesOk pre pwm rr pw
+          AutomataBuilder.ComboStepTotalSpecs.MatchingWritesCovered pre pwm rr pw
             (alloc.vec.Vec.deref ts)) →
        (∀ ts ∈ sc.val, ComboWellFormed rr rep (alloc.vec.Vec.deref ts)) →
        pvc.val.map (fun x => x.val) =
@@ -340,6 +340,13 @@ theorem productFill_of_enumeration
   -- `Arc::deref` as the pointee, which is what the descent needs)
   have htrie : AutomataBuilder.CompileTapesRefinement.LoadProductsTotal pre :=
     AutomataBuilder.LoadProductsTotalSpecs.loadProductsTotal pre
+  -- `WritesOk` is *not* a hypothesis: it follows from the trie's contents
+  -- (`ComboStepTotalSpecs.MatchingWritesCovered`, the caller's coherence fact) and the merge
+  -- step's faithfulness (`ProductWritesSpecs.apply_matching_product_writes_value`)
+  have hrwW : ∀ ts ∈ sc.val, AutomataBuilder.CompileTapesRefinement.WritesOk pre pwm rr pw
+      (alloc.vec.Vec.deref ts) := fun ts hts =>
+    AutomataBuilder.ComboStepTotalSpecs.writesOk_of_matchingWritesCovered pre pwm rr pw
+      (alloc.vec.Vec.deref ts) htrie (hrw ts hts)
   -- the iterator's step is `FunsExternal`'s model, so `IndexMapIterNextSpec` is a theorem
   have hnext : AutomataBuilder.WhitelistContentSpecs.IndexMapIterNextSpec :=
     AutomataBuilder.WhitelistContentSpecs.indexMapIterNextSpec
@@ -528,7 +535,7 @@ theorem productFill_of_enumeration
     AutomataBuilder.CompileTapesCombos.productFill_of_loop3_fresh htrie htot
       (AutomataBuilder.ComboStepSpec.comboStep rr rep pre pwm P._terms P._optimized
         P._annotation pw (absR rr))
-      sc.val iter3 hiter3v hrm hrw hcap hcorr hwf
+      sc.val iter3 hiter3v hrm hrwW hcap hcorr hwf
   have hgu : (tg, unp, none) = (g', u', f') := by
     have h2 : Result.ok (tg, unp, none) = Result.ok (g', u', f') := by
       rw [← hloop3, hloop3']
@@ -571,8 +578,12 @@ in the *named* form of `BuildTransitionsStepFactsSpecs` §7 (`ReassignedRemapOk`
 compiling automata; sessions 87–89 stated the `Nodup` half as `WritesWhitelisted p.2 pw`, which is
 not a fact at a rewriting transition, see `BuildTransitionsStepFactsSpecs.ComboOutputRemap` and
 `summaries/claim2_denotation.md` §17):
-`EnumSound`, `EnumComplete`, `RemapTermsBounded`, `WritesOk`, `ComboWellFormed`,
-and the four `usize` bounds.
+`EnumSound`, `EnumComplete`, `RemapTermsBounded`, `MatchingWritesCovered`, `ComboWellFormed`,
+and the four `usize` bounds.  (Session 98: the per-combo writes hypothesis is stated about the
+trie's *contents* — `ComboStepTotalSpecs.MatchingWritesCovered` — and `WritesOk`, the value the
+merge step returns, is *derived* from it by
+`ComboStepTotalSpecs.writesOk_of_matchingWritesCovered`; see `BuildTransitionsDenotationSpecs`
+§5's session 98 note.)
 
 Session 94: the fourth named fact, `hout` (`ComboOutputRemap`, the code's own output-path step at
 the bindings at offset `0`), is **no longer a hypothesis** either — it is derived inside, by

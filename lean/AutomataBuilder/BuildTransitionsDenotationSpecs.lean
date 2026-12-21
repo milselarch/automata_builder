@@ -6,7 +6,8 @@
 `BuildTransitionsProductSpecs` (§3) reduced the product's `ProductFill` to the per-combo residues
 
   `hsound`, `hcomplete`, `ComboStepFactsOf` (inside the first two), `RemapTermsBounded`,
-  `WritesOk`, `ComboWellFormed`, `hnd`, `hinj`, and the `usize` bounds,
+  `MatchingWritesCovered` (the trie's contents; `WritesOk` follows from it, session 98),
+  `ComboWellFormed`, `hnd`, `hinj`, and the `usize` bounds,
 
 over an *arbitrary* model remap `ρ`.  Three of those are not content:
 
@@ -677,7 +678,9 @@ theorem hcomplete_of_covers {r : RemapC} {rep : RepIdx} {pw : WriteMap}
 `BuildTransitionsProductSpecs.productFill_of_build_transitions_for_product` takes the residues
 
   `hnd`, `hinj`, `hsound`, `hcomplete` (with `ComboStepFactsOf` inside), `RemapTermsBounded`,
-  `WritesOk`, `ComboWellFormed` (and `ComboStepTotal`, a theorem since session 97)
+  `WritesOk`, `ComboWellFormed` (and `ComboStepTotal`, a theorem since session 97);  this section
+  states the per-combo writes hypothesis in the finer form `MatchingWritesCovered` and derives
+  `WritesOk` from it
 
 over an arbitrary model remap `ρ`.  This section restates it with
 
@@ -727,7 +730,8 @@ the output state of an `mpBEq`-class product is unique (`huniq`, a determinism f
 `lookupBy mpBEq`.  The agreement does not mention the binding, so the per-binding form is free.
 
 What is left is then the three analysis facts, `EnumSound`/`EnumComplete`, `RemapTermsBounded`,
-`WritesOk`, the two `l0`-statements, and the three trie facts
+`MatchingWritesCovered` (the trie's contents — `WritesOk` is derived from it, session 98), the two
+`l0`-statements, and the three trie facts
 `hrev`/`huniq`/`horig` — and none of them mentions a combo, a `Result` or a container.  `EnumComplete` in the premise list may itself be replaced by the per-binding
 coverage of §3b (`enumComplete_of_covers`, `hcomplete_of_covers`). -/
 
@@ -795,7 +799,7 @@ theorem productFill_of_denotation
           AutomataBuilder.CompileTapesRefinement.RemapTermsBounded rr
             (alloc.vec.Vec.deref ts)) →
        (∀ ts ∈ sc.val,
-          AutomataBuilder.CompileTapesRefinement.WritesOk pre pwm rr pw
+          AutomataBuilder.ComboStepTotalSpecs.MatchingWritesCovered pre pwm rr pw
             (alloc.vec.Vec.deref ts)) →
        (∀ ts ∈ sc.val, ComboWellFormed rr rep (alloc.vec.Vec.deref ts)) →
        pvc.val.map (fun x => x.val) =
@@ -824,6 +828,13 @@ theorem productFill_of_denotation
   -- `Arc::deref` as the pointee, which is what the descent needs)
   have htrie : AutomataBuilder.CompileTapesRefinement.LoadProductsTotal pre :=
     AutomataBuilder.LoadProductsTotalSpecs.loadProductsTotal pre
+  -- `WritesOk` is *not* a hypothesis: it follows from the trie's contents
+  -- (`ComboStepTotalSpecs.MatchingWritesCovered`, the caller's coherence fact) and the merge
+  -- step's faithfulness (`ProductWritesSpecs.apply_matching_product_writes_value`)
+  have hrwW : ∀ ts ∈ sc.val, AutomataBuilder.CompileTapesRefinement.WritesOk pre pwm rr pw
+      (alloc.vec.Vec.deref ts) := fun ts hts =>
+    AutomataBuilder.ComboStepTotalSpecs.writesOk_of_matchingWritesCovered pre pwm rr pw
+      (alloc.vec.Vec.deref ts) htrie (hrw ts hts)
   -- the iterator's step is `FunsExternal`'s model, so `IndexMapIterNextSpec` is a theorem
   have hnext : AutomataBuilder.WhitelistContentSpecs.IndexMapIterNextSpec :=
     AutomataBuilder.WhitelistContentSpecs.indexMapIterNextSpec
@@ -991,7 +1002,7 @@ theorem productFill_of_denotation
     AutomataBuilder.CompileTapesCombos.productFill_of_loop3_fresh htrie htot
       (AutomataBuilder.ComboStepSpec.comboStep rr rep pre pwm P._terms P._optimized
         P._annotation pw (absR rr))
-      sc.val iter3 hiter3v hrm hrw hcap hcorr hwf
+      sc.val iter3 hiter3v hrm hrwW hcap hcorr hwf
   have hgu : (tg, unp, none) = (g', u', f') := by
     have h2 : Result.ok (tg, unp, none) = Result.ok (g', u', f') := by
       rw [← hloop3, hloop3']
@@ -1038,12 +1049,15 @@ After §4 the residues are, in decreasing order of size:
    `remap`/halt/void step on the reassigned path, whose producer is the phase's map `asts`
    (`WritesWhitelisted asts pw` + `AllowedClosed` + the sub-whitelist of `GenListSubSpecs`); see
    `BuildTransitionsStepFactsSpecs.ComboOutputRemap` and `summaries/claim2_denotation.md` §17.
-3. **`RemapTermsBounded`, `WritesOk`** — the per-combo code-level residues (`ComboStepTotal`,
-   the third, is `ComboStepTotalSpecs.comboStepTotal` since session 97: the step is total once the
-   trie's load is — `LoadProductsTotalSpecs` — with no hypothesis on `pre` left);
-   `WritesOk` is the trie one and is untouched by everything above (`ProductWritesSpecs` proves
-   only totality; its `cpw = pw`/`res = Ok ()` halves need the preexisting-products coherence,
-   which is a statement about the trie's contents that nothing in the tree has yet).
+3. **`RemapTermsBounded`, `MatchingWritesCovered`** — the per-combo code-level residues
+   (`ComboStepTotal`, the third, is `ComboStepTotalSpecs.comboStepTotal` since session 97: the step
+   is total once the trie's load is — `LoadProductsTotalSpecs` — with no hypothesis on `pre` left).
+   The writes residue is no longer `WritesOk` (the *value* the merge step returns): session 98
+   proved that value (`ProductWritesSpecs` §7–§10: a binding that is already present with the same
+   value makes `merge_write_into` a no-op, so both loops rebuild the table unchanged) and the
+   statement now carries `ComboStepTotalSpecs.MatchingWritesCovered`, a fact about the trie's
+   *contents*: every product the trie returns for these terms has a write table in `pwm`, and each
+   of its bindings is already in `pw` with the same value.
 4. **the size bounds** — `hglen`, `hlen2`, `hprod` and `hgbound` (of the original four `usize`
    bounds, `hcap` — the product's own length — and `hlen` — the offset map's — are *derived*:
    `hprod` at the list's own length and `loop2`'s length equation, session 95, and `hglens`'
@@ -1072,8 +1086,8 @@ After §4 the residues are, in decreasing order of size:
   nothing.  The one thing that had been missing was the *model*: `Arc::deref` was an
   `axiom : Arc T → Result T` (`FunsExternal.lean:2914`) and is now modelled as `ok a.val`, exactly
   like `Arc::new`/`Arc::make_mut`, so the descent is total by `rfl` (and the endpoints' axiom set
-  loses that name).  `WritesOk`'s `cpw = pw` half is what remains of the trie
-  (`ProductWritesSpecs` §6 unchanged).
+  loses that name).  `WritesOk`'s `cpw = pw` half was what remained of the trie; session 98
+  proved it from the trie's contents (`MatchingWritesCovered`).
 
 **Session 97** removes two more, and one axiom name, and neither removal is new mathematics:
 
@@ -1101,6 +1115,18 @@ After §4 the residues are, in decreasing order of size:
   `HaltB`/`VoidB` halves *proved* from `WritesWhitelisted asts pw`, `hsub` and the phase's
   `HALT`/`VOID`-free state sets.  The hypothesis count is unchanged (23), but the statement is no
   longer vacuous on the s53/s78 witnesses; `comboOutputRemap_of_phase` stays as the record.
+
+**Session 98** changes the *kind* of the last trie residue, without changing the count:
+
+* **`hrw`** is no longer `WritesOk` but `ComboStepTotalSpecs.MatchingWritesCovered` — the same slot,
+  stated about the trie's contents (which products the load returns, and what `pwm` binds for them)
+  instead of about the value `_apply_matching_product_writes` answers with.  The step from the
+  content statement to `WritesOk` is `ComboStepTotalSpecs.writesOk_of_matchingWritesCovered`
+  (`ProductWritesSpecs.apply_matching_product_writes_value`: the merge is faithful because
+  `BTreeMap::insert` of a present key with an equal value rebuilds the same binding list), with the
+  trie's totality (`LoadProductsTotalSpecs`, s96) supplying the load's answer.  `WritesOk` remains
+  the hypothesis of the *intermediate* statements (`ComboStep`, `CompileTapesCombos`), where the
+  endpoint now passes the derived fact.
 -/
 
 end AutomataBuilder.BuildTransitionsDenotationSpecs

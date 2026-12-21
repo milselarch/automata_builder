@@ -299,7 +299,15 @@ name that state when the map is the one the step was handed.  So the residue has
   `transitionOf` applies `P.writes` only.
 
 It is stated over any product whose fields are the ones `remap_single_tape_terms` produced, so
-that no `Vec` capacity proof has to be invented at this level. -/
+that no `Vec` capacity proof has to be invented at this level.
+
+Session 98: this *value* form is no longer what the top-level statements carry.  The value was
+proved from the trie's contents (`ProductWritesSpecs` §7–§10:
+`apply_matching_product_writes_value`), so the endpoints state
+`ComboStepTotalSpecs.MatchingWritesCovered` — which products the load returns and what `pwm` binds
+for them — and derive `WritesOk` from it
+(`ComboStepTotalSpecs.writesOk_of_matchingWritesCovered`).  This definition stays as the
+intermediate form `ComboStep` and `CompileTapesCombos` are stated with. -/
 def WritesOk (pre : MTPT) (pwm : automata.product_writes_map.ProductWritesMap)
     (self : automata.multi_tape_builder.MultiTapeStatePathRemap)
     (pw : alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global)

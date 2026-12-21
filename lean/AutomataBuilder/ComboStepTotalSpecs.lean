@@ -12,7 +12,7 @@ the order the generated code runs it, and so proves `ComboStepTotal` *from* the 
 | `String::deref` | `rfl` (`ok (Slice.new U8)`) |
 | `remap_single_tape_terms` | `RemapTermsSpecs.remap_single_tape_terms_eq` (the `∨`) |
 | `is_representable` | `RepresentabilitySpecs.is_representable_total` |
-| `_apply_matching_product_writes` | `ProductWritesSpecs.apply_matching_product_writes_total` (trie residue) |
+| `_apply_matching_product_writes` | `ProductWritesSpecs.apply_matching_product_writes_total` (trie residue), and its *value* `ProductWritesSpecs.apply_matching_product_writes_value` (§5 below, from the trie's contents) |
 | `_transition_for_combo_loop0/1/2` | `ComboTotalSpecs...._total` |
 | `Vec::len` + the `i != 1` guard | `Vec.len_val` gives `0 < len`, hence `Vec::index` |
 | `rev_lookup` / `reassign_state_path` / `remap` | `ComboLeafSpecs.{rev_lookup,reassign_state_path,remap}_eq` |
@@ -493,5 +493,66 @@ theorem transitionForComboLoop2_eq (it : core.slice.iter.Iter automata.terms.Ter
       v.val = acc.val ++ AutomataBuilder.LoopSpecs.remaining it :=
   dspec_ok_value (AutomataBuilder.ComboStepSpecs.transitionForComboLoop2_spec it acc hb)
     (AutomataBuilder.ComboTotalSpecs.transitionForComboLoop2_total it acc hb)
+
+/-! ## §5 `WritesOk`, reduced to a statement about the trie's contents
+
+`ComboStep`'s `hrw` used to be `CompileTapesRefinement.WritesOk` — a statement about the *value*
+the merge step of a combo returns (`res = Ok ()` and `cpw = pw`).  §7–§10 of
+`ProductWritesSpecs` prove that value from a fact about the trie and the writes map, so the
+residue can be stated one level down, where the caller can actually hand it over:
+`MatchingWritesCovered`. -/
+
+abbrev IndexSetMTP := indexmap.set.IndexSet MTP std.hash.random.RandomState
+
+/-- **The trie's contents on the matching path** — the residue that replaces `WritesOk`.
+
+The claim is the coherence the caller's two structures must have: *a preexisting product that
+matches this combination writes what this product writes*.  Concretely, every product the trie
+returns for the remapped terms has a write table in the writes map (`pwm`), and each of its
+bindings is already a binding of this product's own write table (`pw`) with the same value.
+
+Nothing here is about the code's run: it is a fact about `pre`, `pwm` and the product's fields
+(`load_matching_products`'s answer, `pwm`'s bindings).  It is what remains of the trie, and it is
+what a caller that builds the trie and the writes map from the same product list has.
+
+`writesOk_of_matchingWritesCovered` below turns it into `WritesOk`, using the trie's totality
+(a theorem, `LoadProductsTotalSpecs.loadProductsTotal`) and the merge step's faithfulness
+(`ProductWritesSpecs.apply_matching_product_writes_value`). -/
+def MatchingWritesCovered
+    (pre : MTPT) (pwm : AutomataBuilder.ProductWritesSpecs.PWM)
+    (self : automata.multi_tape_builder.MultiTapeStatePathRemap)
+    (pw : WriteMap) (ts : TermSlice) : Prop :=
+  ∀ (ps : List MTP) (val : MTP),
+    AutomataBuilder.RemapTermsSpecs.remapTermsRes self ts.val = .Ok ps →
+    val._terms.val = AutomataBuilder.RemapTermsSpecs.mergeTerms ps →
+    val._optimized = AutomataBuilder.RemapTermsSpecs.mergeOpt ps →
+    val._annotation = "" →
+    ∀ (mps : IndexSetMTP),
+      automata.multi_tape_product_trie.MultiTapeProductTrie.load_matching_products pre val
+          = Result.ok mps →
+      ∀ mp, mp ∈ mps.elems → ∃ w,
+        automata.product_writes_map.ProductWritesMap.get pwm mp = Result.ok (some w) ∧
+        ∀ k v, (k, v) ∈ w.entries →
+          AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 k pw.entries
+            = some v
+
+/-- **`WritesOk` follows from the trie's contents** (and the trie's totality).  This is the only
+place the combo step's write table is turned from a statement about the run's value into one
+about the two structures the caller built. -/
+theorem writesOk_of_matchingWritesCovered
+    (pre : MTPT) (pwm : AutomataBuilder.ProductWritesSpecs.PWM)
+    (self : automata.multi_tape_builder.MultiTapeStatePathRemap) (pw : WriteMap)
+    (ts : TermSlice)
+    (htrie : LoadProductsTotal pre)
+    (h : MatchingWritesCovered pre pwm self pw ts) :
+    WritesOk pre pwm self pw ts := by
+  intro ps val hps hterms hopt hann res cpw hcall
+  obtain ⟨mps, hmps⟩ := htrie val
+  have hv := AutomataBuilder.ProductWritesSpecs.apply_matching_product_writes_value
+    pre pwm val pw mps hmps (h ps val hps hterms hopt hann mps hmps)
+  rw [hv] at hcall
+  simp only [Result.ok.injEq, Prod.mk.injEq] at hcall
+  obtain ⟨h1, h2⟩ := hcall
+  exact ⟨h1.symm, h2.symm⟩
 
 end AutomataBuilder.ComboStepTotalSpecs
