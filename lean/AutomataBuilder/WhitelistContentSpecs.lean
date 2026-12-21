@@ -46,8 +46,9 @@ What is a hypothesis, and why:
   (`build_global_state_path_remap_loop0` for the map, `build_remap_states` for the remap), that
   `WritesWhitelisted asts pw` holds and that every generated path is neither `HALT` nor `VOID` and
   has a stored id — the three inputs `BuildTransitionsStepFactsSpecs.comboOutputRemap_of_global`
-  wants at `asts`.  The one thing a call equation cannot give is the remap's `tape_nos` (filled by
-  `Vec::from`, an axiom of `FunsExternal`), which is stated as `hinit`.  §6's
+  wants at `asts`.  The remap's `tape_nos` is the input slice's, because `Vec::from` is modelled
+  (`RemapInvariants.new_tape_nos`), so that is a theorem too (it was the hypothesis `hinit` up to
+  session 96).  §6's
   `termsWhitelisted_of_entries_eq` is the same statement read through a *compared* binding: a
   caller that only has the code's own `ProductWritesMap::get` knows its `pw` sits at the stored key
   `k`, which agrees with `P` up to the map's comparison, so `hterms` (`hsub_of_prelude`'s last
@@ -1547,10 +1548,10 @@ non-emptiness/tape order, and §15 turns the resulting fold into `Covers`.  The 
 
 * the phase's call equation — for `WritesWhitelisted asts pw` and the two exclusions (§7–§8);
 * `WritesBound pwm pw` and `ProductStatesNe pwm`, the same provenance §7 asks for;
-* `hinit`, the one thing no call equation can give: `new` fills the remap's `tape_nos` from
-  `Vec::from`, an axiom of `FunsExternal` (`RemapInvariants.wf_new` §13), so "the remap carries the
-  tape numbers it was built with" is stated, not proved.  It is also what makes the loop's
-  `validTapeNo` side condition provable (`RemapInvariants.genList_validTapeNo`);
+* `RemapInvariants.new_tape_nos`: `new` fills the remap's `tape_nos` from `Vec::from`, which is
+  modelled (session 97), so "the remap carries the tape numbers it was built with" is a *theorem*.
+  It is also what makes the loop's `validTapeNo` side condition provable
+  (`RemapInvariants.genList_validTapeNo`);
 * the two size bounds on `genList`'s length — the caller's own `usize`/`u32` checks.
 
 With this, `comboOutputRemap_of_global` is fed entirely by code facts and `hallowed`.  The fifth
@@ -1608,10 +1609,6 @@ theorem remapFacts_of_remap_states (hnext : IndexMapIterNextSpec) (pwm : PWM)
     {r : automata.multi_tape_builder.MultiTapeStatePathRemap}
     (hrr : automata.multi_tape_builder.MultiTapeBuilder.build_remap_states tns asts overlaps
       automata.multi_tape_builder.REMAP_COUNTER_START = Result.ok r)
-    (hinit : ∀ r0 : automata.multi_tape_builder.MultiTapeStatePathRemap,
-      automata.multi_tape_builder.MultiTapeStatePathRemap.new tns
-        automata.multi_tape_builder.REMAP_COUNTER_START = Result.ok r0 →
-      r0.tape_nos.val = tns.val)
     (hlen : (genList asts overlaps ast tns.val []).length ≤ Std.Usize.max)
     (hbound : (genList asts overlaps ast tns.val []).length + 2 ≤ Std.U32.max) :
     AutomataBuilder.OutputPathGlue.WritesWhitelisted asts pw ∧
@@ -1657,7 +1654,9 @@ theorem remapFacts_of_remap_states (hnext : IndexMapIterNextSpec) (pwm : PWM)
     rw [hval] at hpath
     have hpv : path.val ∈ sp.val.map (fun x => x.val) := List.mem_map_of_mem hpath
     rw [hsp] at hpv
-    have hrv : remap.tape_nos.val = tns.val := hinit remap hnew
+    have hrv : remap.tape_nos.val = tns.val :=
+      AutomataBuilder.RemapInvariants.new_tape_nos tns
+        automata.multi_tape_builder.REMAP_COUNTER_START hnew
     exact AutomataBuilder.RemapInvariants.genList_validTapeNo asts overlaps ast remap.tape_nos
       (hrv ▸ hpv) s hs
   have hnonempty : ∀ p ∈ iter.val, p.val ≠ [] := by
@@ -1674,7 +1673,9 @@ theorem remapFacts_of_remap_states (hnext : IndexMapIterNextSpec) (pwm : PWM)
     rw [hval] at hp
     have hpv : p.val ∈ sp.val.map (fun x => x.val) := List.mem_map_of_mem hp
     rw [hsp] at hpv
-    have hrv : remap.tape_nos.val = tns.val := hinit remap hnew
+    have hrv : remap.tape_nos.val = tns.val :=
+      AutomataBuilder.RemapInvariants.new_tape_nos tns
+        automata.multi_tape_builder.REMAP_COUNTER_START hnew
     rw [AutomataBuilder.GenListPaths.genList_tape_no_eq asts overlaps ast tns.val [] hpv]
     simp only [List.map_nil, List.nil_append, hrv]
   have hdspec := AutomataBuilder.RemapInvariants.wf_covers_build_remap_states_loop_bounded

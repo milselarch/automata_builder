@@ -1381,11 +1381,41 @@ theorem wf_covers_build_remap_states_from_paths_bounded (tape_nos : Slice Std.U1
       omega
     omega
 
+/-- **`Vec::from` copies the slice**: `FunsExternal`'s model of `From<&[T]> for Vec<T>` is the
+slice itself (`Vec` is a `Slice` wrapper, so there is no separate allocation to fill). -/
+theorem vec_from_val {T : Type _} (c : core.clone.Clone T) (s : Slice T)
+    {v : alloc.vec.Vec T}
+    (h : alloc.vec.Vec.Insts.CoreConvertFromShared0Slice.from c s = Result.ok v) :
+    v.val = s.val := by
+  obtain ⟨sl⟩ := v
+  simp only [alloc.vec.Vec.Insts.CoreConvertFromShared0Slice.from, Result.ok.injEq] at h
+  cases h
+  rfl
+
+/-- **`new` keeps the tape numbers.**  `MultiTapeStatePathRemap::new` fills `tape_nos` from
+`Vec::from`, so a successful call returns a remap whose tape order *is* the input slice's (the
+remaining fields are irrelevant here).  This used to be the hypothesis `hinit` of the assembly: it
+became a theorem when `Vec::from` was modelled (session 97). -/
+theorem new_tape_nos (tape_nos : Slice Std.U16) (start : Std.U32)
+    {r : automata.multi_tape_builder.MultiTapeStatePathRemap}
+    (h : automata.multi_tape_builder.MultiTapeStatePathRemap.new tape_nos start = Result.ok r) :
+    r.tape_nos.val = tape_nos.val := by
+  simp only [automata.multi_tape_builder.MultiTapeStatePathRemap.new] at h
+  by_cases hge : start ≥ automata.multi_tape_builder.REMAP_COUNTER_START
+  · rw [show massert (start ≥ automata.multi_tape_builder.REMAP_COUNTER_START) = Result.ok ()
+      from by simp only [massert, hge, ite_true], Aeneas.Std.bind_ok] at h
+    simp only [indexmap.map.IndexMapKVRandomState.new,
+      std.collections.hash.map.HashMapKVRandomStateGlobal.new,
+      alloc.collections.btree.set.BTreeSetTGlobal.new, Aeneas.Std.bind_ok] at h
+    obtain ⟨v, hv, h⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+    rw [Result.ok.injEq] at h
+    subst h
+    exact vec_from_val _ _ hv
+  · simp only [massert, hge, ite_false] at h
+    exact absurd h (by simp)
+
 /-- **`MultiTapeStatePathRemap::new`'s output is `WF` and empty**, read off its own call equation.
-The one thing a call equation does *not* give is the `tape_nos` field's value: it comes from
-`Vec::from`, an axiom of `FunsExternal`, so `new`'s equation says only that *some* vector was
-produced (`RemapInvariants` §13 records the same caveat).  That is why the assembly states the tape
-order as its own hypothesis. -/
+The `tape_nos` field's value is `new_tape_nos` above. -/
 theorem wf_new (tape_nos : Slice Std.U16) (start : Std.U32) {r : MP}
     (hstart : start.val = 2)
     (h : automata.multi_tape_builder.MultiTapeStatePathRemap.new tape_nos start = Result.ok r) :

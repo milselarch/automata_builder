@@ -6,7 +6,7 @@
 `BuildTransitionsProductSpecs` (§3) reduced the product's `ProductFill` to the per-combo residues
 
   `hsound`, `hcomplete`, `ComboStepFactsOf` (inside the first two), `RemapTermsBounded`,
-  `WritesOk`, `ComboWellFormed`, `ComboStepTotal`, `hnd`, `hinj`, and the `usize` bounds,
+  `WritesOk`, `ComboWellFormed`, `hnd`, `hinj`, and the `usize` bounds,
 
 over an *arbitrary* model remap `ρ`.  Three of those are not content:
 
@@ -58,6 +58,7 @@ import AutomataBuilder.BuildTransitionsStepFactsSpecs
 import AutomataBuilder.WriteTableAgreesStateEqMapSpecs
 import AutomataBuilder.BuildTransitionsConsistencySpecs
 import AutomataBuilder.LoadProductsTotalSpecs
+import AutomataBuilder.ComboStepTotalSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -676,7 +677,7 @@ theorem hcomplete_of_covers {r : RemapC} {rep : RepIdx} {pw : WriteMap}
 `BuildTransitionsProductSpecs.productFill_of_build_transitions_for_product` takes the residues
 
   `hnd`, `hinj`, `hsound`, `hcomplete` (with `ComboStepFactsOf` inside), `RemapTermsBounded`,
-  `WritesOk`, `ComboWellFormed`, `ComboStepTotal`
+  `WritesOk`, `ComboWellFormed` (and `ComboStepTotal`, a theorem since session 97)
 
 over an arbitrary model remap `ρ`.  This section restates it with
 
@@ -696,7 +697,8 @@ over an arbitrary model remap `ρ`.  This section restates it with
 Session 94: the fourth named fact of §7, `hout` (`ComboOutputRemap`, the code's own output-path
 step at the bindings at offset `0`), is **derived** — by
 `BuildTransitionsStepFactsSpecs.comboOutputRemap_of_phase`, from the phase's call equation for
-`asts`, the remap's own (`hrr`) with `hinit`, `ProductStatesNe pwm`, the sub-whitelist `hsub`
+`asts` and the remap's (`hrr`) — the tape order is `RemapInvariants.new_tape_nos` since session
+97, it was `hinit` — `ProductStatesNe pwm`, the sub-whitelist `hsub`
 (`BuildTransitionsConsistencySpecs.hsub_of_prelude`, whose `hterms` is
 `WhitelistContentSpecs.termsWhitelisted_of_entries_eq` read off `ProductWritesMap::get`) and the
 two `genList` bounds.  The statement carries those inputs instead, plus the iterator step
@@ -723,7 +725,7 @@ the output state of an `mpBEq`-class product is unique (`huniq`, a determinism f
 `lookupBy mpBEq`.  The agreement does not mention the binding, so the per-binding form is free.
 
 What is left is then the three analysis facts, `EnumSound`/`EnumComplete`, `RemapTermsBounded`,
-`WritesOk` and `ComboStepTotal`, the two `l0`-statements, and the three trie facts
+`WritesOk`, the two `l0`-statements, and the three trie facts
 `hrev`/`huniq`/`horig` — and none of them mentions a combo, a `Result` or a container.  `EnumComplete` in the premise list may itself be replaced by the per-binding
 coverage of §3b (`enumComplete_of_covers`, `hcomplete_of_covers`). -/
 
@@ -743,10 +745,6 @@ theorem productFill_of_denotation
     (hne : AutomataBuilder.WhitelistContentSpecs.ProductStatesNe pwm)
     (hrr : automata.multi_tape_builder.MultiTapeBuilder.build_remap_states all_tape_nos asts
       overlaps automata.multi_tape_builder.REMAP_COUNTER_START = Result.ok rr)
-    (hinit : ∀ r0 : automata.multi_tape_builder.MultiTapeStatePathRemap,
-      automata.multi_tape_builder.MultiTapeStatePathRemap.new all_tape_nos
-        automata.multi_tape_builder.REMAP_COUNTER_START = Result.ok r0 →
-      r0.tape_nos.val = all_tape_nos.val)
     (htns : all_tape_nos.val ≠ [])
     (hgbound : (AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
       all_tape_nos.val []).length + 2 ≤ Std.U32.max)
@@ -796,8 +794,6 @@ theorem productFill_of_denotation
           AutomataBuilder.CompileTapesRefinement.WritesOk pre pwm rr pw
             (alloc.vec.Vec.deref ts)) →
        (∀ ts ∈ sc.val, ComboWellFormed rr rep (alloc.vec.Vec.deref ts)) →
-       AutomataBuilder.CompileTapesRefinement.ComboStepTotal rr rep pre pwm
-          P._terms P._optimized P._annotation pw →
        pvc.val.map (fun x => x.val) =
           (wmb (back vm)).entries.map
             (AutomataBuilder.BuildTransitionsLoop2Specs.entryTerms all_tape_nos overlaps ast g) ∧
@@ -813,7 +809,11 @@ theorem productFill_of_denotation
       all_tape_nos asts overlaps rr pre pwm rep P writes ast f g hf hast h
   refine ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop3, ?_⟩
   intro hvalid hglen hprod hlen2 hnodup hallowed hrev huniq horig hsoundE
-    hcompleteE hrm hrw hwf htot
+    hcompleteE hrm hrw hwf
+  have htot : AutomataBuilder.CompileTapesRefinement.ComboStepTotal rr rep pre pwm
+      P._terms P._optimized P._annotation pw :=
+    AutomataBuilder.ComboStepTotalSpecs.comboStepTotal rr rep pre pwm
+      P._terms P._optimized P._annotation pw
   -- `TapeOrder` is the tape-number list: the code's is `all_tape_nos`, read as `Nat`s
   let tapes : TapeOrder := all_tape_nos.val.map (fun u => u.val)
   -- the trie's load is total, unconditionally (`LoadProductsTotalSpecs`; its §0 is the model's
@@ -861,7 +861,7 @@ theorem productFill_of_denotation
   obtain ⟨hw, hHx, hVx, hEx, hwr⟩ :=
     AutomataBuilder.WhitelistContentSpecs.remapFacts_of_remap_states hnext pwm pw
       (AutomataBuilder.ProductWritesSpecs.writesBound_of_get pwm P pw hget) hne overlaps ast
-      all_tape_nos htns hast hphase hrr hinit hglens hgbound
+      all_tape_nos htns hast hphase hrr hglens hgbound
   -- `HaltB`/`VoidB` at the *bindings'* whitelists: the `asts`-level facts, transported along
   -- `genList`'s monotonicity in the states map (`hsub`)
   have hH : ∀ p ∈ (wmb (back vm)).entries, ∀ sp : alloc.vec.Vec MState,
@@ -1014,7 +1014,8 @@ After §4 the residues are, in decreasing order of size:
    (`ComboOutputRemap`, the code's own output-path step) at the bindings at offset `0`
    (`ComboReassignFacts` is assembled from them inside, by `comboReassignFacts_of_analysis`, and no
    longer appears in the statement).  Since session 94 `hout` too is *derived* — the phase's
-   equation, the remap's equation with `hinit`, `ProductStatesNe`, the two `genList` bounds and
+   equation, the remap's equation (with `RemapInvariants.new_tape_nos` for its `tape_nos`),
+   `ProductStatesNe`, the two `genList` bounds and
    `htns` is what the statement carries, and `AllowedClosed` is `comboOutputRemap_of_phase`'s
    `ha` — so the only named fact of §7 that remains a hypothesis is `AllowedClosed`, whose
    consumer is `comboReassignFacts_of_analysis` (`tapes` became the `all_tape_nos` term in session
@@ -1026,7 +1027,9 @@ After §4 the residues are, in decreasing order of size:
    `remap`/halt/void step on the reassigned path, whose producer is the phase's map `asts`
    (`WritesWhitelisted asts pw` + `AllowedClosed` + the sub-whitelist of `GenListSubSpecs`); see
    `BuildTransitionsStepFactsSpecs.ComboOutputRemap` and `summaries/claim2_denotation.md` §17.
-3. **`RemapTermsBounded`, `WritesOk`, `ComboStepTotal`** — the per-combo code-level residues;
+3. **`RemapTermsBounded`, `WritesOk`** — the per-combo code-level residues (`ComboStepTotal`,
+   the third, is `ComboStepTotalSpecs.comboStepTotal` since session 97: the step is total once the
+   trie's load is — `LoadProductsTotalSpecs` — with no hypothesis on `pre` left);
    `WritesOk` is the trie one and is untouched by everything above (`ProductWritesSpecs` proves
    only totality; its `cpw = pw`/`res = Ok ()` halves need the preexisting-products coherence,
    which is a statement about the trie's contents that nothing in the tree has yet).
@@ -1060,6 +1063,21 @@ After §4 the residues are, in decreasing order of size:
   like `Arc::new`/`Arc::make_mut`, so the descent is total by `rfl` (and the endpoints' axiom set
   loses that name).  `WritesOk`'s `cpw = pw` half is what remains of the trie
   (`ProductWritesSpecs` §6 unchanged).
+
+**Session 97** removes two more, and one axiom name, and neither removal is new mathematics:
+
+* **`htot`** (`ComboStepTotal rr rep pre pwm …`) is a **theorem, unconditionally**:
+  `ComboStepTotalSpecs.comboStepTotal` (§1–§2 of that module) peels the branch tree of
+  `_transition_for_combo`; its only non-structural input was the trie's load, which session 96
+  turned into a theorem (`ComboStepTotal`'s own statement carries `LoadProductsTotal → …`, so the
+  theorem needed no work beyond the import).  Nothing takes its place in the statement.
+* **`hinit`** ("the `new` remap carries the tape numbers it was built with") is a **theorem**:
+  `new` fills `tape_nos` from `Vec::from`, which was `FunsExternal`'s `axiom`
+  `alloc.vec.Vec.Insts.CoreConvertFromShared0Slice.from`; modelling it as `{ slice := s }` (the
+  model's `Vec` is a `Slice` wrapper — the same `Modelled` treatment as `Arc::deref` in session 96)
+  makes `RemapInvariants.new_tape_nos` two `rfl`-shaped steps.  This is the fourth model change of
+  the project (after `Option::eq` s46, the iterator adaptors s39 and `Arc::deref` s96), and it
+  also removes `alloc.vec.Vec…from` from the endpoints' axiom set.
 -/
 
 end AutomataBuilder.BuildTransitionsDenotationSpecs

@@ -3984,9 +3984,15 @@ def std.collections.hash.map.HashMap.Insts.CoreCmpPartialEqHashMap.eq
     Visibility: public -/
 @[rust_fun
   "alloc::vec::{core::convert::From<alloc::vec::Vec<@T>, &'0 [@T]>}::from"]
-axiom alloc.vec.Vec.Insts.CoreConvertFromShared0Slice.from
+/- Modelled (session 97): `Vec::from(&[T])` copies the slice into a fresh vector.  The model's `Vec`
+is a wrapper around a `Slice` with no separate allocation (`Vec.from` is `{ slice := ... }`), so the
+copy is the slice itself.  Axiomatised until now because Aeneas translates the `From` impl through a
+conversion trait.  This is what makes `MultiTapeStatePathRemap::new`'s `tape_nos` readable
+(`RemapInvariants.new_tape_nos`), i.e. `hinit` of the assembly is a theorem. -/
+def alloc.vec.Vec.Insts.CoreConvertFromShared0Slice.from
   {T : Type _} (corecloneCloneInst : core.clone.Clone T) :
-  Slice T → Result (alloc.vec.Vec T)
+  Slice T → Result (alloc.vec.Vec T) :=
+  fun s => Result.ok { slice := s }
 
 /-- [indexmap::set::{indexmap::set::IndexSet<T, S>}::len]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set.rs', lines 201:4-201:30

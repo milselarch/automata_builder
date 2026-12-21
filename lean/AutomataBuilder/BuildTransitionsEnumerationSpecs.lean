@@ -47,6 +47,7 @@ Sections:
 import AutomataBuilder.BuildTransitionsDenotationSpecs
 import AutomataBuilder.BuildTransitionsConsistencySpecs
 import AutomataBuilder.LoadProductsTotalSpecs
+import AutomataBuilder.ComboStepTotalSpecs
 import AutomataBuilder.WriteTableAgreesStateEqMapSpecs
 
 set_option linter.unusedSimpArgs false
@@ -264,10 +265,6 @@ theorem productFill_of_enumeration
     (hne : AutomataBuilder.WhitelistContentSpecs.ProductStatesNe pwm)
     (hrr : automata.multi_tape_builder.MultiTapeBuilder.build_remap_states all_tape_nos asts
       overlaps automata.multi_tape_builder.REMAP_COUNTER_START = Result.ok rr)
-    (hinit : ∀ r0 : automata.multi_tape_builder.MultiTapeStatePathRemap,
-      automata.multi_tape_builder.MultiTapeStatePathRemap.new all_tape_nos
-        automata.multi_tape_builder.REMAP_COUNTER_START = Result.ok r0 →
-      r0.tape_nos.val = all_tape_nos.val)
     (htns : all_tape_nos.val ≠ [])
     (hgbound : (AutomataBuilder.BuildRemapStatePathsSpecs.genList asts overlaps ast
       all_tape_nos.val []).length + 2 ≤ Std.U32.max)
@@ -315,8 +312,6 @@ theorem productFill_of_enumeration
           AutomataBuilder.CompileTapesRefinement.WritesOk pre pwm rr pw
             (alloc.vec.Vec.deref ts)) →
        (∀ ts ∈ sc.val, ComboWellFormed rr rep (alloc.vec.Vec.deref ts)) →
-       AutomataBuilder.CompileTapesRefinement.ComboStepTotal rr rep pre pwm
-          P._terms P._optimized P._annotation pw →
        pvc.val.map (fun x => x.val) =
           (wmb (back vm)).entries.map
             (AutomataBuilder.BuildTransitionsLoop2Specs.entryTerms all_tape_nos overlaps ast g) ∧
@@ -332,7 +327,11 @@ theorem productFill_of_enumeration
       all_tape_nos asts overlaps rr pre pwm rep P writes ast f g hf hast h
   refine ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop3, ?_⟩
   intro hvalid hglen hprod hlen2 hnodup hallowed hrev huniq horig hcovered
-    hconf hrm hrw hwf htot
+    hconf hrm hrw hwf
+  have htot : AutomataBuilder.CompileTapesRefinement.ComboStepTotal rr rep pre pwm
+      P._terms P._optimized P._annotation pw :=
+    AutomataBuilder.ComboStepTotalSpecs.comboStepTotal rr rep pre pwm
+      P._terms P._optimized P._annotation pw
   -- `TapeOrder` is the tape-number list: the code's is `all_tape_nos`, read as `Nat`s
   let tapes : TapeOrder := all_tape_nos.val.map (fun u => u.val)
   -- the trie's load is total, unconditionally (`LoadProductsTotalSpecs`; its §0 is the model's
@@ -380,7 +379,7 @@ theorem productFill_of_enumeration
   obtain ⟨hw, hHx, hVx, hEx, hwr⟩ :=
     AutomataBuilder.WhitelistContentSpecs.remapFacts_of_remap_states hnext pwm pw
       (AutomataBuilder.ProductWritesSpecs.writesBound_of_get pwm P pw hget) hne overlaps ast
-      all_tape_nos htns hast hphase hrr hinit hglens hgbound
+      all_tape_nos htns hast hphase hrr hglens hgbound
   -- `HaltB`/`VoidB` at the *bindings'* whitelists: the `asts`-level facts, transported along
   -- `genList`'s monotonicity in the states map (`hsub`)
   have hH : ∀ p ∈ (wmb (back vm)).entries, ∀ sp : alloc.vec.Vec MState,
@@ -563,15 +562,16 @@ overlaps ast pw`, `tapes.Nodup` — sessions 87–89 stated the last of those as
 `WritesWhitelisted p.2 pw`, which is not a fact at a rewriting transition, see
 `BuildTransitionsStepFactsSpecs.ComboOutputRemap` and `summaries/claim2_denotation.md` §17):
 `EnumSound`, `EnumComplete`, `RemapTermsBounded`, `WritesOk`, `ComboWellFormed`,
-`ComboStepTotal`, and the four `usize` bounds.
+and the four `usize` bounds.
 
 Session 94: the fourth named fact, `hout` (`ComboOutputRemap`, the code's own output-path step at
 the bindings at offset `0`), is **no longer a hypothesis** either — it is derived inside, by
 `BuildTransitionsStepFactsSpecs.comboOutputRemap_of_phase`, from the two calls the code makes for
 `asts` and `rr` (`WhitelistContentSpecs` §11, `BuildTransitionsConsistencySpecs.hsub_of_prelude`).
 What the statement carries *instead* are their inputs: the phase's call equation for `asts`
-(`hphase`), the remap's (`hrr`) with `hinit` (the `new` remap carries its tape numbers — `Vec::from`
-mentions no value, session 93 finding 3), the write map's provenance `ProductStatesNe pwm`, the
+(`hphase`), the remap's (`hrr`) — the new remap carries its tape numbers, which is
+`RemapInvariants.new_tape_nos` since `Vec::from` was modelled (session 97; it was `hinit` up to
+session 96) — the write map's provenance `ProductStatesNe pwm`, the
 non-emptiness `htns` and the `u32` counter bound `hgbound` (the iterator step `hnext` was on this
 list until session 96, when it became a theorem — `WhitelistContentSpecs.indexMapIterNextSpec`)
 (`hglens`, the *same* `genList` at `Usize.max`, is its consequence — session 95 below).
@@ -630,6 +630,16 @@ Session 96: two more hypotheses left the statement, and neither needed a new pro
   `Arc::new`/`Arc::make_mut`), so the descent into a child trie is total by `rfl`.  The endpoints'
   own axiom set shrinks with it (`alloc.sync.Arc…deref` is a definition now — the first time a
   session removed a name from that list).
+
+Session 97: two more hypotheses leave the statement.
+
+* `htot` (`ComboStepTotal`) is `ComboStepTotalSpecs.comboStepTotal`, unconditionally — the module
+  already peeled the whole branch tree of `_transition_for_combo`; its statement carried the trie's
+  load as an implication, which session 96 made a theorem, so nothing had to be proved here.
+* `hinit` ("the `new` remap carries the tape numbers it was built with") is
+  `RemapInvariants.new_tape_nos`, because `Vec::from` is modelled (session 97) instead of being
+  `FunsExternal`'s axiom: `new`'s `tape_nos` field is the input slice itself.  The endpoints also
+  lose `alloc.vec.Vec…from` from their axiom set with it.
 -/
 
 end AutomataBuilder.BuildTransitionsEnumerationSpecs

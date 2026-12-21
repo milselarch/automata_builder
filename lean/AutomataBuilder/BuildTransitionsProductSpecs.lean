@@ -51,6 +51,8 @@ import AutomataBuilder.CloneSpecs
 import AutomataBuilder.BuildTransitionsLoop2Specs
 import AutomataBuilder.GetStatesForTapeSpecs
 import AutomataBuilder.BuildRemapStatePathsSpecs
+import AutomataBuilder.LoadProductsTotalSpecs
+import AutomataBuilder.ComboStepTotalSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -438,9 +440,9 @@ theorem build_transitions_for_product_prelude
 `ProductFill` (next step §2 of the plan).  Both are compositions of already-proved theorems, so
 the statement below only differs from §2 by the residues it takes: the enumeration's
 `hsound`/`hcomplete` (what a combo denotes, and what the step produces for it), the per-combo
-`RemapTermsBounded`/`WritesOk`, the representability gate (`ComboWellFormed`) and
-`ComboStepTotal`.  `ComboStep` itself is *proved* (`ComboStepSpec.comboStep`), so it is not an
-input.
+`RemapTermsBounded`/`WritesOk` and the representability gate (`ComboWellFormed`).
+`ComboStep` itself is *proved* (`ComboStepSpec.comboStep`), and so is the step's totality
+(`ComboStepTotal`, session 97), so neither is an input.
 
 Everything is inside the conditional clause for the same reason as in §2: the residues are
 statements about the values the code produced (`specific_combos`, the offset map), so they can
@@ -455,7 +457,6 @@ theorem productFill_of_build_transitions_for_product
     (hast : ∀ tn : Std.U16, all_tape_nos.val[0]? = some tn →
       automata.tape_overlaps.TapeOverlaps.get_states_for_tape overlaps tn = Result.ok ast)
     (hwr : AutomataBuilder.RemapInvariants.WF rr)
-    (htrie : AutomataBuilder.CompileTapesRefinement.LoadProductsTotal pre)
     (ρ : Remap) (tapes : TapeOrder) (products : List MProduct) (asg : Assignments)
     {tg : Group} {unp : alloc.vec.Vec MTP}
     (h : automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product
@@ -546,8 +547,6 @@ theorem productFill_of_build_transitions_for_product
             (alloc.vec.Vec.deref ts)) →
        sc.val.length ≤ Std.Usize.max →
        (∀ ts ∈ sc.val, ComboWellFormed rr rep (alloc.vec.Vec.deref ts)) →
-       AutomataBuilder.CompileTapesRefinement.ComboStepTotal rr rep pre pwm
-          P._terms P._optimized P._annotation pw →
        pvc.val.map (fun x => x.val) =
           (wmb (back vm)).entries.map
             (AutomataBuilder.BuildTransitionsLoop2Specs.entryTerms all_tape_nos overlaps ast g) ∧
@@ -562,7 +561,15 @@ theorem productFill_of_build_transitions_for_product
     build_transitions_for_product_prelude all_tape_nos asts overlaps rr pre pwm rep P writes ast
       f g hf hast h
   refine ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop3, ?_⟩
-  intro hvalid hH hV hnd hinj hglen hlen hprod hlen2 hsound hcomplete hrm hrw hcap hwf htot
+  intro hvalid hH hV hnd hinj hglen hlen hprod hlen2 hsound hcomplete hrm hrw hcap hwf
+  -- the trie's load is total, unconditionally (`LoadProductsTotalSpecs`)
+  have htrie : AutomataBuilder.CompileTapesRefinement.LoadProductsTotal pre :=
+    AutomataBuilder.LoadProductsTotalSpecs.loadProductsTotal pre
+  -- the combo step's totality is a theorem (`ComboStepTotalSpecs`)
+  have htot : AutomataBuilder.CompileTapesRefinement.ComboStepTotal rr rep pre pwm
+      P._terms P._optimized P._annotation pw :=
+    AutomataBuilder.ComboStepTotalSpecs.comboStepTotal rr rep pre pwm
+      P._terms P._optimized P._annotation pw
   obtain ⟨hseqs, hkeys, hzero, hcombos⟩ :=
     hcond hvalid hglen hlen hprod hlen2
   have hsound' : ∀ ts ∈ sc.val, ∃ a : Pos → StatePath,
@@ -628,9 +635,12 @@ Nothing structural.  §2 is the whole prelude of `build_transitions_for_product`
   the assignment's paths (the consistency test is *not* among them: `iteratedPairs` supplies it,
   `comboStepFacts_of_iteratedPairs`);
 * the per-combo `RemapTermsBounded` and `WritesOk` (the trie residue);
-* `ComboStepTotal` and the representability gate `ComboWellFormed`.
+* the representability gate `ComboWellFormed`.
 
-`ComboStep` is not among them: `ComboStepSpec.comboStep` proves it.
+`ComboStep` is not among them: `ComboStepSpec.comboStep` proves it.  Neither are
+`ComboStepTotal` (`ComboStepTotalSpecs.comboStepTotal`) and the trie's load
+(`LoadProductsTotalSpecs.loadProductsTotal`): session 97 turned them into imports, so this
+statement takes neither `htot` nor `htrie` any more (the endpoints had dropped both in session 96).
 -/
 
 end AutomataBuilder.BuildTransitionsProductSpecs
