@@ -1554,7 +1554,10 @@ non-emptiness/tape order, and §15 turns the resulting fold into `Covers`.  The 
   (`RemapInvariants.genList_validTapeNo`);
 * the two size bounds on `genList`'s length — the caller's own `usize`/`u32` checks.
 
-With this, `comboOutputRemap_of_global` is fed entirely by code facts and `hallowed`.  The fifth
+With this, `comboOutputRemap_of_global` is fed entirely by code facts and `hallowed` (session 97
+replaced that last input at the top level: `hallowed` is false on compiling automata, and the
+endpoints carry the code's `remap` equation instead — see
+`BuildTransitionsStepFactsSpecs.comboOutputRemap_of_remap`).  The fifth
 conjunct, `WF r` (session 94), is the same loop run's first half — it is what the two top-level
 theorems used to take as `hwr`, so `WF` of the code's own remap is a theorem as well.
 -/

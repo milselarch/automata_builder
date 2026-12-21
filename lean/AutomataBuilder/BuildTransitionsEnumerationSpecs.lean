@@ -297,7 +297,9 @@ theorem productFill_of_enumeration
             ≤ Std.Usize.max) →
        ((alloc.vec.Vec.deref pvc).val.map (fun s => s.val)).length + 1 ≤ Std.Usize.max →
        (hnodup : (all_tape_nos.val.map (fun u => u.val)).Nodup) →
-       (hallowed : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw) →
+       (hremapOut : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
+          AutomataBuilder.BuildTransitionsStepFactsSpecs.ReassignedRemapOk rr pw all_tape_nos
+            overlaps ast p) →
        (hrev : automata.multi_tape_automata.MultiTapeAutomata.reverse_state_eq_map sem req
           = Result.ok (core.result.Result.Ok pwm)) →
        (huniq : AutomataBuilder.WriteTableAgreesStateEqMapSpecs.StateEqMapUnique sem) →
@@ -326,7 +328,7 @@ theorem productFill_of_enumeration
     AutomataBuilder.BuildTransitionsProductSpecs.build_transitions_for_product_prelude
       all_tape_nos asts overlaps rr pre pwm rep P writes ast f g hf hast h
   refine ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop3, ?_⟩
-  intro hvalid hglen hprod hlen2 hnodup hallowed hrev huniq horig hcovered
+  intro hvalid hglen hprod hlen2 hnodup hremapOut hrev huniq horig hcovered
     hconf hrm hrw hwf
   have htot : AutomataBuilder.CompileTapesRefinement.ComboStepTotal rr rep pre pwm
       P._terms P._optimized P._annotation pw :=
@@ -400,12 +402,19 @@ theorem productFill_of_enumeration
     intro p hp sp hsp
     exact hVx sp (AutomataBuilder.GenListSubSpecs.mem_genList_of_mem_insertAll
       (m1 := p.2) (m2 := asts) (hsub p hp) all_tape_nos.val hsp)
-  -- ... which is `hout`, the code's own output-path step (`comboOutputRemap_of_phase`)
+  -- the phase's cells are neither `HALT` nor `VOID` (`ProductStatesNe` + the phase's map)
+  obtain ⟨hneH, hneV⟩ := (Std.WP.dspec_ok asts).mp (hphase ▸
+    AutomataBuilder.WhitelistContentSpecs.cellStates_ne_halt_void_build_global_state_path_remap
+      hnext pwm hne)
+  -- ... which is `hout`, the code's own output-path step: the remap *equation* is the hypothesis
+  -- (`ReassignedRemapOk`), the two sentinel exclusions are proved (`comboOutputRemap_of_remap`);
+  -- `comboOutputRemap_of_phase`'s route (an `AllowedClosed` closure) is refuted on compiling
+  -- automata, so session 97 replaced it
   have hout : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
       AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboOutputRemap rr pw all_tape_nos
         overlaps ast p :=
-    AutomataBuilder.BuildTransitionsStepFactsSpecs.comboOutputRemap_of_phase hsub hw hallowed
-      hEx hHx hVx
+    AutomataBuilder.BuildTransitionsStepFactsSpecs.comboOutputRemap_of_remap hsub hw hneH hneV
+      htns hremapOut
   -- the step's residue, at the analysis' own facts (`comboReassignFacts_of_analysis`)
   have hstep : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
       AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts rr pw tapes
@@ -557,17 +566,20 @@ states at one `(offset, tape)`).  (The tape order is not an input: session 96 *s
 `all_tape_nos.val.map (fun u => u.val)` for the parameter `tapes`, see the session 96 note below.)
 
 The rest of the residue list is that of `BuildTransitionsDenotationSpecs` §5, with `hstep` stated
-in the *named* form of `BuildTransitionsStepFactsSpecs` §7 (`AllowedClosed
-overlaps ast pw`, `tapes.Nodup` — sessions 87–89 stated the last of those as
-`WritesWhitelisted p.2 pw`, which is not a fact at a rewriting transition, see
-`BuildTransitionsStepFactsSpecs.ComboOutputRemap` and `summaries/claim2_denotation.md` §17):
+in the *named* form of `BuildTransitionsStepFactsSpecs` §7 (`ReassignedRemapOk` and
+`tapes.Nodup` since session 97 — it was `AllowedClosed overlaps ast pw`, which is false on
+compiling automata; sessions 87–89 stated the `Nodup` half as `WritesWhitelisted p.2 pw`, which is
+not a fact at a rewriting transition, see `BuildTransitionsStepFactsSpecs.ComboOutputRemap` and
+`summaries/claim2_denotation.md` §17):
 `EnumSound`, `EnumComplete`, `RemapTermsBounded`, `WritesOk`, `ComboWellFormed`,
 and the four `usize` bounds.
 
 Session 94: the fourth named fact, `hout` (`ComboOutputRemap`, the code's own output-path step at
 the bindings at offset `0`), is **no longer a hypothesis** either — it is derived inside, by
-`BuildTransitionsStepFactsSpecs.comboOutputRemap_of_phase`, from the two calls the code makes for
-`asts` and `rr` (`WhitelistContentSpecs` §11, `BuildTransitionsConsistencySpecs.hsub_of_prelude`).
+`BuildTransitionsStepFactsSpecs.comboOutputRemap_of_remap` (session 97; sessions 94–96 used
+`comboOutputRemap_of_phase`), from the code's `remap` equation on the reassigned path plus the two
+calls the code makes for `asts` and `rr` (`WhitelistContentSpecs` §11,
+`BuildTransitionsConsistencySpecs.hsub_of_prelude`).
 What the statement carries *instead* are their inputs: the phase's call equation for `asts`
 (`hphase`), the remap's (`hrr`) — the new remap carries its tape numbers, which is
 `RemapInvariants.new_tape_nos` since `Vec::from` was modelled (session 97; it was `hinit` up to
@@ -575,7 +587,10 @@ session 96) — the write map's provenance `ProductStatesNe pwm`, the
 non-emptiness `htns` and the `u32` counter bound `hgbound` (the iterator step `hnext` was on this
 list until session 96, when it became a theorem — `WhitelistContentSpecs.indexMapIterNextSpec`)
 (`hglens`, the *same* `genList` at `Usize.max`, is its consequence — session 95 below).
-`AllowedClosed` is consumed again — it is `comboOutputRemap_of_phase`'s `ha`.  `WriteTableAgrees … p.2` is *not* on the list: the
+`AllowedClosed` (the old route's `ha`) is **not** on the list any more: session 97 replaced it by
+`ReassignedRemapOk` — the code's own `remap` equation on the reassigned path — because
+`AllowedClosed` is false on compiling automata (`claim2_overlap_closed_finding.md` s53,
+`claim2_pair_closed_refutation.md` s78).  `WriteTableAgrees … p.2` is *not* on the list: the
 prelude pins `pw` as `ProductWritesMap::get pwm P`, and the agreement is derived from the trie's
 provenance `hrev` / `huniq` / `horig` (`hrev` plus `WriteTableAgreesStateEqMapSpecs` §3, session
 89) — the theorem *states* those three instead.
@@ -640,6 +655,13 @@ Session 97: two more hypotheses leave the statement.
   `RemapInvariants.new_tape_nos`, because `Vec::from` is modelled (session 97) instead of being
   `FunsExternal`'s axiom: `new`'s `tape_nos` field is the input slice itself.  The endpoints also
   lose `alloc.vec.Vec…from` from their axiom set with it.
+* `hallowed` (`AllowedClosed overlaps ast pw`) is **replaced** by the honest statement, not
+  proved: it is false on compiling automata (s53/s78), so the derivation of `hout` from it made
+  the theorem vacuous there.  The statement now carries `ReassignedRemapOk rr pw all_tape_nos
+  overlaps ast p` at the bindings at offset `0` — the code's own `remap` equation on the
+  write-reassigned path (`multi_tape_builder.rs:1869`'s `?`) — and
+  `BuildTransitionsStepFactsSpecs.comboOutputRemap_of_remap` recovers `hout` from it with the
+  `HaltB`/`VoidB` halves proved.  Same count (23), honest statement.
 -/
 
 end AutomataBuilder.BuildTransitionsEnumerationSpecs

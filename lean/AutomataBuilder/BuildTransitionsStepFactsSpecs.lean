@@ -67,7 +67,10 @@ Sections:
 §8 `comboOutputRemap_of_phase` — `comboOutputRemap_of_global` fed with the `asts`-level facts
    `WhitelistContentSpecs.remapFacts_of_remap_states` proves from the code's own two calls; the
    two top-level theorems *apply* it (session 94), deriving `hout` from `hsub`
-   (`BuildTransitionsConsistencySpecs`) and `hallowed`.
+   (`BuildTransitionsConsistencySpecs`) and `hallowed`.  Session 97 replaced that last input by the
+  code's own remap equation (`ReassignedRemapOk`, `comboOutputRemap_of_remap`): `hallowed`'s route
+  is refuted (`AllowedClosed` is false on compiling automata), so `comboOutputRemap_of_phase` is
+  kept for the record only.
 -/
 import AutomataBuilder.ComboEnumerationAppSpecs
 import AutomataBuilder.CompileTapesEnumeration
@@ -457,7 +460,15 @@ proof that the statement is *about the code* rather than a bespoke hypothesis:
   the phase's.
 
 So `ComboOutputRemap r pw all_tape_nos overlaps ast p` follows from `{hsub, WritesWhitelisted asts pw,
-AllowedClosed overlaps ast pw, hvalid, hH, hV}`, with no `WritesWhitelisted p.2 pw` anywhere. -/
+AllowedClosed overlaps ast pw, hvalid, hH, hV}`, with no `WritesWhitelisted p.2 pw` anywhere.
+
+**Session 97.**  `ha` is the problem: `AllowedClosed` is **false** on automata `compile_tapes`
+accepts (`claim2_overlap_closed_finding.md` s53, `claim2_pair_closed_refutation.md` s78), so this
+route made `hout` — and with it both top-level statements — vacuous there.
+`comboOutputRemap_of_remap` below is the closure-free replacement: the same conclusion from the
+code's own `remap` equation on the reassigned path (`ReassignedRemapOk`), with `hH`/`hV` supplied
+*pointwise* (not via a `genList` membership) by `WhitelistContentSpecs.haltB_reassignedPath` /
+`voidB_reassignedPath`.  This lemma stays as the statement-level record of the refuted route. -/
 theorem comboOutputRemap_of_global {r : RemapC} {pw : WriteMap} {asts : MTSM}
     {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps} {ast : MTSSet}
     {f : MStateVec → Std.U32} {p : Std.I64 × MTSM}
@@ -493,6 +504,72 @@ theorem comboOutputRemap_of_global {r : RemapC} {pw : WriteMap} {asts : MTSM}
   have hmem := mem_insertAll_nil_iff.mpr hclos
   refine ⟨f (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw),
     AutomataBuilder.CompileTapesEnumeration.remapRes_of_remap (hvalid _ hmem), hH _ hmem, hV _ hmem⟩
+
+/-- **The code's `remap` equation on the write-reassigned path** — `ComboOutputRemap`'s
+existential half, named on its own because it is the *only* part of that statement that the tree
+cannot prove from the write map's contents.  It is the equation the transition generation's own
+`remap` call computes with `?` (`multi_tape_builder.rs:1869`), i.e. the same `?`-shaped value fact
+as `hvalid` at the *input* paths; `RemapHrefSpecs.href_of_remapRes` is the same fact at the `href`
+level.  The closure statements that used to manufacture it (`AllowedClosed`, `OverlapClosed`,
+`PairClosedX`) are **false** on automata `compile_tapes` accepts — see
+`claim2_overlap_closed_finding.md` (s53) and `claim2_pair_closed_refutation.md` (s78). -/
+noncomputable def ReassignedRemapOk (r : RemapC) (pw : WriteMap) (all_tape_nos : Slice Std.U16)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (ast : MTSSet)
+    (p : Std.I64 × MTSM) : Prop :=
+  ∀ v : MStateVec,
+    v.val ∈ insertAll eqL [] (genList p.2 overlaps ast all_tape_nos.val []) →
+      ∃ u : Std.U32,
+        AutomataBuilder.ComboLeafSpecs.remapRes r (alloc.vec.Vec.deref
+          (AutomataBuilder.ComboAppSpecs.reassignedPath (alloc.vec.Vec.deref v) pw)) = .Ok u
+
+/-- **`ComboOutputRemap` from the remap equation, without any closure hypothesis.**  The two
+sentinel exclusions are *proved*: every state of the reassigned path is a `cellStates asts` cell —
+the path's own cells by `hsub` + `WhitelistContentSpecs.cellStates_of_genList`, the written ones by
+`WritesWhitelisted` — and the phase's cells are neither `HALT` nor `VOID`
+(`WhitelistContentSpecs.cellStates_ne_halt_void_build_global_state_path_remap`, which the endpoints
+read off `hphase`).  This is the honest producer of `hout` at the two top-level theorems since
+session 97: `comboOutputRemap_of_phase` above is the same conclusion from `AllowedClosed`, whose
+route is refuted. -/
+theorem comboOutputRemap_of_remap {r : RemapC} {pw : WriteMap} {asts : MTSM}
+    {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps}
+    {ast : MTSSet} {l0 : List (Std.I64 × MTSM)}
+    (hsub : ∀ p ∈ l0, ∀ tn : Std.U16,
+      AutomataBuilder.BuildRemapStatePathsSpecs.cellStates p.2 tn ⊆
+        AutomataBuilder.BuildRemapStatePathsSpecs.cellStates asts tn)
+    (hw : AutomataBuilder.OutputPathGlue.WritesWhitelisted asts pw)
+    (hneH : ∀ (tn : Std.U16) (c : Std.U32),
+      c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates asts tn →
+        c ≠ automata.rule_generator.HALT_STATE)
+    (hneV : ∀ (tn : Std.U16) (c : Std.U32),
+      c ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates asts tn →
+        c ≠ automata.rule_generator.VOID_STATE)
+    (htns : all_tape_nos.val ≠ [])
+    (hremap : ∀ p ∈ l0, p.1.val = 0 →
+      ReassignedRemapOk r pw all_tape_nos overlaps ast p) :
+    ∀ p ∈ l0, p.1.val = 0 → ComboOutputRemap r pw all_tape_nos overlaps ast p := by
+  intro p hp hp0 v hv
+  have hgen : v.val ∈ genList p.2 overlaps ast all_tape_nos.val [] :=
+    mem_insertAll_nil_iff.mp hv
+  have hsp : ∀ s ∈ (alloc.vec.Vec.deref v).val,
+      s.tape_cell_state ∈ AutomataBuilder.BuildRemapStatePathsSpecs.cellStates asts s.tape_no := by
+    intro s hs
+    rw [AutomataBuilder.RemapCodeGlue.deref_val] at hs
+    exact hsub p hp s.tape_no
+      (AutomataBuilder.WhitelistContentSpecs.cellStates_of_genList hgen s hs)
+  have hnilv : v.val ≠ [] := by
+    intro h0
+    have hlen := AutomataBuilder.GenListPaths.genList_length_eq p.2 overlaps ast
+      all_tape_nos.val [] hgen
+    rw [h0] at hlen
+    simp only [List.length_nil, List.nil_append, Nat.zero_add] at hlen
+    exact htns (List.eq_nil_of_length_eq_zero hlen.symm)
+  have hnil : (alloc.vec.Vec.deref v).val ≠ [] := by
+    rw [AutomataBuilder.RemapCodeGlue.deref_val]
+    exact hnilv
+  obtain ⟨u, hu⟩ := hremap p hp hp0 v hv
+  exact ⟨u, hu,
+    AutomataBuilder.WhitelistContentSpecs.haltB_reassignedPath hw hsp hneH,
+    AutomataBuilder.WhitelistContentSpecs.voidB_reassignedPath hw hsp hneV hnil⟩
 
 /-- **What the write table must give at one binding.**  Two conjuncts, both at the *list* level of
 the binding's whitelist (which is where the analysis' own predicates live):
@@ -958,9 +1035,9 @@ phase's map `asts` — the code's `remap` succeeds on the write-reassigned outpu
 `HaltB` nor `VoidB` fires there — plus `WritesWhitelisted asts pw` and the sub-whitelist `hsub`.
 `WhitelistContentSpecs.remapFacts_of_remap_states` *proves* all of them from the two calls the code
 makes (`build_global_state_path_remap_loop0` for `asts`, `build_remap_states` for `r`), so this
-lemma is how the two top-level theorems *derive* `hout` (session 94 — it is no longer a hypothesis
-there): the remaining inputs are the phase facts (`hw`, `hE`, `hH`, `hV`), the overlap closure `ha`
-(= `hallowed`, consumed again), and `hsub` — the last being
+lemma is how the two top-level theorems *derived* `hout` from session 94 to session 96: the
+remaining inputs are the phase facts (`hw`, `hE`, `hH`, `hV`), the overlap closure `ha`
+(= `hallowed`), and `hsub` — the last being
 `BuildTransitionsConsistencySpecs.hsub_of_prelude`'s conclusion. -/
 theorem comboOutputRemap_of_phase {r : RemapC} {pw : WriteMap} {asts : MTSM}
     {all_tape_nos : Slice Std.U16} {overlaps : automata.tape_overlaps.TapeOverlaps}

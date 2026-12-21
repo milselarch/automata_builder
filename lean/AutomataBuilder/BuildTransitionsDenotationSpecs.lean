@@ -702,8 +702,10 @@ step at the bindings at offset `0`), is **derived** — by
 (`BuildTransitionsConsistencySpecs.hsub_of_prelude`, whose `hterms` is
 `WhitelistContentSpecs.termsWhitelisted_of_entries_eq` read off `ProductWritesMap::get`) and the
 two `genList` bounds.  The statement carries those inputs instead, plus the iterator step
-`hnext`, the non-emptiness `htns` of the tape list, and `AllowedClosed`, which is consumed again
-(it is `comboOutputRemap_of_phase`'s `ha`).
+`hnext` and the non-emptiness `htns` of the tape list.  (Until session 97 it also carried
+`AllowedClosed`, `comboOutputRemap_of_phase`'s `ha`; session 97 replaced it by the code's own
+`remap` equation on the reassigned path — `ReassignedRemapOk` — because `AllowedClosed` is false
+on compiling automata, see §5's session-97 note.)
 
 Session 95 removes five hypotheses of the statement, none of them content: `hglens` (the phase's
 `genList` at `Usize.max`) is `hgbound`'s consequence (`|genList| + 2 ≤ U32.max < Usize.max`);
@@ -778,7 +780,9 @@ theorem productFill_of_denotation
             ≤ Std.Usize.max) →
        ((alloc.vec.Vec.deref pvc).val.map (fun s => s.val)).length + 1 ≤ Std.Usize.max →
        (hnodup : (all_tape_nos.val.map (fun u => u.val)).Nodup) →
-       (hallowed : AutomataBuilder.OutputPathGlue.AllowedClosed overlaps ast pw) →
+       (hremapOut : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
+          AutomataBuilder.BuildTransitionsStepFactsSpecs.ReassignedRemapOk rr pw all_tape_nos
+            overlaps ast p) →
        (hrev : automata.multi_tape_automata.MultiTapeAutomata.reverse_state_eq_map sem req
           = Result.ok (core.result.Result.Ok pwm)) →
        (huniq : AutomataBuilder.WriteTableAgreesStateEqMapSpecs.StateEqMapUnique sem) →
@@ -808,7 +812,7 @@ theorem productFill_of_denotation
     AutomataBuilder.BuildTransitionsProductSpecs.build_transitions_for_product_prelude
       all_tape_nos asts overlaps rr pre pwm rep P writes ast f g hf hast h
   refine ⟨pw, m1, vmut, wmb, vm, back, iter2, pvc, sc, iter3, hloop3, ?_⟩
-  intro hvalid hglen hprod hlen2 hnodup hallowed hrev huniq horig hsoundE
+  intro hvalid hglen hprod hlen2 hnodup hremapOut hrev huniq horig hsoundE
     hcompleteE hrm hrw hwf
   have htot : AutomataBuilder.CompileTapesRefinement.ComboStepTotal rr rep pre pwm
       P._terms P._optimized P._annotation pw :=
@@ -882,12 +886,19 @@ theorem productFill_of_denotation
     intro p hp sp hsp
     exact hVx sp (AutomataBuilder.GenListSubSpecs.mem_genList_of_mem_insertAll
       (m1 := p.2) (m2 := asts) (hsub p hp) all_tape_nos.val hsp)
-  -- ... which is `hout`, the code's own output-path step (`comboOutputRemap_of_phase`)
+  -- the phase's cells are neither `HALT` nor `VOID` (`ProductStatesNe` + the phase's map)
+  obtain ⟨hneH, hneV⟩ := (Std.WP.dspec_ok asts).mp (hphase ▸
+    AutomataBuilder.WhitelistContentSpecs.cellStates_ne_halt_void_build_global_state_path_remap
+      hnext pwm hne)
+  -- ... which is `hout`, the code's own output-path step: the remap *equation* is the hypothesis
+  -- (`ReassignedRemapOk`), the two sentinel exclusions are proved (`comboOutputRemap_of_remap`);
+  -- `comboOutputRemap_of_phase`'s route (an `AllowedClosed` closure) is refuted on compiling
+  -- automata, so session 97 replaced it
   have hout : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
       AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboOutputRemap rr pw all_tape_nos
         overlaps ast p :=
-    AutomataBuilder.BuildTransitionsStepFactsSpecs.comboOutputRemap_of_phase hsub hw hallowed
-      hEx hHx hVx
+    AutomataBuilder.BuildTransitionsStepFactsSpecs.comboOutputRemap_of_remap hsub hw hneH hneV
+      htns hremapOut
   -- the step's residue, at the analysis' own facts (`comboReassignFacts_of_analysis`)
   have hstep : ∀ p ∈ (wmb (back vm)).entries, p.1.val = 0 →
       AutomataBuilder.BuildTransitionsStepFactsSpecs.ComboReassignFacts rr pw tapes
@@ -1015,11 +1026,11 @@ After §4 the residues are, in decreasing order of size:
    (`ComboReassignFacts` is assembled from them inside, by `comboReassignFacts_of_analysis`, and no
    longer appears in the statement).  Since session 94 `hout` too is *derived* — the phase's
    equation, the remap's equation (with `RemapInvariants.new_tape_nos` for its `tape_nos`),
-   `ProductStatesNe`, the two `genList` bounds and
-   `htns` is what the statement carries, and `AllowedClosed` is `comboOutputRemap_of_phase`'s
-   `ha` — so the only named fact of §7 that remains a hypothesis is `AllowedClosed`, whose
-   consumer is `comboReassignFacts_of_analysis` (`tapes` became the `all_tape_nos` term in session
-   96, see below).  Their companion
+   `ProductStatesNe`, the two `genList` bounds and `htns` is what the statement carries.  Sessions
+   94–96 derived it with `AllowedClosed` (`comboOutputRemap_of_phase`'s `ha`); session 97 replaced
+   that input by the code's own `remap` equation on the reassigned path (`ReassignedRemapOk`),
+   because `AllowedClosed` is false on compiling automata (see the session-97 note below).  Their
+   companion
    `WriteTableAgrees … p.2` is *derived* since session 89 (see §4) from the trie's provenance
    `hrev`/`huniq`/`horig`.  The harder half of the old gap 1 has therefore changed *kind*:
    `WritesWhitelisted p.2 pw` (sessions 87–89) is not a fact — a binding's offset-`0` sets hold
@@ -1078,6 +1089,18 @@ After §4 the residues are, in decreasing order of size:
   makes `RemapInvariants.new_tape_nos` two `rfl`-shaped steps.  This is the fourth model change of
   the project (after `Option::eq` s46, the iterator adaptors s39 and `Arc::deref` s96), and it
   also removes `alloc.vec.Vec…from` from the endpoints' axiom set.
+* **`hallowed`** (`AllowedClosed overlaps ast pw`) is **replaced** — not by a proof, but by the
+  honest statement: it is *false* on automata `compile_tapes` accepts
+  (`summaries/claim2_overlap_closed_finding.md` s53; `claim2_pair_closed_refutation.md` s78 kills
+  the weaker `PairClosedX` too), so sessions 94–96 derived `hout` from a hypothesis that made both
+  top-level theorems vacuous on those instances.  The statement now carries
+  `ReassignedRemapOk rr pw all_tape_nos overlaps ast p` at the bindings at offset `0` — the code's
+  own `remap` equation on the write-reassigned path, i.e. the `?`-shaped value fact
+  (`multi_tape_builder.rs:1869`) that `RemapHrefSpecs` (s79) made the tree's route for `href`.
+  `BuildTransitionsStepFactsSpecs.comboOutputRemap_of_remap` turns it into `hout`, with the
+  `HaltB`/`VoidB` halves *proved* from `WritesWhitelisted asts pw`, `hsub` and the phase's
+  `HALT`/`VOID`-free state sets.  The hypothesis count is unchanged (23), but the statement is no
+  longer vacuous on the s53/s78 witnesses; `comboOutputRemap_of_phase` stays as the record.
 -/
 
 end AutomataBuilder.BuildTransitionsDenotationSpecs
