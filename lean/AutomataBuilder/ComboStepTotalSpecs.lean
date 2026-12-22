@@ -517,7 +517,13 @@ what a caller that builds the trie and the writes map from the same product list
 
 `writesOk_of_matchingWritesCovered` below turns it into `WritesOk`, using the trie's totality
 (a theorem, `LoadProductsTotalSpecs.loadProductsTotal`) and the merge step's faithfulness
-(`ProductWritesSpecs.apply_matching_product_writes_value`). -/
+(`ProductWritesSpecs.apply_matching_product_writes_value`).
+
+Session 99 characterized the load's answer (`LoadProductsContentsSpecs.LoadsTo`), so the residue
+also has a form that does not mention the load at all —
+`MatchingWritesContentsSpecs.ReachableWritesCovered`, over the trie's stored products, with
+`matchingWritesCovered_of_reachable` as the reduction (that module imports this one and the
+characterization, so the pointer cannot be an import here). -/
 def MatchingWritesCovered
     (pre : MTPT) (pwm : AutomataBuilder.ProductWritesSpecs.PWM)
     (self : automata.multi_tape_builder.MultiTapeStatePathRemap)
