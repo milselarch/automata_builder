@@ -31,6 +31,7 @@ Neither is a hypothesis here; nothing below is stronger than what it replaces.
 -/
 import AutomataBuilder.ComboStepTotalSpecs
 import AutomataBuilder.LoadProductsContentsSpecs
+import AutomataBuilder.InsertProductContentsSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -84,5 +85,77 @@ theorem writesOk_of_reachable
     AutomataBuilder.CompileTapesRefinement.WritesOk pre pwm self pw ts :=
   AutomataBuilder.ComboStepTotalSpecs.writesOk_of_matchingWritesCovered pre pwm self pw ts htrie
     (matchingWritesCovered_of_reachable pre pwm self pw ts h)
+
+/-! ## §2 The residue over the trie's contents, with the insert side supplied
+
+`ReachableWritesCovered` above is `LoadsTo`-shaped: it quantifies over the products the *load*
+reaches.  The residue can be stated one notch lower — over every product the trie *stores*
+(`LoadProductsContentsSpecs.StoredIn`) — and that form is the one a caller can discharge from the
+list of products it inserted:
+
+* `matchingWritesCovered_of_stored`: `StoredWritesCovered → MatchingWritesCovered`, literal, no
+  hypothesis (the load's answer is contained in the contents, session 99's
+  `storedIn_of_mem_load`).  Note this needs no `Eq` transport: unlike `ReachableWritesCovered`,
+  it does not ask about a product that is only reachable through an `Eq`-equal representative;
+* `storedWritesCovered_of_inserts`: the caller's per-product facts plus
+  `InsertProductContentsSpecs.InsertsFrom` (its loop inserts `L`) give it — because insertion adds
+  nothing but its own product.
+
+So the trie side of the residue is closed: what is left of it is the caller's own list. -/
+
+/-- The caller's per-product fact: the writes map has a table for `p`, and every one of its
+bindings is already a binding of this product's write table with the same value. -/
+def WritesIn (pwm : PWM) (pw : WriteMap) (p : MTP) : Prop :=
+  ∃ w, automata.product_writes_map.ProductWritesMap.get pwm p = Result.ok (some w) ∧
+    ∀ k v, (k, v) ∈ w.entries →
+      AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 k pw.entries = some v
+
+/-- **The residue, over the trie's stored products.**  Every product the trie stores has a write
+table in `pwm`, and that table is contained in this product's own write table. -/
+def StoredWritesCovered (pre : MTPT) (pwm : PWM) (pw : WriteMap) : Prop :=
+  ∀ mp, AutomataBuilder.LoadProductsContentsSpecs.StoredIn pre mp → WritesIn pwm pw mp
+
+/-- **`MatchingWritesCovered` follows from the trie's contents.**  Every product the load answers
+with is stored (`storedIn_of_mem_load`), literally — no `MemEq`. -/
+theorem matchingWritesCovered_of_stored
+    (pre : MTPT) (pwm : PWM) (self : RemapC) (pw : WriteMap) (ts : TermSlice)
+    (h : StoredWritesCovered pre pwm pw) :
+    AutomataBuilder.ComboStepTotalSpecs.MatchingWritesCovered pre pwm self pw ts := by
+  intro ps val hps hterms hopt hann mps hmps mp hmp
+  exact h mp
+    (AutomataBuilder.LoadProductsContentsSpecs.storedIn_of_mem_load pre val mps hmps mp hmp)
+
+/-- **The residue `WritesOk`, from the trie's contents.** -/
+theorem writesOk_of_stored
+    (pre : MTPT) (pwm : PWM) (self : RemapC) (pw : WriteMap) (ts : TermSlice)
+    (htrie : AutomataBuilder.CompileTapesRefinement.LoadProductsTotal pre)
+    (h : StoredWritesCovered pre pwm pw) :
+    AutomataBuilder.CompileTapesRefinement.WritesOk pre pwm self pw ts :=
+  AutomataBuilder.ComboStepTotalSpecs.writesOk_of_matchingWritesCovered pre pwm self pw ts htrie
+    (matchingWritesCovered_of_stored pre pwm self pw ts h)
+
+/-- **The contents residue from the caller's product list**: if every stored product is one of
+`L`, the per-product facts for `L` cover the trie. -/
+theorem storedWritesCovered_of_list
+    (pre : MTPT) (pwm : PWM) (pw : WriteMap) (L : List MTP)
+    (hL : ∀ p, p ∈ L → WritesIn pwm pw p)
+    (hcont : ∀ mp, AutomataBuilder.LoadProductsContentsSpecs.StoredIn pre mp → mp ∈ L) :
+    StoredWritesCovered pre pwm pw :=
+  fun mp hmp => hL mp (hcont mp hmp)
+
+/-- **The contents residue from a chain of insertions**: `pre` is `t0` with `L` inserted
+(`InsertProductContentsSpecs.InsertsFrom`), `t0` holds nothing, and the caller has the per-product
+facts for `L`.  This is the form a caller's `propagate_to_prod_to_fsm_states` loop produces: each
+iteration is one `insert_product`, and the per-product facts come from the writes map it keeps
+beside the trie. -/
+theorem storedWritesCovered_of_inserts
+    (pre : MTPT) (pwm : PWM) (pw : WriteMap) (t0 : MTPT) (L : List MTP)
+    (hins : AutomataBuilder.InsertProductContentsSpecs.InsertsFrom t0 L pre)
+    (hempty : ∀ mp, ¬ AutomataBuilder.LoadProductsContentsSpecs.StoredIn t0 mp)
+    (hL : ∀ p, p ∈ L → WritesIn pwm pw p) :
+    StoredWritesCovered pre pwm pw :=
+  storedWritesCovered_of_list pre pwm pw L hL fun mp hmp =>
+    (AutomataBuilder.InsertProductContentsSpecs.mem_or_storedIn_of_insertsFrom hins hmp).resolve_right
+      (hempty mp)
 
 end AutomataBuilder.MatchingWritesContentsSpecs
