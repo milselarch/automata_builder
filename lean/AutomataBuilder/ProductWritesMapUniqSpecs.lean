@@ -31,6 +31,7 @@ preserve a property of its receiver, so no branch needs to know *which* table it
 | **`pipeline_uniq`** | the map the two merges of `compile_tapes` build does (from `new`) |
 | `extensionPass_uniq` / `productSameWritesMap_uniq` (§7) | and so do the two merged maps, from `new` |
 | **`storedWritesCovered_of_merges_val3`** / **`storedWritesCovered_of_pipeline_uniq`** (§8) | the residue, with `L0`'s side on the second merge's install half and `UniqBEq` derived |
+| **`storedWritesCovered_of_compileTapes`** (§9) | the same at `compile_tapes`' own position — where the `L0` side is *vacuous* (the pass starts from `spawn_root`), leaving only the value half |
 
 ### The receiver of the first merge is the *empty* map
 
@@ -46,6 +47,19 @@ answered through a merge's *install* half (the second one: `val3`'s tables, buil
 that side of the ledger, next to session 103's `storedWritesCovered_of_merges` (whose `hL0` reads the
 *receiver's* keys and is therefore only satisfiable by an empty `L0` at this position of
 `compile_tapes`).
+### The `L0` side is vacuous at that position
+
+The next session's handover named `∀ p ∈ L0, ShapeOK val3 p` as the remaining container gap.  §9
+shows it is not needed: the trie the extension pass starts from is
+`MultiTapeProductTrie::spawn_root` — the *empty* node.  `preexisting_products_trie`, the trie
+`compile_tapes_loop1` fills with the pre-existing products, is only the argument of
+`build_extended_products_for`; it is neither the trie the pass mutates, nor the one
+`build_product_same_writes_map` takes as exclusions, nor the one the matching load reads.  So
+session 103b's `insertExtendedProducts_shapeOK` gives `StoredIn pre mp → ShapeOK epw mp` with **no**
+`L0`, and `hL0` quantifies over `[]`: every product the trie stores is installed by the pass itself,
+with an insert that writes a non-empty table.  `storedWritesCovered_of_compileTapes` therefore
+derives `StoredWritesCovered pre pwm2 pw` from the code's own steps with only the *value* half as
+input.
 -/
 import AutomataBuilder.ProductWritesMergeSpecs
 import AutomataBuilder.ReverseStateEqMapUniqSpecs
@@ -900,6 +914,83 @@ theorem storedWritesCovered_of_pipeline_uniq
     StoredWritesCovered pre pwm2 pw :=
   storedWritesCovered_of_merges_val3 pre pwm0 epw val3 pwm1 pwm2 pw L0 hcont hL0 h1 h2
     (pipeline_uniq pwm0 epw val3 pwm1 pwm2 hnew h1 h2 he hv) hval
+
+/-! ## §9 The container half of `WritesIn`, at `compile_tapes`' own position
+
+§8's `storedWritesCovered_of_pipeline_uniq` takes `hL0 : ∀ p ∈ L0, KeyPresent pwm0 p ∨ ShapeOK val3 p`
+on top of the extension pass's `KeyPresentNE`, and session 104's handover named that `L0` side the
+remaining container gap.  At the position `compile_tapes` actually uses the lemma the gap is
+*vacuous*: the trie the extension pass starts from is `MultiTapeProductTrie::spawn_root`, i.e. the
+empty node, so the pass's own invariant (session 103b's `insertExtendedProducts_shapeOK`) reads
+`StoredIn pre mp → ShapeOK epw mp` with no `L0` at all, and `hL0` quantifies over `[]`.
+
+The reason the ledger carried an `L0` in the first place is `preexisting_products_trie` — the trie
+session 101's `compileTapesLoop1_inserts_from_root` builds out of the pre-existing products.  That
+trie is *not* the one `compile_tapes` hands to the pass (nor the one `build_product_same_writes_map`
+takes as exclusions, nor the one the matching load reads): it is only the argument of
+`build_extended_products_for`, i.e. the structure the *extension* computation walks.  The model says
+so and so does the Rust:
+
+    let preexisting_products_trie   = spawn_root();  compile_tapes_loop1 …  -- extensions only
+    let extended_…_trie             = spawn_root();  _insert_extended_products(…, trie)  -- `pre`
+
+So the container half of `WritesIn` has no `L0`: **every product the trie stores is installed by the
+extension pass itself**, with an insert that writes a non-empty table, and the two merges transfer
+those tables into the map the matching load reads.  What is left of `WritesIn` after this theorem is
+the *value* half (`hval`) alone.
+
+Everything else is derived: the pass's `ShapeOK` correlation (§§5–6 of s103b) and `UniqBEq` (§7),
+the covering map's `UniqBEq` (§6), and the pipeline's `UniqBEq` (§7). -/
+
+/-- **`StoredWritesCovered` from `compile_tapes`' own steps** — the spawned root, the extension
+pass, `build_product_same_writes_map`, and the two merges, in the order the code runs them.  The
+only input that is not a theorem is `hval`, the analysis' value fact. -/
+theorem storedWritesCovered_of_compileTapes
+    (self : MTB) (products : Slice MTP) (exts : alloc.vec.Vec IndexSet)
+    (pwm pwm0 epw val3 pwm1 pwm2 : PWM) (pw : WriteMap)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (pre0 pre : Trie)
+    (hnew : automata.product_writes_map.ProductWritesMap.new = Result.ok pwm0)
+    (hspawn :
+      automata.multi_tape_product_trie.MultiTapeProductTrie.spawn_root = Result.ok pre0)
+    (hpass : automata.multi_tape_builder.MultiTapeBuilder._insert_extended_products
+      self products exts pwm pwm0 pre0 = Result.ok (core.result.Result.Ok (), epw, pre))
+    (hbuild : automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map
+      overlaps pre = Result.ok (core.result.Result.Ok val3))
+    (h1 : automata.product_writes_map.ProductWritesMap.merge pwm0 epw
+      = Result.ok (core.result.Result.Ok (), pwm1))
+    (h2 : automata.product_writes_map.ProductWritesMap.merge pwm1 val3
+      = Result.ok (core.result.Result.Ok (), pwm2))
+    (hval : ∀ p : MTP, KeyPresent pwm2 p → ∀ w : WriteMap,
+      automata.product_writes_map.ProductWritesMap.get pwm2 p = Result.ok (some w) →
+      ∀ k v, (k, v) ∈ w.entries →
+        AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 k pw.entries = some v) :
+    StoredWritesCovered pre pwm2 pw := by
+  -- the pass starts from the spawned root, so it starts from a trie that stores nothing
+  have hpre0 : ∀ mp : MTP, ¬ StoredIn pre0 mp := by
+    intro mp hmp
+    have hroot : pre0 = (AutomataBuilder.InsertProductLoopSpecs.root : Trie) := by
+      have h := hspawn
+      rw [AutomataBuilder.InsertProductLoopSpecs.spawn_root_val] at h
+      exact (Result.ok_injective h).symm
+    subst hroot
+    exact AutomataBuilder.InsertProductContentsSpecs.not_storedIn_empty none mp hmp
+  -- hence the pass's invariant is the uncorrelated shape statement
+  have hshape0 :=
+    AutomataBuilder.InsertExtendedProductsShapeSpecs.insertExtendedProducts_shapeOK
+      self products exts pwm pwm0 pre0 (core.result.Result.Ok ()) epw pre ([] : List MTP)
+      hpass (fun mp hmp => absurd hmp (hpre0 mp))
+  have hshape : ∀ mp : MTP, StoredIn pre mp → ShapeOK epw mp :=
+    fun mp hmp => (hshape0 mp hmp).resolve_left (fun h => by simp at h)
+  -- the two merged maps are `new`-built, so they are distinct-key maps (s104 §7)
+  have he : UniqBEq mpBEq (Bindings epw) :=
+    extensionPass_uniq self products exts pwm pwm0 pre0 (core.result.Result.Ok ()) epw pre
+      hnew hpass
+  have hv : UniqBEq mpBEq (Bindings val3) :=
+    productSameWritesMap_uniq overlaps pre (core.result.Result.Ok val3) hbuild val3 rfl
+  exact AutomataBuilder.InsertExtendedProductsShapeSpecs.storedWritesCovered_of_pipeline
+    pre pwm0 epw val3 pwm1 pwm2 pw ([] : List MTP)
+    (fun mp hmp => Or.inr (hshape mp hmp)) (fun p hp => by simp at hp)
+    h1 h2 (pipeline_uniq pwm0 epw val3 pwm1 pwm2 hnew h1 h2 he hv) hval
 
 end
 
