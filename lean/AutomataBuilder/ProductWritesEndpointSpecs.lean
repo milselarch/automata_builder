@@ -37,11 +37,15 @@ the import is `CompileTapesRefinement` → `ComboStepTotalSpecs` → `MatchingWr
 | `writesOk_of_compileTapes` | **the intermediate `WritesOk`**, the same with the trie's totality discharged |
 
 The load's totality is not a hypothesis of either statement: it is
-`LoadProductsTotalSpecs.loadProductsTotal`, unconditionally.  Neither statement is stronger than
-what it replaces — `matchingWritesCovered_of_stored` is the literal reduction (`WritesIn` is
-`MatchingWritesCovered` over the load's answer, and every element of that answer is stored in the
-trie), so all that changes in an endpoint's statement is which map-level statement carries the
-trie's contents: `hval`'s, or the load's own.
+`LoadProductsTotalSpecs.loadProductsTotal`, unconditionally.
+
+**`hval` is not weaker than `hrw`.**  `MatchingWritesCovered` quantifies over the products the
+*load answers with* at one combo; `hval` quantifies over every product the *trie stores*, so the
+swap is sound (`matchingWritesCovered_of_stored`: the load's answer is contained in the trie's
+contents, session 99's `storedIn_of_mem_load`) but the new premise is slightly stronger.  What it
+buys is a *shape*: a statement about the tables of the map `compile_tapes` builds at the products
+its trie stores, not about a six-function recursion's answer — that is the shape the analysis'
+value facts can be compared with (§36 of `summaries/claim2_denotation.md`).
 -/
 import AutomataBuilder.ProductWritesMapUniqSpecs
 import AutomataBuilder.ComboStepTotalSpecs
