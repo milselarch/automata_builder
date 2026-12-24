@@ -72,6 +72,9 @@ abbrev Trie := automata.multi_tape_product_trie.MultiTapeProductTrie
 abbrev MTB := automata.multi_tape_builder.MultiTapeBuilder
 abbrev ResUnit := core.result.Result Unit PWE
 
+/-- The map's binding list. -/
+abbrev Bindings (self : PWM) : List (MTP × WriteMap) := self.prod_to_state_map.prod_to_state_map.entries
+
 open AutomataBuilder.ResultLaws
 open AutomataBuilder.IndexMapSpecs (lookupEq)
 open AutomataBuilder.MapSpecs (lookupBy eqU16)
@@ -403,10 +406,8 @@ extension map; the container half is §4 plus `L0`'s keys (§5); the value half 
 per-product fact (the analysis' semantic statement). -/
 theorem storedWritesCovered_of_merges
     (pre : Trie) (self epw val3 pwm1 pwm2 : PWM) (pw : WriteMap) (L0 : List MTP)
-    (hcont : ∀ mp : MTP, StoredIn pre mp → mp ∈ L0 ∨ KeyPresent epw mp)
+    (hcont : ∀ mp : MTP, StoredIn pre mp → mp ∈ L0 ∨ KeyPresentNE (Bindings epw) mp)
     (hL0 : ∀ p : MTP, p ∈ L0 → KeyPresent self p)
-    (hNE : ∀ p : MTP, KeyPresent epw p →
-      KeyPresentNE epw.prod_to_state_map.prod_to_state_map.entries p)
     (h1 : automata.product_writes_map.ProductWritesMap.merge self epw
       = Result.ok (core.result.Result.Ok (), pwm1))
     (h2 : automata.product_writes_map.ProductWritesMap.merge pwm1 val3
@@ -424,7 +425,7 @@ theorem storedWritesCovered_of_merges
   · intro mp hmp
     rcases hcont mp hmp with hmem | hkp
     · exact Or.inl hmem
-    · exact Or.inr (hm2.1 mp (hm1.2 rfl mp (hNE mp hkp)))
+    · exact Or.inr (hm2.1 mp (hm1.2 rfl mp hkp))
   · intro p hp
     have hkp : KeyPresent pwm2 p := hm2.1 p (hm1.1 p (hL0 p hp))
     obtain ⟨w, hget⟩ := get_eq_some_of_keyPresent pwm2 p huniq hkp
@@ -438,9 +439,7 @@ theorem storedWritesCovered_of_merges_of_loop0
     (hacc : acc.val = [])
     (hloop : automata.multi_tape_builder.MultiTapeBuilder.compile_tapes_loop0
       (⟨self.prod_to_state_map.prod_to_state_map.entries⟩ : ProdIter) acc = Result.ok L0)
-    (hcont : ∀ mp : MTP, StoredIn pre mp → mp ∈ L0.val ∨ KeyPresent epw mp)
-    (hNE : ∀ p : MTP, KeyPresent epw p →
-      KeyPresentNE epw.prod_to_state_map.prod_to_state_map.entries p)
+    (hcont : ∀ mp : MTP, StoredIn pre mp → mp ∈ L0.val ∨ KeyPresentNE (Bindings epw) mp)
     (h1 : automata.product_writes_map.ProductWritesMap.merge self epw
       = Result.ok (core.result.Result.Ok (), pwm1))
     (h2 : automata.product_writes_map.ProductWritesMap.merge pwm1 val3
@@ -451,7 +450,7 @@ theorem storedWritesCovered_of_merges_of_loop0
       ∀ k v, (k, v) ∈ w.entries →
         AutomataBuilder.MapSpecs.lookupBy AutomataBuilder.MapSpecs.eqU16 k pw.entries = some v) :
     StoredWritesCovered pre pwm2 pw := by
-  refine storedWritesCovered_of_merges pre self epw val3 pwm1 pwm2 pw L0.val hcont ?_ hNE
+  refine storedWritesCovered_of_merges pre self epw val3 pwm1 pwm2 pw L0.val hcont ?_
     h1 h2 huniq hval
   intro p hp
   rcases keyPresent_of_compileTapesLoop0 self acc L0 hloop p hp with hleft | hright
