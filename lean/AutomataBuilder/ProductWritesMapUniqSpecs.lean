@@ -27,8 +27,10 @@ preserve a property of its receiver, so no branch needs to know *which* table it
 | `mergeLoop_uniq` / **`merge_uniq`** | `merge` does |
 | `new_uniq` | `ProductWritesMap::new`'s empty binding list satisfies it |
 | `insertExtWrite_uniq` / `loop3/2/1_uniq` / **`insertExtendedProducts_uniq`** | the extension pass does |
-| `neutralLoop_uniq` / `neutralInsert_uniq` / **`productSameWritesMap_uniq`** | `build_product_same_writes_map` does |
-| **`pipeline_uniq`** | the map the two merges of `compile_tapes` build does |
+| `neutralLoop_uniq` / `neutralInsert_uniq` / `productSameWritesLoop_uniq` / **`productSameWritesMap_uniq`** | `build_product_same_writes_map` does |
+| **`pipeline_uniq`** | the map the two merges of `compile_tapes` build does (from `new`) |
+| `extensionPass_uniq` / `productSameWritesMap_uniq` (§7) | and so do the two merged maps, from `new` |
+| **`storedWritesCovered_of_merges_val3`** / **`storedWritesCovered_of_pipeline_uniq`** (§8) | the residue, with `L0`'s side on the second merge's install half and `UniqBEq` derived |
 
 ### The receiver of the first merge is the *empty* map
 
@@ -40,7 +42,7 @@ preserve a property of its receiver, so no branch needs to know *which* table it
 
 so `merge`'s receiver in both steps carries no keys of its own, and stage 1's products can only be
 answered through a merge's *install* half (the second one: `val3`'s tables, built by
-`build_product_same_writes_map`).  `storedWritesCovered_of_val3` (§7) is the residue's statement with
+`build_product_same_writes_map`).  `storedWritesCovered_of_merges_val3` (§8) is the residue's statement with
 that side of the ledger, next to session 103's `storedWritesCovered_of_merges` (whose `hL0` reads the
 *receiver's* keys and is therefore only satisfiable by an empty `L0` at this position of
 `compile_tapes`).
