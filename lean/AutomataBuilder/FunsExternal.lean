@@ -850,9 +850,16 @@ axiom core.option.Option.unwrap_or_else
     Name pattern: [core::option::{core::option::Option<@T>}::unwrap_or_default]
     Visibility: public -/
 @[rust_fun "core::option::{core::option::Option<@T>}::unwrap_or_default"]
-axiom core.option.Option.unwrap_or_default
-  {T : Type _} (defaultDefaultInst : core.default.Default T) :
-  Option T → Result T
+/- Modelled (was an `axiom`): `unwrap_or_default` is `match self { Some x => x, None => default() }`,
+which is how the Aeneas library itself models the pure `Option::unwrap_or` (`Aeneas.Std.Core`).
+While it is opaque, nothing about a `ProductWritesMap::get_multi_tape_writes_for` call can be known
+(its "missing product" case returns this default), so the value half of `WritesIn` could not be
+stated about the extension pass's writes at all. -/
+def core.option.Option.unwrap_or_default
+  {T : Type _} (defaultDefaultInst : core.default.Default T) (x : Option T) : Result T :=
+  match x with
+  | some value => Result.ok value
+  | none => defaultDefaultInst.default
 
 /-- [core::option::{core::option::Option<T>}::map_or]:
     Source: '/rustc/library/core/src/option.rs', lines 1224:4-1227:28

@@ -49,6 +49,8 @@ value facts can be compared with (§36 of `summaries/claim2_denotation.md`).
 -/
 import AutomataBuilder.ProductWritesMapUniqSpecs
 import AutomataBuilder.ComboStepTotalSpecs
+import AutomataBuilder.ProductWritesMergeTablesSpecs
+import AutomataBuilder.InsertExtendedProductsTablesSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -71,6 +73,8 @@ abbrev IndexSet := indexmap.set.IndexSet MTP std.hash.random.RandomState
 
 open AutomataBuilder.MatchingWritesContentsSpecs (StoredWritesCovered)
 open AutomataBuilder.ProductWritesMapUniqSpecs (storedWritesCovered_of_compileTapes)
+open AutomataBuilder.ProductWritesMergeTablesSpecs (Bindings BindingsCovered hval_of_merges_neutral)
+open AutomataBuilder.NeutralWritesSpecs (NeutralTables PairsCovered)
 
 /-- **The endpoints' `hrw` from the value half.**  `MatchingWritesCovered pre pwm2 rr pw ts` is the
 hypothesis the endpoints carry (session 98); here `pre`/`pwm2` are the trie and the map
@@ -131,6 +135,131 @@ theorem writesOk_of_compileTapes
     (AutomataBuilder.LoadProductsTotalSpecs.loadProductsTotal pre)
     (matchingWritesCovered_of_compileTapes self products exts pwm pwm0 epw val3 pwm1 pwm2 pw rr
       ts overlaps pre0 pre hnew hspawn hpass hbuild h1 h2 hval)
+
+open AutomataBuilder.InsertExtendedProductsTablesSpecs (bindingsCovered_of_extensionPass')
+
+/-! ## The two headlines with the value half *split*
+
+`hval` is one premise over the map the two merges build.  `ProductWritesMergeTablesSpecs.hval_of_merges_neutral`
+splits it into the two halves of the ledger — stage 1's tables (`NeutralWritesSpecs`' neutral
+products, read through the state-level `PairsCovered`) and the extension pass's tables
+(`BindingsCovered pw (Bindings epw)`) — and the two theorems below are the same headlines at the
+split premise.  The only input that is still not a theorem is the `epw` half (and the state-level
+residue inside stage 1's). -/
+
+/-- **The endpoints' `hrw`, with the value half split.** -/
+theorem matchingWritesCovered_of_compileTapes_neutral
+    (self : automata.multi_tape_builder.MultiTapeBuilder) (products : Slice MTP)
+    (exts : alloc.vec.Vec IndexSet)
+    (pwm pwm0 epw val3 pwm1 pwm2 : PWM) (pw : WriteMap) (rr : RemapC) (ts : TermSlice)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (pre0 pre : Trie)
+    (hnew : automata.product_writes_map.ProductWritesMap.new = Result.ok pwm0)
+    (hspawn :
+      automata.multi_tape_product_trie.MultiTapeProductTrie.spawn_root = Result.ok pre0)
+    (hpass : automata.multi_tape_builder.MultiTapeBuilder._insert_extended_products
+      self products exts pwm pwm0 pre0 = Result.ok (core.result.Result.Ok (), epw, pre))
+    (hbuild : automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map
+      overlaps pre = Result.ok (core.result.Result.Ok val3))
+    (h1 : automata.product_writes_map.ProductWritesMap.merge pwm0 epw
+      = Result.ok (core.result.Result.Ok (), pwm1))
+    (h2 : automata.product_writes_map.ProductWritesMap.merge pwm1 val3
+      = Result.ok (core.result.Result.Ok (), pwm2))
+    (hepw : BindingsCovered pw (Bindings epw))
+    (hnt : NeutralTables val3)
+    (hpc : ∀ k w, (k, w) ∈ Bindings val3 → PairsCovered pw k) :
+    AutomataBuilder.ComboStepTotalSpecs.MatchingWritesCovered pre pwm2 rr pw ts :=
+  matchingWritesCovered_of_compileTapes self products exts pwm pwm0 epw val3 pwm1 pwm2 pw rr ts
+    overlaps pre0 pre hnew hspawn hpass hbuild h1 h2
+    (hval_of_merges_neutral pw pwm0 epw val3 pwm1 pwm2 hnew h1 h2 hepw hnt hpc)
+
+/-- **The intermediate `WritesOk`, with the value half split.** -/
+theorem writesOk_of_compileTapes_neutral
+    (self : automata.multi_tape_builder.MultiTapeBuilder) (products : Slice MTP)
+    (exts : alloc.vec.Vec IndexSet)
+    (pwm pwm0 epw val3 pwm1 pwm2 : PWM) (pw : WriteMap) (rr : RemapC) (ts : TermSlice)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (pre0 pre : Trie)
+    (hnew : automata.product_writes_map.ProductWritesMap.new = Result.ok pwm0)
+    (hspawn :
+      automata.multi_tape_product_trie.MultiTapeProductTrie.spawn_root = Result.ok pre0)
+    (hpass : automata.multi_tape_builder.MultiTapeBuilder._insert_extended_products
+      self products exts pwm pwm0 pre0 = Result.ok (core.result.Result.Ok (), epw, pre))
+    (hbuild : automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map
+      overlaps pre = Result.ok (core.result.Result.Ok val3))
+    (h1 : automata.product_writes_map.ProductWritesMap.merge pwm0 epw
+      = Result.ok (core.result.Result.Ok (), pwm1))
+    (h2 : automata.product_writes_map.ProductWritesMap.merge pwm1 val3
+      = Result.ok (core.result.Result.Ok (), pwm2))
+    (hepw : BindingsCovered pw (Bindings epw))
+    (hnt : NeutralTables val3)
+    (hpc : ∀ k w, (k, w) ∈ Bindings val3 → PairsCovered pw k) :
+    AutomataBuilder.CompileTapesRefinement.WritesOk pre pwm2 rr pw ts :=
+  writesOk_of_compileTapes self products exts pwm pwm0 epw val3 pwm1 pwm2 pw rr ts
+    overlaps pre0 pre hnew hspawn hpass hbuild h1 h2
+    (hval_of_merges_neutral pw pwm0 epw val3 pwm1 pwm2 hnew h1 h2 hepw hnt hpc)
+
+/-! ## The two headlines at the *analysis' map* alone
+
+The `epw` half of the split premise is not an assumption any more: session 108 closed it
+(`InsertExtendedProductsTablesSpecs.bindingsCovered_of_extensionPass'`), directly from the map
+`compile_tapes` *starts* with — `pwm`, the analysis' `prod_to_state_map` — because every pair the
+extension pass inserts is a pair of `get_multi_tape_writes_for(pwm, source)` and `BindingsCovered`
+never looks at the keys.  So both endpoints below carry **one** premise about compiler-built data
+(`hnt`, `hpc`: stage 1's tables are the products' identity writes, read at the state level) and one
+about the input map (`hpwm`). -/
+
+/-- **The endpoints' `hrw` from the analysis' map.** -/
+theorem matchingWritesCovered_of_compileTapes_input
+    (self : automata.multi_tape_builder.MultiTapeBuilder) (products : Slice MTP)
+    (exts : alloc.vec.Vec IndexSet)
+    (pwm pwm0 epw val3 pwm1 pwm2 : PWM) (pw : WriteMap) (rr : RemapC) (ts : TermSlice)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (pre0 pre : Trie)
+    (hnew : automata.product_writes_map.ProductWritesMap.new = Result.ok pwm0)
+    (hspawn :
+      automata.multi_tape_product_trie.MultiTapeProductTrie.spawn_root = Result.ok pre0)
+    (hpass : automata.multi_tape_builder.MultiTapeBuilder._insert_extended_products
+      self products exts pwm pwm0 pre0 = Result.ok (core.result.Result.Ok (), epw, pre))
+    (hbuild : automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map
+      overlaps pre = Result.ok (core.result.Result.Ok val3))
+    (h1 : automata.product_writes_map.ProductWritesMap.merge pwm0 epw
+      = Result.ok (core.result.Result.Ok (), pwm1))
+    (h2 : automata.product_writes_map.ProductWritesMap.merge pwm1 val3
+      = Result.ok (core.result.Result.Ok (), pwm2))
+    (hpwm : BindingsCovered pw (Bindings pwm))
+    (hnt : NeutralTables val3)
+    (hpc : ∀ k w, (k, w) ∈ Bindings val3 → PairsCovered pw k) :
+    AutomataBuilder.ComboStepTotalSpecs.MatchingWritesCovered pre pwm2 rr pw ts :=
+  matchingWritesCovered_of_compileTapes_neutral self products exts pwm pwm0 epw val3 pwm1 pwm2 pw
+    rr ts overlaps pre0 pre hnew hspawn hpass hbuild h1 h2
+    (bindingsCovered_of_extensionPass' self products exts pwm pwm0 pre0
+      (core.result.Result.Ok ()) epw pre pw hnew hpass hpwm)
+    hnt hpc
+
+/-- **The intermediate `WritesOk` from the analysis' map.** -/
+theorem writesOk_of_compileTapes_input
+    (self : automata.multi_tape_builder.MultiTapeBuilder) (products : Slice MTP)
+    (exts : alloc.vec.Vec IndexSet)
+    (pwm pwm0 epw val3 pwm1 pwm2 : PWM) (pw : WriteMap) (rr : RemapC) (ts : TermSlice)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (pre0 pre : Trie)
+    (hnew : automata.product_writes_map.ProductWritesMap.new = Result.ok pwm0)
+    (hspawn :
+      automata.multi_tape_product_trie.MultiTapeProductTrie.spawn_root = Result.ok pre0)
+    (hpass : automata.multi_tape_builder.MultiTapeBuilder._insert_extended_products
+      self products exts pwm pwm0 pre0 = Result.ok (core.result.Result.Ok (), epw, pre))
+    (hbuild : automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map
+      overlaps pre = Result.ok (core.result.Result.Ok val3))
+    (h1 : automata.product_writes_map.ProductWritesMap.merge pwm0 epw
+      = Result.ok (core.result.Result.Ok (), pwm1))
+    (h2 : automata.product_writes_map.ProductWritesMap.merge pwm1 val3
+      = Result.ok (core.result.Result.Ok (), pwm2))
+    (hpwm : BindingsCovered pw (Bindings pwm))
+    (hnt : NeutralTables val3)
+    (hpc : ∀ k w, (k, w) ∈ Bindings val3 → PairsCovered pw k) :
+    AutomataBuilder.CompileTapesRefinement.WritesOk pre pwm2 rr pw ts :=
+  writesOk_of_compileTapes_neutral self products exts pwm pwm0 epw val3 pwm1 pwm2 pw rr ts
+    overlaps pre0 pre hnew hspawn hpass hbuild h1 h2
+    (bindingsCovered_of_extensionPass' self products exts pwm pwm0 pre0
+      (core.result.Result.Ok ()) epw pre pw hnew hpass hpwm)
+    hnt hpc
 
 end
 
