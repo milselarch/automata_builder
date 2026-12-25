@@ -3024,11 +3024,22 @@ def SharedAVec.Insts.CoreIterTraitsCollectIntoIteratorSharedATIter.into_iter
     Visibility: public -/
 @[rust_fun
   "alloc::vec::{core::iter::traits::collect::Extend<alloc::vec::Vec<@T>, @T>}::extend"]
-axiom alloc.vec.Vec.Insts.CoreIterTraitsCollectExtend.extend
+/- Modelled (session 111): `Vec::extend` appends every item the iterator yields, in order — the
+same shape as the standard library's own `Vec::extend_from_slice` model in
+`Aeneas.Std.Alloc.Vec` (`v.val ++ s'.val`, behind a capacity check that only ever panics).
+Axiomatised until now, which made the contents of the vector `build_product_same_writes_map`
+gathers in its `root_products` loop unreadable; `SameWritesMapSpecs.extend_val` reads them. -/
+def alloc.vec.Vec.Insts.CoreIterTraitsCollectExtend.extend
   {T : Type _} (A : Type _) {I : Type _} {Clause0_IntoIter : Type _}
   (coreitertraitscollectIntoIteratorInst :
   core.iter.traits.collect.IntoIterator I T Clause0_IntoIter) :
-  alloc.vec.Vec T → I → Result (alloc.vec.Vec T)
+  alloc.vec.Vec T → I → Result (alloc.vec.Vec T) := fun v i => do
+  let it ← coreitertraitscollectIntoIteratorInst.into_iter i
+  let l ← alloc.vec.FromIteratorVec.iterToList
+    coreitertraitscollectIntoIteratorInst.iteratorInst it []
+  if h : (v.val ++ l).length ≤ Std.Usize.max then
+    Result.ok (alloc.vec.Vec.from (v.val ++ l) h)
+  else Result.fail .panic
 
 /-- [alloc::vec::{impl core::cmp::PartialOrd<alloc::vec::Vec<T>> for alloc::vec::Vec<T>}::partial_cmp]:
     Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4377:4-4377:65

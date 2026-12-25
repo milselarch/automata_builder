@@ -1225,6 +1225,7 @@ Unit
 
 /-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map::{closure}]
     Source: 'src/automata/multi_tape_builder.rs', lines 1166:64-1168:17 -/
+@[reducible]
 def automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map.closure
   :=
   alloc.vec.Vec (alloc.vec.Vec automata.terms_multitape.MultiTapeState) ×
