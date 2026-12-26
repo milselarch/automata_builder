@@ -23,6 +23,7 @@ the compiler derives from it (see `SameWritesMapSpecs`' header).
 -/
 import AutomataBuilder.ProductWritesEndpointSpecs
 import AutomataBuilder.SameWritesMapSpecs
+import AutomataBuilder.TapeStateCombosSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -43,7 +44,10 @@ abbrev RemapC := automata.multi_tape_builder.MultiTapeStatePathRemap
 abbrev TermSlice := Slice automata.terms.Term
 abbrev IndexSet := indexmap.set.IndexSet MTP std.hash.random.RandomState
 
-open AutomataBuilder.ProductWritesMergeTablesSpecs (Bindings BindingsCovered)
+abbrev OvValue := alloc.collections.btree.map.BTreeMap Std.I64
+  (alloc.collections.btree.set.BTreeSet MTS alloc.alloc.Global) alloc.alloc.Global
+
+open AutomataBuilder.ProductWritesMergeTablesSpecs (Bindings BindingsCovered Covered)
 open AutomataBuilder.NeutralWritesSpecs (NeutralTables PairsCovered)
 open AutomataBuilder.SameWritesRootsSpecs (CombosOf CombosCovered)
 open AutomataBuilder.ProductWritesEndpointSpecs
@@ -106,6 +110,76 @@ theorem writesOk_of_compileTapes_combos
     overlaps pre0 pre hnew hspawn hpass hbuild h1 h2 hpwm hnt
     (AutomataBuilder.SameWritesMapSpecs.build_product_same_writes_map_pairsCovered
       overlaps pre val3 pw combos hcombos hbuild hcc)
+
+/-! ## The same headlines, with `hcc` read off the relation's own entries
+
+`TapeStateCombosSpecs.combosCovered_of_entriesCovered` turns `hcc` into a statement about the
+*keys* of `overlaps.overlaps`; these are the two headlines with that substitution, so the value
+half's last residue is
+
+    ∀ (k, w) ∈ overlaps.overlaps.entries, Covered pw (k.tape_no, k.tape_cell_state)
+
+— "every state the overlap relation allows on a tape is a write of the query's table". -/
+
+/-- **The endpoints' `hrw` from the overlap relation's entries.** -/
+theorem matchingWritesCovered_of_compileTapes_overlaps
+    (self : automata.multi_tape_builder.MultiTapeBuilder) (products : Slice MTP)
+    (exts : alloc.vec.Vec IndexSet)
+    (pwm pwm0 epw val3 pwm1 pwm2 : PWM) (pw : WriteMap) (rr : RemapC) (ts : TermSlice)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (pre0 pre : Trie)
+    (hnew : automata.product_writes_map.ProductWritesMap.new = Result.ok pwm0)
+    (hspawn :
+      automata.multi_tape_product_trie.MultiTapeProductTrie.spawn_root = Result.ok pre0)
+    (hpass : automata.multi_tape_builder.MultiTapeBuilder._insert_extended_products
+      self products exts pwm pwm0 pre0 = Result.ok (core.result.Result.Ok (), epw, pre))
+    (hbuild : automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map
+      overlaps pre = Result.ok (core.result.Result.Ok val3))
+    (h1 : automata.product_writes_map.ProductWritesMap.merge pwm0 epw
+      = Result.ok (core.result.Result.Ok (), pwm1))
+    (h2 : automata.product_writes_map.ProductWritesMap.merge pwm1 val3
+      = Result.ok (core.result.Result.Ok (), pwm2))
+    (hpwm : BindingsCovered pw (Bindings pwm))
+    (hnt : NeutralTables val3)
+    (combos : alloc.vec.Vec (alloc.vec.Vec MTS))
+    (hcombos : automata.multi_tape_builder.MultiTapeBuilder.build_tape_state_combos overlaps
+      = Result.ok combos)
+    (hkeys : ∀ e ∈ overlaps.overlaps.entries,
+      Covered pw (e.1.tape_no, e.1.tape_cell_state)) :
+    AutomataBuilder.ComboStepTotalSpecs.MatchingWritesCovered pre pwm2 rr pw ts :=
+  matchingWritesCovered_of_compileTapes_combos self products exts pwm pwm0 epw val3 pwm1 pwm2 pw
+    rr ts overlaps pre0 pre hnew hspawn hpass hbuild h1 h2 hpwm hnt combos hcombos
+    (AutomataBuilder.TapeStateCombosSpecs.combosCovered_of_entriesCovered overlaps pw combos
+      hcombos (fun k w hkw => hkeys (k, w) hkw))
+
+/-- **The intermediate `WritesOk` from the overlap relation's entries.** -/
+theorem writesOk_of_compileTapes_overlaps
+    (self : automata.multi_tape_builder.MultiTapeBuilder) (products : Slice MTP)
+    (exts : alloc.vec.Vec IndexSet)
+    (pwm pwm0 epw val3 pwm1 pwm2 : PWM) (pw : WriteMap) (rr : RemapC) (ts : TermSlice)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (pre0 pre : Trie)
+    (hnew : automata.product_writes_map.ProductWritesMap.new = Result.ok pwm0)
+    (hspawn :
+      automata.multi_tape_product_trie.MultiTapeProductTrie.spawn_root = Result.ok pre0)
+    (hpass : automata.multi_tape_builder.MultiTapeBuilder._insert_extended_products
+      self products exts pwm pwm0 pre0 = Result.ok (core.result.Result.Ok (), epw, pre))
+    (hbuild : automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map
+      overlaps pre = Result.ok (core.result.Result.Ok val3))
+    (h1 : automata.product_writes_map.ProductWritesMap.merge pwm0 epw
+      = Result.ok (core.result.Result.Ok (), pwm1))
+    (h2 : automata.product_writes_map.ProductWritesMap.merge pwm1 val3
+      = Result.ok (core.result.Result.Ok (), pwm2))
+    (hpwm : BindingsCovered pw (Bindings pwm))
+    (hnt : NeutralTables val3)
+    (combos : alloc.vec.Vec (alloc.vec.Vec MTS))
+    (hcombos : automata.multi_tape_builder.MultiTapeBuilder.build_tape_state_combos overlaps
+      = Result.ok combos)
+    (hkeys : ∀ e ∈ overlaps.overlaps.entries,
+      Covered pw (e.1.tape_no, e.1.tape_cell_state)) :
+    AutomataBuilder.CompileTapesRefinement.WritesOk pre pwm2 rr pw ts :=
+  writesOk_of_compileTapes_combos self products exts pwm pwm0 epw val3 pwm1 pwm2 pw rr ts
+    overlaps pre0 pre hnew hspawn hpass hbuild h1 h2 hpwm hnt combos hcombos
+    (AutomataBuilder.TapeStateCombosSpecs.combosCovered_of_entriesCovered overlaps pw combos
+      hcombos (fun k w hkw => hkeys (k, w) hkw))
 
 end
 

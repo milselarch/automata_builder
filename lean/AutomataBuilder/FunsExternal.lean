@@ -2098,12 +2098,15 @@ def
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::map::{core::iter::traits::iterator::Iterator<alloc::collections::btree::map::IntoValues<@K, @V, @A>, @V>}::next"]
-axiom
+def
   alloc.collections.btree.map.IntoValues.Insts.CoreIterTraitsIteratorIterator.next
   {K : Type _} {V : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) :
   alloc.collections.btree.map.IntoValues K V A → Result ((Option V) ×
-    (alloc.collections.btree.map.IntoValues K V A))
+    (alloc.collections.btree.map.IntoValues K V A)) := fun it =>
+  match it.entries with
+  | [] => Result.ok (none, { entries := [] })
+  | (k, v) :: rest => Result.ok (some v, { entries := rest })
 
 /-- [alloc::collections::btree::map::{impl core::default::Default for alloc::collections::btree::map::BTreeMap<K, V, alloc::alloc::Global>}::default]:
     Source: '/rustc/library/alloc/src/collections/btree/map.rs', lines 2608:4-2608:34
@@ -2500,12 +2503,15 @@ axiom
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{core::iter::traits::iterator::Iterator<alloc::collections::btree::set::IntoIter<@T, @A>, @T>}::next"]
-axiom
+def
   alloc.collections.btree.set.IntoIter.Insts.CoreIterTraitsIteratorIterator.next
   {T : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) :
   alloc.collections.btree.set.IntoIter T A → Result ((Option T) ×
-    (alloc.collections.btree.set.IntoIter T A))
+    (alloc.collections.btree.set.IntoIter T A)) := fun it =>
+  match it.elems with
+  | [] => Result.ok (none, { elems := [] })
+  | x :: rest => Result.ok (some x, { elems := rest })
 
 /-- [alloc::collections::btree::set::{impl core::iter::traits::collect::IntoIterator<T, alloc::collections::btree::set::IntoIter<T, A>> for alloc::collections::btree::set::BTreeSet<T, A>}::into_iter]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 1536:4-1536:40
@@ -2513,12 +2519,13 @@ axiom
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{core::iter::traits::collect::IntoIterator<alloc::collections::btree::set::BTreeSet<@T, @A>, @T, alloc::collections::btree::set::IntoIter<@T, @A>>}::into_iter"]
-axiom
+def
   alloc.collections.btree.set.BTreeSet.Insts.CoreIterTraitsCollectIntoIteratorTIntoIter.into_iter
   {T : Type _} {A : Type _} (coreallocAllocatorCloneInst :
   core.alloc.AllocatorClone A) :
   alloc.collections.btree.set.BTreeSet T A → Result
-    (alloc.collections.btree.set.IntoIter T A)
+    (alloc.collections.btree.set.IntoIter T A) := fun s =>
+  Result.ok { elems := s.elems }
 
 /-- [alloc::collections::btree::set::{impl core::iter::traits::collect::Extend<T> for alloc::collections::btree::set::BTreeSet<T, A>}::extend]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 1615:4-1615:66
