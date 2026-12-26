@@ -26,11 +26,34 @@ reachable.  This module therefore carries the key set itself, which is what `hke
 | `insertOverlapsForLoop0_some_kcov` (§4) | the offset loop |
 | `insertOverlapsFor_kcov_gen` / `insertOverlapsFor_keyMem` / `propagate_overlap_kcov_gen` / `propagate_overlap_keyMem` (§5) | the function level: `KeyMem` of the output is an old key, `source`, `target`, or an entry of one of the input rows |
 | `transitionLoop0Loop0Loop0_kcov` / `…Loop0_kcov` / `transitionLoop0_kcov` / `transitionLoop0_kcov_self` / **`transitionLoop0_keyMem`** (§6) | the round's insertion phase: a key of `transition_overlaps_loop0`'s output is an old key or a state the round may create (`AllowedRound`) |
-| `KeysCovered` / `keysCovered_iff` / `keysCovered_of_insertionPhase` (§7) | the `hkeys` statement at a relation, and its transport across the insertion phase |
+| `KeysCovered` / `keysCovered_entries` / `keysCovered_of_insertionPhase` (§7) | the `hkeys` statement at a relation — both in `KeyMem` form and in the `entries` form `hkeys` is written in — and its transport across the insertion phase |
+| `VoidIn` / `keyMem_insertDirectOverlap_new` / `declareOverlapsLoop0_keyMem` / `…Loop1_keyMem` / `declareOverlapsForState_keyMem` / `declareInitialLoop0Loop0_keyMem` / `keysCovered_of_declareInitialLoop0Loop0` (§8) | the **seed**: `declare_initial_group_overlaps` (its per-offset loop `…_loop0_loop0` and both loops below it) only declares void states `(tape_no, VOID_STATE)`, so `KeysCovered` at the seed follows from "`pw` covers the builder's void states" |
 
 The three loop proofs are line-for-line the triple level's (`Cov` → `KCov`): the leaves' `↔` forms
 give the key-set half, and the row half is the *same* `RowCov` (a slot's members are triples'
 targets, which is where the loops take their members from).
+
+### What this does *not* do
+
+`hkeys` at the relation `compile_tapes` is handed still needs three things, in the order they
+block:
+
+1. **the range loop.**  `declare_initial_group_overlaps`' outer loop iterates a
+   `RangeInclusive<I64>`, and nothing in the tree has a `next`-equation for a *signed* range
+   (`Aeneas.Std.RangeIter`'s only spec is `…next_UScalar_spec`; the project's loops are all
+   `BTreeMap/Set`/`Vec`/`Slice` iterators).  So §8 stops at the per-offset statement.
+2. **the subtractive phases.**  The round is `apply_whitelist (transition_overlaps_loop1 (…loop0))`
+   and those two *remove* keys, so carrying "every key is covered" through a round needs the
+   direction the tree has never stated: `KeyMem out s → KeyMem in s`
+   (`OverlapKeyRoundSpecs.keyMem_{deleteState_of_ne,removeOverlapsFor,applyWhitelist*}` are all the
+   *survival* direction).  `TapeOverlaps::merge` is a third: its keys are the sources/targets of its
+   inputs' mutex-free triples, so the inclusion is `mergeLoop`-shaped.
+3. **the fixpoint and the semantic residue.**  `XAll`/`WfAll`
+   (`OffZeroAccFixpointSpecs`) are the templates for the loop over rounds; the residue that remains
+   is the `hws`-shaped statement about the states a round *creates*, i.e. `pw` covers
+   `AllowedRound`'s states (and, one level down, that a term's input state is a write of some
+   product — the piece of §36c coherence that `WritesCovered` does not supply, since it constrains
+   output states only).
 -/
 import AutomataBuilder.TapeOverlapsTripleSourceLoopSpecs
 import AutomataBuilder.TapeOverlapsTripleSourceRoundSpecs
