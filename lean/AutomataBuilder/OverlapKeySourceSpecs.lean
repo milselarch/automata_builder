@@ -28,6 +28,7 @@ reachable.  This module therefore carries the key set itself, which is what `hke
 | `transitionLoop0Loop0Loop0_kcov` / `…Loop0_kcov` / `transitionLoop0_kcov` / `transitionLoop0_kcov_self` / **`transitionLoop0_keyMem`** (§6) | the round's insertion phase: a key of `transition_overlaps_loop0`'s output is an old key or a state the round may create (`AllowedRound`) |
 | `KeysCovered` / `keysCovered_entries` / `keysCovered_of_insertionPhase` (§7) | the `hkeys` statement at a relation — both in `KeyMem` form and in the `entries` form `hkeys` is written in — and its transport across the insertion phase |
 | `VoidIn` / `keyMem_insertDirectOverlap_new` / `declareOverlapsLoop0_keyMem` / `…Loop1_keyMem` / `declareOverlapsForState_keyMem` / `declareInitialLoop0Loop0_keyMem` / `keysCovered_of_declareInitialLoop0Loop0` (§8) | the **seed**: `declare_initial_group_overlaps` (its per-offset loop `…_loop0_loop0` and both loops below it) only declares void states `(tape_no, VOID_STATE)`, so `KeysCovered` at the seed follows from "`pw` covers the builder's void states" |
+| `declareInitialLoop0_keyMem` / `declareInitial_keyMem` / `keysCovered_of_declareInitial` (§9) | the **seed's offset loop**: `declare_initial_group_overlaps`' outer loop iterates a `RangeInclusive<I64>`, so §9 is an induction on `RangeI64Specs.OffsetsLeft`; with it the seed's `hkeys` is closed (`keysCovered_of_declareInitial`) |
 
 The three loop proofs are line-for-line the triple level's (`Cov` → `KCov`): the leaves' `↔` forms
 give the key-set half, and the row half is the *same* `RowCov` (a slot's members are triples'
@@ -35,29 +36,28 @@ targets, which is where the loops take their members from).
 
 ### What this does *not* do
 
-`hkeys` at the relation `compile_tapes` is handed still needs three things, in the order they
-block:
+`hkeys` at the relation `compile_tapes` is handed still needs two things, in the order they block:
 
-1. **the range loop.**  `declare_initial_group_overlaps`' outer loop iterates a
-   `RangeInclusive<I64>`, and nothing in the tree has a `next`-equation for a *signed* range
-   (`Aeneas.Std.RangeIter`'s only spec is `…next_UScalar_spec`; the project's loops are all
-   `BTreeMap/Set`/`Vec`/`Slice` iterators).  So §8 stops at the per-offset statement.
-2. **the subtractive phases.**  The round is `apply_whitelist (transition_overlaps_loop1 (…loop0))`
+1. **the subtractive phases.**  The round is `apply_whitelist (transition_overlaps_loop1 (…loop0))`
    and those two *remove* keys, so carrying "every key is covered" through a round needs the
    direction the tree has never stated: `KeyMem out s → KeyMem in s`
    (`OverlapKeyRoundSpecs.keyMem_{deleteState_of_ne,removeOverlapsFor,applyWhitelist*}` are all the
    *survival* direction).  `TapeOverlaps::merge` is a third: its keys are the sources/targets of its
    inputs' mutex-free triples, so the inclusion is `mergeLoop`-shaped.
-3. **the fixpoint and the semantic residue.**  `XAll`/`WfAll`
+2. **the fixpoint and the semantic residue.**  `XAll`/`WfAll`
    (`OffZeroAccFixpointSpecs`) are the templates for the loop over rounds; the residue that remains
    is the `hws`-shaped statement about the states a round *creates*, i.e. `pw` covers
    `AllowedRound`'s states (and, one level down, that a term's input state is a write of some
    product — the piece of §36c coherence that `WritesCovered` does not supply, since it constrains
    output states only).
+
+(The range loop that used to head this list — a `next`-equation for a *signed* `RangeInclusive`,
+which the tree did not have — is `RangeI64Specs`, and the seed is §9.)
 -/
 import AutomataBuilder.TapeOverlapsTripleSourceLoopSpecs
 import AutomataBuilder.TapeOverlapsTripleSourceRoundSpecs
 import AutomataBuilder.OverlapKeyLoopSpecs
+import AutomataBuilder.RangeI64Specs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -82,6 +82,9 @@ open AutomataBuilder.TapeOverlapsTripleRoundSpecs (termState)
 open AutomataBuilder.TapeOverlapsTripleLoopSpecs
   (snapshot_collect closure1_call_mut body_parts)
 open AutomataBuilder.OverlapKeyLoopSpecs (hasTapeMutualExclusion_ok)
+open AutomataBuilder.RangeI64Specs
+  (OffsetsLeft offsetsLeft_some offsetsLeft_last
+   next_I64_none next_I64_some next_I64_last)
 
 namespace AutomataBuilder.OverlapKeySourceSpecs
 
@@ -1030,6 +1033,136 @@ theorem keysCovered_of_declareInitialLoop0Loop0 (pw : PWMap) (tns : List Std.U16
   intro s hs
   rcases declareInitialLoop0Loop0_keyMem tns l iter hiter hzl seed overlaps overlap_states tape_nos
     offset hos hts h s hs with h' | h'
+  · exact hin s h'
+  · exact keysCovered_voidIn hv h'
+
+/-! ## §9 The offset loop: `declare_initial_group_overlaps`
+
+The seed's outer loop iterates a `RangeInclusive<I64>`.  §1–§8 stopped at the per-offset statement
+because the tree had no `next`-equation for a *signed* range; `RangeI64Specs` supplies the three
+cases of `next` and the measure `OffsetsLeft` (the number of offsets still to come), and the loop is
+then an induction on that measure:
+
+    next = none                     ⇒ the loop answers `to`, so the keys are the input's
+    start < end   (yields start)    ⇒ the body is §8.4's per-offset statement, and `OffsetsLeft`
+                                      decreases (`offsetsLeft_some`)
+    start = end   (yields start)    ⇒ the same, with `offsetsLeft_last`
+
+`declareInitial_keyMem` then peels the function's three binds (`CloneVec.clone` — the identity on
+`U16`, `RangeInclusive::new`, the loop) and `keysCovered_of_declareInitial` is the seed's `hkeys`
+given "`pw` covers `(t, VOID_STATE)` for every tape of the builder". -/
+
+/-- **`declare_initial_group_overlaps_loop0`**: every key the offset loop declares is the input's or
+a void state. -/
+theorem declareInitialLoop0_keyMem (tns : List Std.U16) :
+    ∀ (n : Nat) (iter : core.ops.range.RangeInclusive Std.I64) (seed overlaps : TO)
+      (overlap_states : alloc.collections.btree.set.BTreeSet MTState alloc.alloc.Global)
+      (tape_nos : alloc.vec.Vec Std.U16),
+      OffsetsLeft iter = n →
+      (∀ z ∈ overlap_states.elems, VoidIn tns z) →
+      (∀ t ∈ tape_nos.val, t ∈ tns) →
+      automata.multi_tape_builder.MultiTapeBuilder.declare_initial_group_overlaps_loop0
+          iter seed overlap_states tape_nos = Result.ok overlaps →
+      ∀ s, KeyMem overlaps s → KeyMem seed s ∨ VoidIn tns s := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    intro iter seed overlaps os tn hk hos hts h s hs
+    by_cases hcond : iter.exhausted = true ∨ iter.«end».val < iter.start.val
+    · rw [automata.multi_tape_builder.MultiTapeBuilder.declare_initial_group_overlaps_loop0.eq_1,
+        next_I64_none iter hcond, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+      simp only [] at h
+      have hoi : seed = overlaps := Result.ok_injective h
+      rw [← hoi] at hs
+      exact Or.inl hs
+    · by_cases hlt : iter.start.val < iter.«end».val
+      · obtain ⟨z, hzval, hnext⟩ := next_I64_some iter hcond hlt
+        rw [automata.multi_tape_builder.MultiTapeBuilder.declare_initial_group_overlaps_loop0.eq_1,
+          hnext, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+        simp only [] at h
+        obtain ⟨iter2, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+        obtain ⟨to1, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+        have hiter2 : iter2.elems = os.elems := by
+          have h' : iter2 = ({ elems := os.elems } :
+              alloc.collections.btree.set.Iter MTState) := (Result.ok_injective h1).symm
+          rw [h']
+        have hloop0 : ∀ s, KeyMem to1 s → KeyMem seed s ∨ VoidIn tns s :=
+          declareInitialLoop0Loop0_keyMem tns os.elems iter2 hiter2 hos seed to1 os tn
+            iter.start hos hts h3
+        have hdec : OffsetsLeft ⟨z, iter.«end», false⟩ < n := by
+          rw [← hk]
+          exact offsetsLeft_some iter z hzval hcond hlt
+        rcases ih (OffsetsLeft ⟨z, iter.«end», false⟩) hdec ⟨z, iter.«end», false⟩ to1 overlaps
+          os tn rfl hos hts h4 s hs with h' | h'
+        · exact hloop0 s h'
+        · exact Or.inr h'
+      · rw [automata.multi_tape_builder.MultiTapeBuilder.declare_initial_group_overlaps_loop0.eq_1,
+          next_I64_last iter hcond hlt, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+        simp only [] at h
+        obtain ⟨iter2, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+        obtain ⟨to1, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+        have hiter2 : iter2.elems = os.elems := by
+          have h' : iter2 = ({ elems := os.elems } :
+              alloc.collections.btree.set.Iter MTState) := (Result.ok_injective h1).symm
+          rw [h']
+        have hloop0 : ∀ s, KeyMem to1 s → KeyMem seed s ∨ VoidIn tns s :=
+          declareInitialLoop0Loop0_keyMem tns os.elems iter2 hiter2 hos seed to1 os tn
+            iter.start hos hts h3
+        have hdec : OffsetsLeft ⟨iter.start, iter.«end», true⟩ < n := by
+          rw [← hk]
+          exact offsetsLeft_last iter hcond hlt
+        rcases ih (OffsetsLeft ⟨iter.start, iter.«end», true⟩) hdec ⟨iter.start, iter.«end», true⟩
+          to1 overlaps os tn rfl hos hts h4 s hs with h' | h'
+        · exact hloop0 s h'
+        · exact Or.inr h'
+
+/-- **`declare_initial_group_overlaps`**: the seed relation's keys are the builder's initial
+relation's keys or void states. -/
+theorem declareInitial_keyMem {tns : List Std.U16}
+    (self self1 : automata.multi_tape_builder.MultiTapeBuilder)
+    (overlap_states : alloc.collections.btree.set.BTreeSet MTState alloc.alloc.Global)
+    (hts : ∀ t ∈ self.tape_nos.val, t ∈ tns)
+    (hos : ∀ z ∈ overlap_states.elems, VoidIn tns z)
+    (h : automata.multi_tape_builder.MultiTapeBuilder.declare_initial_group_overlaps
+        self overlap_states = Result.ok self1) :
+    ∀ s, KeyMem self1.initial_overlaps s → KeyMem self.initial_overlaps s ∨ VoidIn tns s := by
+  intro s hs
+  unfold automata.multi_tape_builder.MultiTapeBuilder.declare_initial_group_overlaps at h
+  obtain ⟨tn', h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+  obtain ⟨iter, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+  obtain ⟨to', h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+  have htn : tn' = self.tape_nos := by
+    have hc : alloc.vec.CloneVec.clone core.clone.CloneU16 self.tape_nos
+        = Result.ok self.tape_nos :=
+      AutomataBuilder.CloneSpecs.vec_clone_id _ (fun x => by
+        simp [core.clone.CloneU16, core.clone.impls.CloneU16.clone, liftFun1]) _
+    rw [hc] at h1
+    exact (Result.ok_injective h1).symm
+  have hiter : iter = ⟨self.leftmost_extent, self.rightmost_extent, false⟩ := by
+    have hn : core.ops.range.RangeInclusive.new self.leftmost_extent self.rightmost_extent
+        = Result.ok ⟨self.leftmost_extent, self.rightmost_extent, false⟩ := rfl
+    rw [hn] at h3
+    exact (Result.ok_injective h3).symm
+  have hself1 : self1 = { self with initial_overlaps := to' } := (Result.ok_injective h6).symm
+  rw [hself1] at hs
+  exact declareInitialLoop0_keyMem tns (OffsetsLeft iter) iter self.initial_overlaps to'
+    overlap_states tn' rfl hos (by rw [htn]; exact hts) h5 s hs
+
+/-- **The seed's keys are covered**: `KeysCovered` travels across `declare_initial_group_overlaps`
+once `pw` covers the builder's void states. -/
+theorem keysCovered_of_declareInitial (pw : AutomataBuilder.OverlapKeySourceSpecs.PWMap)
+    {tns : List Std.U16}
+    (hv : ∀ t ∈ tns, lookupBy eqU16 t pw.entries = some automata.rule_generator.VOID_STATE)
+    (self self1 : automata.multi_tape_builder.MultiTapeBuilder)
+    (overlap_states : alloc.collections.btree.set.BTreeSet MTState alloc.alloc.Global)
+    (hts : ∀ t ∈ self.tape_nos.val, t ∈ tns)
+    (hos : ∀ z ∈ overlap_states.elems, VoidIn tns z)
+    (h : automata.multi_tape_builder.MultiTapeBuilder.declare_initial_group_overlaps
+        self overlap_states = Result.ok self1)
+    (hin : KeysCovered pw self.initial_overlaps) :
+    KeysCovered pw self1.initial_overlaps := by
+  intro s hs
+  rcases declareInitial_keyMem self self1 overlap_states hts hos h s hs with h' | h'
   · exact hin s h'
   · exact keysCovered_voidIn hv h'
 
