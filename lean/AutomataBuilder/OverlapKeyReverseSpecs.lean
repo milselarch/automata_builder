@@ -49,15 +49,20 @@ the products write, so `Mentioned`-coverage is what `hws` (`WritesCovered pw sem
 about.  The reverse chain therefore needs no semantic hypothesis beyond `hws` — but it needs `hws`
 **at every round's relation**, not only at the end.
 
-**What is not here yet** (the next session's list, in the order it blocks):
+**The rest of the chain lives in the two sibling modules.**
 
-1. **`TapeOverlaps::merge`**, whose keys are the sources/targets of its inputs' mutex-free triples
-   (`OverlapKeyFSMSpecs.tapeOverlaps_merge_key` is the survival half); the inclusion is
-   `mergeLoop`-shaped and has to land in `Mentioned`.
-2. The round's composition (`transition_overlaps` = `loop0` (insertions, §6 of
-   `OverlapKeySourceSpecs`) then `loop1` (§1) then `apply_whitelist` (§4/§5, `Mentioned` form)) into
-   one statement, and the fixpoint over rounds (`OffZeroAccFixpointSpecs.{XAll, WfAll}` are the
-   template).
+* `OverlapMergeReverseSpecs` — `TapeOverlaps::merge` backwards (`keyMem_merge_rev`: a key of a
+  union is a key *or a raw row member* of one of the merged relations, `RawMember`/`MentionedList`
+  here; and `keysCovered_merge`).  Merge is where the **raw** form of a row member is what is
+  available — the loops walk the raw entry lists — and the raw form is also what a coverage
+  hypothesis at the fixpoint is stated over, so no nodup bridge is needed anywhere in the chain.
+* `OverlapRoundReverseSpecs` — the round `transition_overlaps` backwards
+  (`mentioned_transitionOverlaps_rev`: old mention, or `AllowedRound`, or a disappeared state) and
+  its induced step for the fixpoint (`MentionedCovered`/`mentionedCovered_round_rev`).
+
+What is *not* here: the fixpoint over rounds itself (`compile_tapes`' loop over
+`transition_overlaps`, `OffZeroAccFixpointSpecs.{XAll, WfAll}` are the template), and the insert's
+reachability residue (s100 finding 4, `sat g g = .Ok true` per group path).
 -/
 import AutomataBuilder.TapeOverlapsSetNodupSpecs
 import AutomataBuilder.OverlapKeyRoundSpecs
