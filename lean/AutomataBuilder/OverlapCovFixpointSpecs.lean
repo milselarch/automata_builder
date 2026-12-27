@@ -1,12 +1,12 @@
 /-
 The `hkeys` fixpoint: **row coverage carried through the FSM's rounds**.
 
-`OverlapRoundReverseSpecs.mentionedCovered_round_rev` is the round's induced step (input relation +
-the round's `AllowedRound` set + its `disappeared_states` covered ⟹ everything the result
-*mentions* is covered).  This module runs that over `build_overlaps_fsm_loop`, in exactly the shape
-`OffZeroAccFixpointSpecs`' `XAll`/`InvXW` fixpoint has, and then projects the result onto the
-relation `compile_tapes` hands to the combo builder (`TapeOverlapsFSM.merge` then
-`create_whitelist_for_offset … 0`).
+`OverlapRoundReverseSpecs.mentioned_transitionOverlaps_rev` is the round's reverse (a state the
+result *mentions* is mentioned by the input, or is `AllowedRound`, or is a disappeared state).
+This module turns it into a *step* (`covR_round`, §2), runs the step over
+`build_overlaps_fsm_loop` in exactly the shape `OffZeroAccFixpointSpecs`' `XAll`/`InvXW` fixpoint
+has, and projects the result onto the relation `compile_tapes` hands to the combo builder
+(`TapeOverlapsFSM.merge` then `create_whitelist_for_offset … 0`).
 
 The invariant is stated in the **`KeyMem ∨ RawMember` form** (`CovR`, `OverlapKeyReverseSpecs`'
 `MentionedList`), not in the triple form: that is what `TapeOverlaps::merge`'s reverse consumes
@@ -23,7 +23,7 @@ relations), so the merge step closes without ever converting a raw row member in
 | `fsm_merge_content` / `keysCovered_fsm_merge` (§5) | the merge: `TapeOverlapsFSM::merge` is `TapeOverlaps::merge` over the states' relations, so `KeysCovered` transports from the list to the merge (`OverlapMergeReverseSpecs.keysCovered_merge`) |
 | `keysCovered_create_whitelist_for_offset` (§5) | and through the final projection (`OverlapWhitelistReverseSpecs`) |
 | **`keysCovered_of_build_overlaps_fsm`** (§6) | **the headline**: `KeysCovered pw (the relation compile_tapes uses)`, i.e. `hkeys` (`SameWritesEndpointCombosSpecs`) |
-| `entriesCovered_of_keysCovered` (§6) | the same in the `∀ e ∈ overlaps.overlaps.entries, Covered pw …` shape `hkeys` is written in |
+| `entriesCovered_of_keysCovered` / **`hkeys_of_build_overlaps_fsm`** (§6) | the same in the `∀ e ∈ overlaps.overlaps.entries, Covered pw …` shape `hkeys` is written in |
 
 Three remarks:
 
