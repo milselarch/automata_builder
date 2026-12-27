@@ -507,6 +507,36 @@ def Mentioned (r : TO) (s : MTState) : Prop :=
 theorem mentioned_of_keyMem {r : TO} {s : MTState} (h : KeyMem r s) : Mentioned r s :=
   Or.inl h
 
+/-- The **raw (list) form** of a row member: `s` occurs in the inner set of some offset of some
+row of the relation.  This is the form the *merge* loops consume — they walk the raw entry lists
+of the relations they union, so the only thing they can prove about the states they insert is this
+`∃ p ∈ entries, ∃ q ∈ p.2.entries` — and it needs no lookup at all.  `Mentioned`'s row-member
+disjunct (a triple target) implies it (`rawMember_of_triple`); the converse needs the key and
+offset distinctness that `Wf` carries. -/
+def RawMember (r : TO) (s : MTState) : Prop :=
+  ∃ p ∈ r.overlaps.entries, ∃ q ∈ p.2.entries, s ∈ q.2.elems
+
+/-- A triple's target is a raw row member. -/
+theorem rawMember_of_triple {r : TO} {s0 x : MTState} {o : Std.I64} (h : Triple r s0 x o) :
+    RawMember r x := by
+  obtain ⟨om, ts, hom, hts, hx⟩ := h
+  obtain ⟨p, hp, hpv⟩ :=
+    AutomataBuilder.TapeOverlapsSetNodupSpecs.lookupBy_exists_mem
+      AutomataBuilder.KeyEqSpecs.mtStateBEq s0 r.overlaps.entries om hom
+  obtain ⟨q, hq, hqv⟩ :=
+    AutomataBuilder.TapeOverlapsSetNodupSpecs.lookupBy_exists_mem
+      AutomataBuilder.MapSpecs.eqI64 o om.entries ts hts
+  exact ⟨p, hp, q, by rw [hpv]; exact hq, by rw [hqv]; exact hx⟩
+
+/-- A mentioned state is a key or a raw row member.  (The *converse* implication is the one that
+needs `Wf`: a raw member is a triple target only if the lookups cannot land on an earlier entry
+of the same key.) -/
+theorem mentionedList_of_mentioned {r : TO} {s : MTState} (h : Mentioned r s) :
+    KeyMem r s ∨ RawMember r s := by
+  rcases h with hk | ⟨s0, o, ht⟩
+  · exact Or.inl hk
+  · exact Or.inr (rawMember_of_triple ht)
+
 /-- A triple's target is mentioned. -/
 theorem mentioned_of_triple {r : TO} {s0 s : MTState} {o : Std.I64} (h : Triple r s0 s o) :
     Mentioned r s :=
