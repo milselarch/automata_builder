@@ -16,6 +16,7 @@ needs the direction the tree had never stated: the *output*'s keys are among the
 | `keyMem_removeOverlapsFor_rev` (§2) | `remove_overlaps_for`, backwards: the only states it can add are its two endpoints |
 | (*finding*) `Mentioned` | the invariant the `apply_whitelist` half needs is "a key **or** a row member" — see below |
 | `keyMem_applyWhitelistLoop0Loop0Loop0_rev` (§3) | the innermost loop of `apply_whitelist`: output keys are input keys, the source state, or one of the walked target states |
+| `touch_set_mentioned` (§4) | **`touch` hands out a set `self` already had**: every member of the returned set is `Mentioned` by `self` (so the walked targets are `Mentioned`) |
 
 This is the dual of `OverlapKeyRoundSpecs.keyMem_{deleteState_of_ne,transitionLoop1}`, and it is
 cheaper than the survival direction: `KeyMem` is membership in the key list
@@ -540,5 +541,52 @@ theorem keyMem_applyWhitelistLoop0Loop0Loop0_rev :
           · exact Or.inr (Or.inr (h''.symm ▸ List.mem_cons_self))
         · exact Or.inr (Or.inl h')
         · exact Or.inr (Or.inr (List.mem_cons_of_mem _ h'))
+
+/-! ## §4 The leaf the offset loop needs: `touch`'s handed-out set is a row of the input -/
+
+/-- **`touch` hands out a set that `self` already had**: the set it returns is `self`'s row for that
+state at that offset (`∅` when either the state or the offset is absent).  Hence every member of it
+is `Mentioned` by `self` — which is what `apply_whitelist`'s offset loop consumes. -/
+theorem touch_set_mentioned (self : TO) (st : MTState) (off : Std.I64)
+    (bs : MTSSet) (tb : MTSSet → TO)
+    (h : automata.tape_overlaps.TapeOverlaps.touch self st off = Result.ok (bs, tb)) :
+    ∀ s : MTState, s ∈ bs.elems → Mentioned self s := by
+  intro s hs
+  cases hk : AutomataBuilder.BTreeEntrySpecs.entryIndexBy
+      AutomataBuilder.KeyEqSpecs.mtStateBEq st self.overlaps.entries with
+  | none =>
+    rw [AutomataBuilder.TapeOverlapsSpecs.tapeOverlaps_touch_absent self st off hk] at h
+    obtain ⟨hbs, -⟩ := Prod.mk.injEq .. |>.mp (Result.ok_injective h)
+    have hnil : bs.elems = [] := by rw [← hbs]; rfl
+    rw [hnil] at hs
+    cases hs
+  | some p =>
+    obtain ⟨bm, i⟩ := p
+    cases hk2 : AutomataBuilder.BTreeEntrySpecs.entryIndexBy
+        AutomataBuilder.MapSpecs.eqI64 off bm.entries with
+    | none =>
+      rw [AutomataBuilder.TapeOverlapsSpecs.tapeOverlaps_touch_new_offset self st off bm i hk
+        hk2] at h
+      obtain ⟨hbs, -⟩ := Prod.mk.injEq .. |>.mp (Result.ok_injective h)
+      have hnil : bs.elems = [] := by rw [← hbs]; rfl
+      rw [hnil] at hs
+      cases hs
+    | some q =>
+      obtain ⟨bs', j⟩ := q
+      rw [AutomataBuilder.TapeOverlapsSpecs.tapeOverlaps_touch_present self st off bm i bs' j hk
+        hk2] at h
+      obtain ⟨hbs, -⟩ := Prod.mk.injEq .. |>.mp (Result.ok_injective h)
+      obtain ⟨pre, post, hes, -, -⟩ :=
+        AutomataBuilder.WhitelistContentSpecs.entryIndexBy_some_decomp
+          AutomataBuilder.KeyEqSpecs.mtStateBEq AutomataBuilder.KeyEqSpecs.mtStateBEq_iff st hk
+      obtain ⟨pre2, post2, hes2, -, -⟩ :=
+        AutomataBuilder.WhitelistContentSpecs.entryIndexBy_some_decomp
+          AutomataBuilder.MapSpecs.eqI64 AutomataBuilder.TapeOverlapsTripleSpecs.eqI64_iff off hk2
+      refine Or.inr ⟨(st, bm), ?_, (off, bs'), ?_, ?_⟩
+      · rw [hes]; exact List.mem_append_right _ List.mem_cons_self
+      · rw [hes2]; exact List.mem_append_right _ List.mem_cons_self
+      · simp only []
+        rw [← hbs] at hs
+        exact hs
 
 end AutomataBuilder.OverlapKeyReverseSpecs
