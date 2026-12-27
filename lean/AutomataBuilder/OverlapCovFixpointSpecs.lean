@@ -42,6 +42,17 @@ Three remarks:
   `pw`, so a caller whose rounds are at different write tables would restate `CovAll` with a
   state-indexed `pw`.  The chain does not care which: `keysCovered_merge` and the round's two
   reverses all take `pw` as a parameter.
+
+**Session 117 — where `RoundCov` now stands.**  `RoundCov`'s `AllowedRound` half is no longer one
+residue: `OverlapWrittenReverseSpecs` (`determine_state_written_keys`/`…_mem`) shows that the states
+`states_written` holds are (i) the *keys* `⟨tape_no, cell⟩` of the write tables the analysis'
+`ProductWritesMap` answers — a statement about the map, `MapAnswersCovered` — and (ii) *products*
+whose every term state the round's *input* relation mentions (`writtenMemberMentioned` +
+`OverlapSatisfiableSpecs`, no residue at all).  `OverlapRoundCovSplitSpecs.covR_round_map` is the
+round's step in that form: `CovR` + `Wf` + `MapAnswersCovered pw st.product_writes_map` in, `CovR`
+out, with `RoundDis` (the `disappeared_states` half, split out) and `RoundRaw`.  Consuming it here
+needs a third ladder component, `MapCovAll pw sts`, and its step across
+`create_optimizations`' `new_prod_to_state_map` — see that module's header.
 -/
 import AutomataBuilder.OverlapRoundReverseSpecs
 import AutomataBuilder.OverlapMergeReverseSpecs
