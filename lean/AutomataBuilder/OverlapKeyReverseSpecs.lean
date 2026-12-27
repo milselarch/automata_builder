@@ -15,6 +15,7 @@ needs the direction the tree had never stated: the *output*'s keys are among the
 | `keyMem_transitionLoop1_rev` (§1) | hence the disposal loop: every key of the output is an input key or a disappeared state |
 | `keyMem_removeOverlapsFor_rev` (§2) | `remove_overlaps_for`, backwards: the only states it can add are its two endpoints |
 | (*finding*) `Mentioned` | the invariant the `apply_whitelist` half needs is "a key **or** a row member" — see below |
+| `keyMem_applyWhitelistLoop0Loop0Loop0_rev` (§3) | the innermost loop of `apply_whitelist`: output keys are input keys, the source state, or one of the walked target states |
 
 This is the dual of `OverlapKeyRoundSpecs.keyMem_{deleteState_of_ne,transitionLoop1}`, and it is
 cheaper than the survival direction: `KeyMem` is membership in the key list
@@ -40,7 +41,8 @@ about.  The reverse chain therefore needs no semantic hypothesis beyond `hws` �
 
 **What is not here yet** (the next session's list, in the order it blocks):
 
-1. **`apply_whitelist`**, in the `Mentioned` form.  Its three nested loops need, in addition:
+1. **`apply_whitelist`**, in the `Mentioned` form.  The innermost loop is
+   `keyMem_applyWhitelistLoop0Loop0Loop0_rev` (§3); the two outer ones need, in addition:
    the iterated target states of `_loop0_loop0` are the members of `touch`'s returned set `bs`, so
    one wants `∀ s ∈ bs.elems, Mentioned self s` (a `touch`-membership lemma: `bs` is `self`'s row
    at `offset`, or `∅` when the offset is absent); and `_loop0` iterates the relation's own **keys**
@@ -65,6 +67,7 @@ open AutomataBuilder.MapSpecs
 open AutomataBuilder.BTreeEntrySpecs
 open AutomataBuilder.WhitelistContentSpecs (KeyMem KeysMem keysOf keysMem_iff_mem)
 open AutomataBuilder.OverlapKeyRoundSpecs (removeEntries_lookup)
+open AutomataBuilder.GetStatesForTapeSpecs (vecIter_next_nil vecIter_next_cons)
 
 namespace AutomataBuilder.OverlapKeyReverseSpecs
 
@@ -73,6 +76,8 @@ abbrev OffMap := alloc.collections.btree.map.BTreeMap Std.I64
   AutomataBuilder.BuildRemapStatePathsSpecs.MTSSet alloc.alloc.Global
 abbrev MTState := automata.terms_multitape.MultiTapeState
 abbrev MTSSet := AutomataBuilder.BuildRemapStatePathsSpecs.MTSSet
+abbrev IVState := alloc.vec.into_iter.IntoIter MTState
+abbrev U16Set := alloc.collections.btree.set.BTreeSet Std.U16 alloc.alloc.Global
 
 /-! ## §1 The removals -/
 
@@ -449,5 +454,91 @@ theorem keyMem_removeOverlapsFor_rev (self : TO) (src tgt : MTState) (offset : S
       · exact Or.inr (Or.inr h'')
     · exact Or.inr (Or.inl h')
 
+/-! ## §3 The invariant `apply_whitelist` needs: keys **or** row members -/
+
+/-- A state is **mentioned** by a relation when it is a key, or a member of one of the relation's
+rows.  This is the invariant that travels backwards through `apply_whitelist`: its
+`remove_overlaps_for src tgt off` calls have `tgt` ranging over *row members* of `src`, and the
+`touch_state` they start with makes such a `tgt` a new key.  Row members are exactly the targets of
+the relation's triples, i.e. the states the products write, so `Mentioned`-coverage is what
+`WritesCovered`/`hws` provides. -/
+def Mentioned (r : TO) (s : MTState) : Prop :=
+  KeyMem r s ∨ ∃ p ∈ r.overlaps.entries, ∃ q ∈ p.2.entries, s ∈ q.2.elems
+
+/-- A key is mentioned. -/
+theorem mentioned_of_keyMem {r : TO} {s : MTState} (h : KeyMem r s) : Mentioned r s :=
+  Or.inl h
+
+/-- **`apply_whitelist`'s innermost loop, backwards**: the keys of the output are keys of the input,
+or its source state, or one of the target states it walked. -/
+theorem keyMem_applyWhitelistLoop0Loop0Loop0_rev :
+    ∀ (l : List MTState), ∀ (iter : IVState), iter.val = l →
+      ∀ (self : TO) (verbose : Bool) (source_state : MTState) (wos : MTSSet)
+        (offset : Std.I64) (wot : U16Set) (r : TO),
+      automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0_loop0_loop0 iter self verbose
+          source_state wos offset wot = Result.ok r →
+      ∀ s : MTState, KeyMem r s → KeyMem self s ∨ s = source_state ∨ s ∈ l := by
+  intro l
+  induction l with
+  | nil =>
+    intro iter hiter self verbose source_state wos offset wot r h s hs
+    rw [automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0_loop0_loop0.eq_1,
+      vecIter_next_nil iter hiter, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    have hoi : self = r := Result.ok_injective h
+    rw [← hoi] at hs
+    exact Or.inl hs
+  | cons x tl ih =>
+    intro iter hiter self verbose source_state wos offset wot r h s hs
+    obtain ⟨it1, hnext, hval⟩ := vecIter_next_cons iter x tl hiter
+    rw [automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0_loop0_loop0.eq_1, hnext,
+      Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain ⟨b, hb, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+    cases b with
+    | true =>
+      rcases ih it1 hval self verbose source_state wos offset wot r h2 s hs with h' | h' | h'
+      · exact Or.inl h'
+      · exact Or.inr (Or.inl h')
+      · exact Or.inr (Or.inr (List.mem_cons_of_mem _ h'))
+    | false =>
+      obtain ⟨b1, hb1, h3⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+      cases b1 with
+      | false =>
+        rcases ih it1 hval self verbose source_state wos offset wot r h3 s hs with h' | h' | h'
+        · exact Or.inl h'
+        · exact Or.inr (Or.inl h')
+        · exact Or.inr (Or.inr (List.mem_cons_of_mem _ h'))
+      | true =>
+        -- the verbose print, then the removal
+        obtain ⟨it2, h4, h5⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h3
+        have hiter2 : it2.val = tl := by
+          by_cases hvb : verbose
+          · rw [if_pos hvb] at h4
+            obtain ⟨a, h6, h7⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+            obtain ⟨a1, h8, h9⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h7
+            obtain ⟨a2, h10, h11⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h9
+            obtain ⟨a3, h12, h13⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h11
+            obtain ⟨u, h14, h15⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h13
+            have : it1 = it2 := Result.ok_injective h15
+            rw [← this]
+            exact hval
+          · rw [if_neg hvb] at h4
+            have : it1 = it2 := Result.ok_injective h4
+            rw [← this]
+            exact hval
+        obtain ⟨brm, self1, h5', h6⟩ :=
+          AutomataBuilder.OverlapKeySpecs.bind_uncurry_eq_ok
+            (k := fun (_ : Bool) (self1 : TO) =>
+              automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0_loop0_loop0 it2 self1
+                verbose source_state wos offset wot) h5
+        rcases ih it2 hiter2 self1 verbose source_state wos offset wot r h6 s hs with h' | h' | h'
+        · rcases keyMem_removeOverlapsFor_rev self source_state x offset (brm, self1) h5' s h' with
+            h'' | h'' | h''
+          · exact Or.inl h''
+          · exact Or.inr (Or.inl h'')
+          · exact Or.inr (Or.inr (h''.symm ▸ List.mem_cons_self))
+        · exact Or.inr (Or.inl h')
+        · exact Or.inr (Or.inr (List.mem_cons_of_mem _ h'))
 
 end AutomataBuilder.OverlapKeyReverseSpecs
