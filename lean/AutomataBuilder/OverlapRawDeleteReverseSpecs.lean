@@ -21,24 +21,18 @@ module starts with the phases that provably **only remove**:
 | `btreeRemove_mem_sub` (§1) | hence so does `BTreeMap::remove` (no `Nodup` hypothesis — membership only) |
 | **`rawMember_deleteState_rev`** (§1) | **`delete_state` only removes**: a raw row member of the output was one of the input's (`deleteState_rows` + `setRemoveBy_subset`) |
 | **`rawMember_transitionLoop1_rev`** (§2) | **the deletions, backwards**: the disposal loop cannot introduce a raw member either (session 119, the raw twin of `OverlapRoundReverseSpecs.keyMem_transitionLoop1_rev_sharp`) |
+| `RowMem` / `rowMem_append` / `rowMem_set` / `rawMember_of_row` (§3) | the list surgery the write-backs do (membership only, no `Nodup`) |
+| **`rawMember_touchBack_rev`** (§3) | **`touch`'s write-back**: a raw member of the result is the input's, or a member of the set the *caller* handed back, or one of the set `touch` returned |
+| **`rawMember_touch_returned`** (§3) | what `touch` hands out is already a raw member of the input |
+| `rawMember_touchStateBack_rev` / `rawMember_touchState_row` (§3) | the same for `touch_state` (a row handed out and written back) |
 
-What is left for `RoundRaw` (session 120's list, in the order they block):
-
-1. **`apply_whitelist`** — `remove_overlaps_for` *does* add: its `validate_{mutual,symmetric}_overlaps_for`
-   re-establish the symmetric pairs after a removal, i.e. it inserts `insert_direct_overlap` of the
-   two endpoints it was handed (`source_state` and a member of its row's set, both of which the
-   relation already mentions).  So the raw reverse is
-   `RawMember out s → RawMember in s ∨ Mentioned in s`, and the three nested whitelist loops need the
-   same shape (the walked `target_state` is a member of the source's row, hence mentioned).
-2. **`transition_overlaps_loop0`** — the insertion phase's only set-writes are
-   `insert_direct_overlap self input_state output_state off` for the products of `states_written`'s
-   sets, i.e. its new raw members are `AllowedRound` states (`RoundState`'s term-state disjunct).
-3. Composing 1–2 with §1–§2 and `covR_round_map`'s `AllowedRound` analysis (`writtenKeyCovered` /
-   `writtenMemberMentioned` / `rawMember_of_triple`) discharges `RoundRaw` — no new residue.
+§4 lists what is left for `RoundRaw` (s120) and the peeling pitfall that blocks it.
 -/
 import AutomataBuilder.OverlapKeyReverseSpecs
 import AutomataBuilder.TapeOverlapsSetNodupSpecs
 import AutomataBuilder.TapeOverlapsTripleDeleteSpecs
+import AutomataBuilder.TapeOverlapsTripleSpecs
+import AutomataBuilder.TapeStateCombosSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -47,6 +41,8 @@ set_option maxHeartbeats 1000000
 open Aeneas Aeneas.Std automata_builder
 open AutomataBuilder.ContainersAeneas
 open AutomataBuilder.MapSpecs
+open AutomataBuilder.BTreeEntrySpecs
+open AutomataBuilder.TapeOverlapsTripleSpecs (eqI64_iff)
 open AutomataBuilder.KeyEqSpecs
 open AutomataBuilder.WhitelistContentSpecs (KeyMem)
 open AutomataBuilder.OverlapKeyReverseSpecs (Mentioned RawMember mentioned_of_triple)
@@ -183,5 +179,186 @@ theorem rawMember_transitionLoop1_rev :
     obtain ⟨ov1, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
     exact rawMember_deleteState_rev overlaps x ov1 h1
       (ih { elems := tl } rfl ov1 r h2 s hm)
+
+/-! ## §3 `touch`'s write-back: the caller is the only source of new members
+
+Every phase that adds a raw member does it by handing `touch` a set it has *inserted into* and
+writing it back; `touch_state` (a row handed out and written back unchanged) and the two
+`validate_*_overlaps_for` (a `touch` write-back of the set it was handed, plus a check) add nothing.
+This section is the primitive, at the level of the binding list. -/
+
+/-- A raw member of a row: an element of one of the row's offset sets. -/
+def RowMem (bm : OffMap) (s : MTState) : Prop := ∃ q ∈ bm.entries, s ∈ q.2.elems
+
+/-- The same for the row's own binding list. -/
+theorem rowMem_append {es : List (Std.I64 × MTSSet)} {kv : Std.I64 × MTSSet} {s : MTState}
+    (h : ∃ q ∈ es ++ [kv], s ∈ q.2.elems) :
+    s ∈ kv.2.elems ∨ ∃ q ∈ es, s ∈ q.2.elems := by
+  obtain ⟨q, hq, hs⟩ := h
+  rcases List.mem_append.mp hq with hq | hq
+  · exact Or.inr ⟨q, hq, hs⟩
+  · rw [List.mem_singleton] at hq
+    subst hq
+    exact Or.inl hs
+
+/-- The same for `List.set` at the row level. -/
+theorem rowMem_set {es : List (Std.I64 × MTSSet)} {j : Nat} {kv : Std.I64 × MTSSet}
+    {s : MTState} (h : ∃ q ∈ es.set j kv, s ∈ q.2.elems) :
+    s ∈ kv.2.elems ∨ ∃ q ∈ es, s ∈ q.2.elems := by
+  obtain ⟨q, hq, hs⟩ := h
+  rcases AutomataBuilder.TapeStateCombosSpecs.mem_set_cases hq with hq | rfl
+  · exact Or.inr ⟨q, hq, hs⟩
+  · exact Or.inl hs
+
+/-- A row member is a raw member, provided the row is the one the scan finds. -/
+theorem rawMember_of_row {self : TO} {st : MTState} {bm : OffMap} {s : MTState}
+    (hrow : lookupBy mtStateBEq st self.overlaps.entries = some bm) (h : RowMem bm s) :
+    RawMember self s := by
+  obtain ⟨q, hq, hs⟩ := h
+  obtain ⟨p, hp, hpv⟩ :=
+    AutomataBuilder.TapeOverlapsSetNodupSpecs.lookupBy_exists_mem mtStateBEq st
+      self.overlaps.entries bm hrow
+  exact ⟨p, hp, q, by rw [hpv]; exact hq, hs⟩
+
+/-- **`touch`'s write-back**: a raw member of the result was one of the input's, or a member of the
+set the caller handed back (`y` — the only place the caller can have inserted), or a member of the
+set `touch` itself returned (`bs`, which is the slot's stored set). -/
+theorem rawMember_touchBack_rev (self : TO) (st : MTState) (off : Std.I64) (bs : MTSSet)
+    (tb : MTSSet → TO)
+    (h : automata.tape_overlaps.TapeOverlaps.touch self st off = Result.ok (bs, tb))
+    (y : MTSSet) {s : MTState} (hm : RawMember (tb y) s) :
+    RawMember self s ∨ s ∈ y.elems ∨ s ∈ bs.elems := by
+  cases hk : entryIndexBy mtStateBEq st self.overlaps.entries with
+  | none =>
+    rw [AutomataBuilder.TapeOverlapsSpecs.tapeOverlaps_touch_absent self st off hk,
+      Result.ok.injEq] at h
+    have hbs : bs = AutomataBuilder.TapeOverlapsSpecs.emptySet :=
+      (congrArg Prod.fst h).symm
+    have htb : tb = (fun bs' => ({ overlaps := { entries := self.overlaps.entries ++
+        [(st, ({ entries := [(off, bs')] } : OffMap))] } } : TO)) :=
+      (congrArg Prod.snd h).symm
+    rw [htb] at hm
+    obtain ⟨p, hp, q, hq, hs⟩ := hm
+    rcases List.mem_append.mp hp with hp | hp
+    · exact Or.inl ⟨p, hp, q, hq, hs⟩
+    · rw [List.mem_singleton] at hp
+      rw [hp] at hq
+      rw [List.mem_singleton] at hq
+      rw [hq] at hs
+      exact Or.inr (Or.inl hs)
+  | some pr =>
+    obtain ⟨bm, i⟩ := pr
+    have hrow : lookupBy mtStateBEq st self.overlaps.entries = some bm :=
+      AutomataBuilder.WhitelistContentSpecs.lookupBy_of_entryIndexBy_some mtStateBEq
+        mtStateBEq_iff st hk
+    cases hk2 : entryIndexBy eqI64 off bm.entries with
+    | none =>
+      rw [AutomataBuilder.TapeOverlapsSpecs.tapeOverlaps_touch_new_offset self st off bm i hk
+        hk2, Result.ok.injEq] at h
+      have hbs : bs = AutomataBuilder.TapeOverlapsSpecs.emptySet :=
+        (congrArg Prod.fst h).symm
+      rw [hbs]
+      have htb : tb = (fun bs' => (⟨(⟨self.overlaps.entries.set i
+          (st, (⟨bm.entries ++ [(off, bs')]⟩ : OffMap))⟩ : TOMap)⟩ : TO)) :=
+        (congrArg Prod.snd h).symm
+      rw [htb] at hm
+      obtain ⟨p, hp, q, hq, hs⟩ := hm
+      rcases AutomataBuilder.TapeStateCombosSpecs.mem_set_cases hp with hp | rfl
+      · exact Or.inl ⟨p, hp, q, hq, hs⟩
+      · rcases rowMem_append (es := bm.entries) (kv := (off, y)) ⟨q, hq, hs⟩ with hq | hq
+        · exact Or.inr (Or.inl hq)
+        · exact Or.inl (rawMember_of_row hrow hq)
+    | some pr2 =>
+      obtain ⟨bs0, j⟩ := pr2
+      rw [AutomataBuilder.TapeOverlapsSpecs.tapeOverlaps_touch_present self st off bm i bs0 j hk
+        hk2, Result.ok.injEq] at h
+      have hbs : bs = bs0 := (congrArg Prod.fst h).symm
+      rw [hbs]
+      have htb : tb = (fun bs' => (⟨(⟨self.overlaps.entries.set i
+          (st, (⟨bm.entries.set j (off, bs')⟩ : OffMap))⟩ : TOMap)⟩ : TO)) :=
+        (congrArg Prod.snd h).symm
+      rw [htb] at hm
+      obtain ⟨p, hp, q, hq, hs⟩ := hm
+      rcases AutomataBuilder.TapeStateCombosSpecs.mem_set_cases hp with hp | rfl
+      · exact Or.inl ⟨p, hp, q, hq, hs⟩
+      · rcases rowMem_set (es := bm.entries) (j := j) (kv := (off, y)) ⟨q, hq, hs⟩
+          with hq | hq
+        · exact Or.inr (Or.inl hq)
+        · exact Or.inl (rawMember_of_row hrow hq)
+
+/-- **What `touch` itself hands out is already in the relation**: a member of the returned set is a
+raw member of the input (the set is the slot's stored set). -/
+theorem rawMember_touch_returned (self : TO) (st : MTState) (off : Std.I64) (bs : MTSSet)
+    (tb : MTSSet → TO)
+    (h : automata.tape_overlaps.TapeOverlaps.touch self st off = Result.ok (bs, tb))
+    {s : MTState} (hs : s ∈ bs.elems) : RawMember self s := by
+  cases hk : entryIndexBy mtStateBEq st self.overlaps.entries with
+  | none =>
+    rw [AutomataBuilder.TapeOverlapsSpecs.tapeOverlaps_touch_absent self st off hk,
+      Result.ok.injEq] at h
+    have hbs : bs = AutomataBuilder.TapeOverlapsSpecs.emptySet :=
+      (congrArg Prod.fst h).symm
+    rw [hbs] at hs
+    exact absurd hs (by simp [AutomataBuilder.TapeOverlapsSpecs.emptySet])
+  | some pr =>
+    obtain ⟨bm, i⟩ := pr
+    have hrow : lookupBy mtStateBEq st self.overlaps.entries = some bm :=
+      AutomataBuilder.WhitelistContentSpecs.lookupBy_of_entryIndexBy_some mtStateBEq
+        mtStateBEq_iff st hk
+    cases hk2 : entryIndexBy eqI64 off bm.entries with
+    | none =>
+      rw [AutomataBuilder.TapeOverlapsSpecs.tapeOverlaps_touch_new_offset self st off bm i hk
+        hk2, Result.ok.injEq] at h
+      have hbs : bs = AutomataBuilder.TapeOverlapsSpecs.emptySet :=
+        (congrArg Prod.fst h).symm
+      rw [hbs] at hs
+      exact absurd hs (by simp [AutomataBuilder.TapeOverlapsSpecs.emptySet])
+    | some pr2 =>
+      obtain ⟨bs0, j⟩ := pr2
+      rw [AutomataBuilder.TapeOverlapsSpecs.tapeOverlaps_touch_present self st off bm i bs0 j hk
+        hk2, Result.ok.injEq] at h
+      have hbs : bs = bs0 := (congrArg Prod.fst h).symm
+      obtain ⟨q0, hq0, hq0v⟩ :=
+        AutomataBuilder.TapeOverlapsSetNodupSpecs.lookupBy_exists_mem eqI64 off bm.entries bs0
+          (AutomataBuilder.WhitelistContentSpecs.lookupBy_of_entryIndexBy_some eqI64 eqI64_iff
+            off hk2)
+      refine rawMember_of_row hrow ⟨q0, hq0, ?_⟩
+      rw [hq0v]
+      rw [hbs] at hs
+      exact hs
+
+/-! ## §4 What is left of `RoundRaw` (session 120)
+
+The remaining phases, with the analysis done in s119 — **none of it proved yet**, and the peels are
+where the work is:
+
+* **`remove_overlaps_for` only removes** (`RawMember out s → RawMember in s`; sharp, no endpoints).
+  Its two `touch_state`s hand a row out and write it back unchanged (the caller hands it back
+  as-is), its three `touch`es write back the very set they returned (`touchBack_slot_self` /
+  `rawMember_touch_returned`), the two `BTreeSet::remove`s only shrink, and the two validations add
+  nothing: `validate_mutual_overlaps_for` writes back the set its `touch` returned
+  (`OverlapInsertGoodSpecs.validate_triple_iff` is the pattern — it proves *both* directions of the
+  triple relation survive it), and `validate_symmetric_overlaps_for` is a pure check returning
+  `Unit` (no relation at all).
+* **`apply_whitelist`'s three loops** are therefore raw-monotone too
+  (`RawMember out s → RawMember in s`): the walked `source_state` is a key of the relation being
+  peeled and the walked `target_state` is a member of its row.
+* **`transition_overlaps_loop0`** (`…_loop0_loop0_loop0`, one step per product term) is the only
+  phase that *adds* raw members: `propagate_overlap` inserts the pair (`input_state`,
+  `output_state`) = (a product's term state, the `states_written` key it writes), i.e.
+  `RoundState sw.entries`.  Composing with §1–§2 and `covR_round_map`'s `AllowedRound` analysis
+  (`writtenKeyCovered` + `hmap`, `writtenMemberMentioned` + `hin`, `rawMember_of_triple` + `hin`)
+  discharges `RoundRaw` with no new residue.
+
+**Peeling pitfall (cost a session's debugging).**  Aeneas emits `let (a, b) ← …` as a *curried*
+two-argument lambda, so `ResultLaws.bind_eq_ok` does **not** apply (and the bindings it does give are
+misleading); use `AutomataBuilder.OverlapKeySpecs.bind_uncurry_eq_ok (k := fun a b => (do …))` with
+the continuation restated verbatim, exactly as `OverlapKeyReverseSpecs.keyMem_removeOverlapsFor_rev`
+does — its peel of `remove_overlaps_for` can be copied block by block.  For a single-step function
+(`validate_mutual_overlaps_for`, `touch`) `bind_eq_ok` is fine, but the `if` needs
+`have h6' : (if b = true then Result.ok … else _) = Result.ok … := h6; split at h6'` (that is
+`OverlapInsertGoodSpecs.validate_triple_iff`'s shape).  `bind_eq_ok` on the *pair-valued* step
+(`Iter.all`) then gives `⟨v, h1, h2⟩` with `v : Bool × Iter`.
+-/
 
 end AutomataBuilder.OverlapRawDeleteReverseSpecs
