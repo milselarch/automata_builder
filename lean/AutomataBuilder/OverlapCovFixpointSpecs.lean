@@ -50,9 +50,12 @@ residue: `OverlapWrittenReverseSpecs` (`determine_state_written_keys`/`…_mem`)
 whose every term state the round's *input* relation mentions (`writtenMemberMentioned` +
 `OverlapSatisfiableSpecs`, no residue at all).  `OverlapRoundCovSplitSpecs.covR_round_map` is the
 round's step in that form: `CovR` + `Wf` + `MapAnswersCovered pw st.product_writes_map` in, `CovR`
-out, with `RoundDis` (the `disappeared_states` half, split out) and `RoundRaw`.  Consuming it here
-needs a third ladder component, `MapCovAll pw sts`, and its step across
-`create_optimizations`' `new_prod_to_state_map` — see that module's header.
+out, with `RoundRaw` (and, in session 117's form, the `disappeared_states` half `RoundDis` — which
+session 119 discharged: the round's deletions cannot mention anything, so
+`OverlapRoundReverseSpecs.mentioned_transitionOverlaps_rev_sharp` has no such disjunct and
+`OverlapRoundCovSplitSpecs.covR_round_map` no such hypothesis).  Consuming it needs a third ladder
+component, `MapCovAll pw sts`, and its step across `create_optimizations`' `new_prod_to_state_map` —
+see `OverlapCovMapFixpointSpecs`' header.
 -/
 import AutomataBuilder.OverlapRoundReverseSpecs
 import AutomataBuilder.OverlapMergeReverseSpecs
