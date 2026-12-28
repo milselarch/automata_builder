@@ -44,8 +44,11 @@ open AutomataBuilder.MapSpecs
 open AutomataBuilder.BTreeEntrySpecs
 open AutomataBuilder.TapeOverlapsTripleSpecs (eqI64_iff)
 open AutomataBuilder.KeyEqSpecs
-open AutomataBuilder.WhitelistContentSpecs (KeyMem)
+open AutomataBuilder.WhitelistContentSpecs (KeyMem keysOf)
 open AutomataBuilder.OverlapKeyReverseSpecs (Mentioned RawMember mentioned_of_triple)
+open AutomataBuilder.OverlapKeyReverseSpecs (AKeysT AKeysInst AClosure AClosure1 AClosureInst
+  AMapT keys_collect)
+open AutomataBuilder.GetStatesForTapeSpecs (vecIter_next_cons vecIter_next_nil)
 
 namespace AutomataBuilder.OverlapRawDeleteReverseSpecs
 
@@ -56,6 +59,9 @@ abbrev OffMap := alloc.collections.btree.map.BTreeMap Std.I64 MTSSet alloc.alloc
 abbrev TOMap := alloc.collections.btree.map.BTreeMap MTState OffMap alloc.alloc.Global
 abbrev MTSetIter := alloc.collections.btree.set.Iter MTState
 abbrev MTStateOrd := automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
+abbrev OffIter := alloc.collections.btree.map.Iter Std.I64 MTSSet
+abbrev U16Set := alloc.collections.btree.set.BTreeSet Std.U16 alloc.alloc.Global
+abbrev IVState := alloc.vec.into_iter.IntoIter MTState
 
 /-! ## §1 `delete_state` only removes -/
 
@@ -326,6 +332,615 @@ theorem rawMember_touch_returned (self : TO) (st : MTState) (off : Std.I64) (bs 
       rw [hq0v]
       rw [hbs] at hs
       exact hs
+
+/-- **`touch_state`'s write-back**: a raw member of the result is the input's, or a member of the
+row the caller handed back (`bm'` — the caller fills the row it was given; the write-back of a
+*new* row appends it, of a present one replaces it in place). -/
+theorem rawMember_touchStateBack_rev (self : TO) (st : MTState) (bm : OffMap)
+    (back : OffMap → TO)
+    (h : automata.tape_overlaps.TapeOverlaps.touch_state self st = Result.ok (bm, back))
+    (bm' : OffMap) {s : MTState} (hm : RawMember (back bm') s) :
+    RawMember self s ∨ RowMem bm' s := by
+  obtain ⟨p, hp, q, hq, hs⟩ := hm
+  obtain ⟨p1, p2⟩ := p
+  cases hk : entryIndexBy mtStateBEq st self.overlaps.entries with
+  | none =>
+    rw [AutomataBuilder.OverlapKeyLoopSpecs.touchState_absent self st hk, Result.ok.injEq] at h
+    have hback : back = (fun bm' =>
+        ({ overlaps := (⟨self.overlaps.entries ++ [(st, bm')]⟩ : TOMap) } : TO)) :=
+      (congrArg Prod.snd h).symm
+    rw [hback] at hp
+    simp only [] at hp
+    rcases List.mem_append.mp hp with hp | hp
+    · exact Or.inl ⟨(p1, p2), hp, q, hq, hs⟩
+    · rw [List.mem_singleton] at hp
+      simp only [Prod.mk.injEq] at hp
+      rw [hp.2] at hq
+      exact Or.inr ⟨q, hq, hs⟩
+  | some pr =>
+    obtain ⟨bm0, i⟩ := pr
+    rw [AutomataBuilder.OverlapKeyLoopSpecs.touchState_present self st bm0 i hk,
+      Result.ok.injEq] at h
+    have hback : back = (fun bm' =>
+        ({ overlaps := (⟨self.overlaps.entries.set i (st, bm')⟩ : TOMap) } : TO)) :=
+      (congrArg Prod.snd h).symm
+    rw [hback] at hp
+    simp only [] at hp
+    rcases AutomataBuilder.TapeStateCombosSpecs.mem_set_cases hp with hp | hp
+    · exact Or.inl ⟨(p1, p2), hp, q, hq, hs⟩
+    · simp only [Prod.mk.injEq] at hp
+      rw [hp.2] at hq
+      exact Or.inr ⟨q, hq, hs⟩
+
+/-- **The row `touch_state` hands out is a row of the input**: whatever the caller puts into it was
+going into a row of `self` (a *new* row is handed out empty, so nothing can be put into one). -/
+theorem rawMember_touchState_row {self : TO} {st : MTState} {bm : OffMap} {back : OffMap → TO}
+    (h : automata.tape_overlaps.TapeOverlaps.touch_state self st = Result.ok (bm, back))
+    {s : MTState} (hm : RowMem bm s) : RawMember self s := by
+  cases hk : entryIndexBy mtStateBEq st self.overlaps.entries with
+  | none =>
+    rw [AutomataBuilder.OverlapKeyLoopSpecs.touchState_absent self st hk, Result.ok.injEq] at h
+    have hbm : bm = AutomataBuilder.TapeOverlapsSpecs.emptyOffMap := (congrArg Prod.fst h).symm
+    obtain ⟨q, hq, hs⟩ := hm
+    rw [hbm] at hq
+    exact absurd hq (by simp [AutomataBuilder.TapeOverlapsSpecs.emptyOffMap])
+  | some pr =>
+    obtain ⟨bm0, i⟩ := pr
+    rw [AutomataBuilder.OverlapKeyLoopSpecs.touchState_present self st bm0 i hk,
+      Result.ok.injEq] at h
+    have hbm : bm = bm0 := (congrArg Prod.fst h).symm
+    have hrow : lookupBy mtStateBEq st self.overlaps.entries = some bm0 :=
+      AutomataBuilder.WhitelistContentSpecs.lookupBy_of_entryIndexBy_some mtStateBEq
+        mtStateBEq_iff st hk
+    rw [hbm] at hm
+    exact rawMember_of_row hrow hm
+
+/-- **What `touch_state` hands out is already in the relation**: the row is the one `self` stores
+at `st`. -/
+theorem rawMember_touchState_returned {self : TO} {st : MTState} {bm : OffMap}
+    {back : OffMap → TO}
+    (h : automata.tape_overlaps.TapeOverlaps.touch_state self st = Result.ok (bm, back))
+    {s : MTState} (hm : RowMem bm s) : RawMember self s :=
+  rawMember_touchState_row h hm
+
+/-- **`validate_mutual_overlaps_for` only removes raw members**: it touches a slot and writes the
+very set it read straight back, so every raw member of the result was one of the input's.  (The
+triple-level statement is `OverlapInsertGoodSpecs.validate_triple_iff`; the raw form has no
+"added" direction to worry about because the write-back leaves the slot's set as it was.) -/
+theorem rawMember_validateMutual_rev (self : TO) (st : MTState) (self' : TO)
+    (h : automata.tape_overlaps.TapeOverlaps.validate_mutual_overlaps_for self st
+      = Result.ok self')
+    {s : MTState} (hm : RawMember self' s) : RawMember self s := by
+  unfold automata.tape_overlaps.TapeOverlaps.validate_mutual_overlaps_for at h
+  obtain ⟨v1, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+  obtain ⟨bs, tb⟩ := v1
+  obtain ⟨it, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+  obtain ⟨v2, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+  obtain ⟨b, c⟩ := v2
+  have h6' : (if b = true then Result.ok (tb bs) else _) = Result.ok self' := h6
+  split at h6'
+  · next hb =>
+    rw [← Result.ok_injective h6'] at hm
+    rcases rawMember_touchBack_rev self st 0#i64 bs tb h1 bs hm with h' | h' | h'
+    · exact h'
+    · exact rawMember_touch_returned self st 0#i64 bs tb h1 h'
+    · exact rawMember_touch_returned self st 0#i64 bs tb h1 h'
+  · next hb =>
+    obtain ⟨a, -, h7⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h6'
+    obtain ⟨u, -, h8⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h7
+    exact absurd h8 (by simp)
+
+/-! ## §4 `remove_overlaps_for` only removes
+
+`remove_overlaps_for` hands a row out and takes it back (`touch_state`, twice), touches three slots
+and writes each set back *as it read it* (`touch`), removes `tgt` resp. `src` from two of them
+(`BTreeSet::remove`, monotone), and validates (`validate_mutual_overlaps_for` writes the set it read
+straight back, `validate_symmetric_overlaps_for` is a pure check).  So — unlike the key set, which
+gains its two endpoints — **the raw row members cannot grow at all**.  The peel is
+`OverlapKeyReverseSpecs.keyMem_removeOverlapsFor_rev`'s, verbatim; only the leaf reasoning differs.
+-/
+
+/-- **`remove_overlaps_for` only removes raw members** (sharp, no endpoints). -/
+theorem rawMember_removeOverlapsFor_rev (self : TO) (src tgt : MTState) (offset : Std.I64)
+    (r : Bool × TO)
+    (h : automata.tape_overlaps.TapeOverlaps.remove_overlaps_for self src tgt offset
+      = Result.ok r) :
+    ∀ s : MTState, RawMember r.2 s → RawMember self s := by
+  unfold automata.tape_overlaps.TapeOverlaps.remove_overlaps_for at h
+  obtain ⟨bm, tsb, h1, h2⟩ :=
+    AutomataBuilder.OverlapKeySpecs.bind_uncurry_eq_ok
+      (k := fun (bm : OffMap) (tsb : OffMap → TO) => (do
+        let self1 := tsb bm
+        let (bm1, touch_state_back1) ←
+          automata.tape_overlaps.TapeOverlaps.touch_state self1 tgt
+        let self2 := touch_state_back1 bm1
+        let (bs, touch_back) ←
+          automata.tape_overlaps.TapeOverlaps.touch self2 src offset
+        let self3 := touch_back bs
+        let i ← -.offset
+        let (bs1, touch_back1) ←
+          automata.tape_overlaps.TapeOverlaps.touch self3 tgt i
+        let self4 := touch_back1 bs1
+        let (bs2, touch_back2) ←
+          automata.tape_overlaps.TapeOverlaps.touch self4 src offset
+        let (b, bs3) ←
+          alloc.collections.btree.set.BTreeSet.remove
+            alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+            (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeState)
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd bs2 tgt
+        if b
+        then
+          let self5 := touch_back2 bs3
+          let (bs4, touch_back3) ←
+            automata.tape_overlaps.TapeOverlaps.touch self5 tgt i
+          let (_, bs5) ←
+            alloc.collections.btree.set.BTreeSet.remove
+              alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+              (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeState)
+              automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
+              automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd bs4 src
+          let self6 := touch_back3 bs5
+          let self7 ←
+            automata.tape_overlaps.TapeOverlaps.validate_mutual_overlaps_for self6 src
+          let u ←
+            automata.tape_overlaps.TapeOverlaps.validate_symmetric_overlaps_for self7 src
+          Result.ok (true, self7)
+        else let self5 := touch_back2 bs3
+             Result.ok (false, self5))) h
+  obtain ⟨bm1, tsb1, h3, h4⟩ :=
+    AutomataBuilder.OverlapKeySpecs.bind_uncurry_eq_ok
+      (k := fun (bm1 : OffMap) (tsb1 : OffMap → TO) => (do
+        let self2 := tsb1 bm1
+        let (bs, touch_back) ←
+          automata.tape_overlaps.TapeOverlaps.touch self2 src offset
+        let self3 := touch_back bs
+        let i ← -.offset
+        let (bs1, touch_back1) ←
+          automata.tape_overlaps.TapeOverlaps.touch self3 tgt i
+        let self4 := touch_back1 bs1
+        let (bs2, touch_back2) ←
+          automata.tape_overlaps.TapeOverlaps.touch self4 src offset
+        let (b, bs3) ←
+          alloc.collections.btree.set.BTreeSet.remove
+            alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+            (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeState)
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd bs2 tgt
+        if b
+        then
+          let self5 := touch_back2 bs3
+          let (bs4, touch_back3) ←
+            automata.tape_overlaps.TapeOverlaps.touch self5 tgt i
+          let (_, bs5) ←
+            alloc.collections.btree.set.BTreeSet.remove
+              alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+              (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeState)
+              automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
+              automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd bs4 src
+          let self6 := touch_back3 bs5
+          let self7 ←
+            automata.tape_overlaps.TapeOverlaps.validate_mutual_overlaps_for self6 src
+          let u ←
+            automata.tape_overlaps.TapeOverlaps.validate_symmetric_overlaps_for self7 src
+          Result.ok (true, self7)
+        else let self5 := touch_back2 bs3
+             Result.ok (false, self5))) h2
+  -- the four `touch`es and the removal, peeled step by step
+  obtain ⟨bs, tb, h5, h6⟩ :=
+    AutomataBuilder.OverlapKeySpecs.bind_uncurry_eq_ok
+      (k := fun (bs : MTSSet) (tb : MTSSet → TO) => (do
+        let self3 := tb bs
+        let i ← -.offset
+        let (bs1, touch_back1) ←
+          automata.tape_overlaps.TapeOverlaps.touch self3 tgt i
+        let self4 := touch_back1 bs1
+        let (bs2, touch_back2) ←
+          automata.tape_overlaps.TapeOverlaps.touch self4 src offset
+        let (b, bs3) ←
+          alloc.collections.btree.set.BTreeSet.remove
+            alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+            (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeState)
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd bs2 tgt
+        if b
+        then
+          let self5 := touch_back2 bs3
+          let (bs4, touch_back3) ←
+            automata.tape_overlaps.TapeOverlaps.touch self5 tgt i
+          let (_, bs5) ←
+            alloc.collections.btree.set.BTreeSet.remove
+              alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+              (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeState)
+              automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
+              automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd bs4 src
+          let self6 := touch_back3 bs5
+          let self7 ←
+            automata.tape_overlaps.TapeOverlaps.validate_mutual_overlaps_for self6 src
+          let u ←
+            automata.tape_overlaps.TapeOverlaps.validate_symmetric_overlaps_for self7 src
+          Result.ok (true, self7)
+        else let self5 := touch_back2 bs3
+             Result.ok (false, self5))) h4
+  obtain ⟨i, h7, h8⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h6
+  obtain ⟨bs1, tb1, h9, h10⟩ :=
+    AutomataBuilder.OverlapKeySpecs.bind_uncurry_eq_ok
+      (k := fun (bs1 : MTSSet) (tb1 : MTSSet → TO) => (do
+        let self4 := tb1 bs1
+        let (bs2, touch_back2) ←
+          automata.tape_overlaps.TapeOverlaps.touch self4 src offset
+        let (b, bs3) ←
+          alloc.collections.btree.set.BTreeSet.remove
+            alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+            (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeState)
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd bs2 tgt
+        if b
+        then
+          let self5 := touch_back2 bs3
+          let (bs4, touch_back3) ←
+            automata.tape_overlaps.TapeOverlaps.touch self5 tgt i
+          let (_, bs5) ←
+            alloc.collections.btree.set.BTreeSet.remove
+              alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+              (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeState)
+              automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
+              automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd bs4 src
+          let self6 := touch_back3 bs5
+          let self7 ←
+            automata.tape_overlaps.TapeOverlaps.validate_mutual_overlaps_for self6 src
+          let u ←
+            automata.tape_overlaps.TapeOverlaps.validate_symmetric_overlaps_for self7 src
+          Result.ok (true, self7)
+        else let self5 := touch_back2 bs3
+             Result.ok (false, self5))) h8
+  obtain ⟨bs2, tb2, h11, h12⟩ :=
+    AutomataBuilder.OverlapKeySpecs.bind_uncurry_eq_ok
+      (k := fun (bs2 : MTSSet) (tb2 : MTSSet → TO) => (do
+        let (b, bs3) ←
+          alloc.collections.btree.set.BTreeSet.remove
+            alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+            (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeState)
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
+            automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd bs2 tgt
+        if b
+        then
+          let self5 := tb2 bs3
+          let (bs4, touch_back3) ←
+            automata.tape_overlaps.TapeOverlaps.touch self5 tgt i
+          let (_, bs5) ←
+            alloc.collections.btree.set.BTreeSet.remove
+              alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+              (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeState)
+              automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
+              automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd bs4 src
+          let self6 := touch_back3 bs5
+          let self7 ←
+            automata.tape_overlaps.TapeOverlaps.validate_mutual_overlaps_for self6 src
+          let u ←
+            automata.tape_overlaps.TapeOverlaps.validate_symmetric_overlaps_for self7 src
+          Result.ok (true, self7)
+        else let self5 := tb2 bs3
+             Result.ok (false, self5))) h10
+  obtain ⟨b, bs3, h13, h14⟩ :=
+    AutomataBuilder.OverlapKeySpecs.bind_uncurry_eq_ok
+      (k := fun (b : Bool) (bs3 : MTSSet) => (if b
+        then (do
+          let self5 := tb2 bs3
+          let (bs4, touch_back3) ←
+            automata.tape_overlaps.TapeOverlaps.touch self5 tgt i
+          let (_, bs5) ←
+            alloc.collections.btree.set.BTreeSet.remove
+              alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+              (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeState)
+              automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
+              automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd bs4 src
+          let self6 := touch_back3 bs5
+          let self7 ←
+            automata.tape_overlaps.TapeOverlaps.validate_mutual_overlaps_for self6 src
+          let u ←
+            automata.tape_overlaps.TapeOverlaps.validate_symmetric_overlaps_for self7 src
+          Result.ok (true, self7))
+        else (do
+          let self5 := tb2 bs3
+          Result.ok (false, self5)))) h12
+  -- the two `BTreeSet::remove`s only shrink, so the `touch_state`/`touch` write-backs are the only
+  -- places a member could appear — and each of them is handed back the very set it handed out
+  have hbs3 : bs3 = (⟨(AutomataBuilder.TapeOverlapsTripleDeleteSpecs.setRemoveBy mtStateBEq tgt bs2.elems).2⟩ : MTSSet) := by
+    rw [AutomataBuilder.TapeOverlapsTripleDeleteSpecs.btreeSet_remove_eq
+      alloc.alloc.Global.Insts.CoreAllocAllocatorClone MTStateOrd
+      AutomataBuilder.VecOrdSpecs.mtState_totalOrd mtStateBEq
+      AutomataBuilder.VecOrdSpecs.mtState_cmpEq bs2 tgt] at h13
+    exact (congrArg Prod.snd (Result.ok_injective h13)).symm
+  have step1 : ∀ s : MTState, RawMember (tsb bm) s → RawMember self s := by
+    intro s h'
+    rcases rawMember_touchStateBack_rev self src bm tsb h1 bm h' with h'' | h''
+    · exact h''
+    · exact rawMember_touchState_row h1 h''
+  have step2 : ∀ s : MTState, RawMember (tsb1 bm1) s → RawMember self s := by
+    intro s h'
+    rcases rawMember_touchStateBack_rev (tsb bm) tgt bm1 tsb1 h3 bm1 h' with h'' | h''
+    · exact step1 s h''
+    · exact step1 s (rawMember_touchState_row h3 h'')
+  have step3 : ∀ s : MTState, RawMember (tb bs) s → RawMember self s := by
+    intro s h'
+    rcases rawMember_touchBack_rev (tsb1 bm1) src offset bs tb h5 bs h' with h'' | h'' | h''
+    · exact step2 s h''
+    · exact step2 s (rawMember_touch_returned (tsb1 bm1) src offset bs tb h5 h'')
+    · exact step2 s (rawMember_touch_returned (tsb1 bm1) src offset bs tb h5 h'')
+  have step4 : ∀ s : MTState, RawMember (tb1 bs1) s → RawMember self s := by
+    intro s h'
+    rcases rawMember_touchBack_rev (tb bs) tgt i bs1 tb1 h9 bs1 h' with h'' | h'' | h''
+    · exact step3 s h''
+    · exact step3 s (rawMember_touch_returned (tb bs) tgt i bs1 tb1 h9 h'')
+    · exact step3 s (rawMember_touch_returned (tb bs) tgt i bs1 tb1 h9 h'')
+  have step5 : ∀ s : MTState, RawMember (tb2 bs3) s → RawMember self s := by
+    intro s h'
+    rcases rawMember_touchBack_rev (tb1 bs1) src offset bs2 tb2 h11 bs3 h' with h'' | h'' | h''
+    · exact step4 s h''
+    · exact step4 s (rawMember_touch_returned (tb1 bs1) src offset bs2 tb2 h11 (by
+        rw [hbs3] at h''
+        exact AutomataBuilder.TapeOverlapsTripleDeleteSpecs.setRemoveBy_subset mtStateBEq tgt
+          bs2.elems s h''))
+    · exact step4 s (rawMember_touch_returned (tb1 bs1) src offset bs2 tb2 h11 h'')
+  intro s hs
+  cases b with
+  | false =>
+    have hr : r.2 = tb2 bs3 := by
+      rw [show r = (false, tb2 bs3) from (Result.ok_injective h14).symm]
+    rw [hr] at hs
+    exact step5 s hs
+  | true =>
+    -- the mutual-exclusion-free branch: one more `touch`, a removal, and a validation
+    obtain ⟨bs4, tb3, h15, h16⟩ :=
+      AutomataBuilder.OverlapKeySpecs.bind_uncurry_eq_ok
+        (k := fun (bs4 : MTSSet) (tb3 : MTSSet → TO) => (do
+          let (_, bs5) ←
+            alloc.collections.btree.set.BTreeSet.remove
+              alloc.alloc.Global.Insts.CoreAllocAllocatorClone
+              (core.borrow.Borrow.Blanket automata.terms_multitape.MultiTapeState)
+              automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd
+              automata.terms_multitape.MultiTapeState.Insts.CoreCmpOrd bs4 src
+          let self6 := tb3 bs5
+          let self7 ←
+            automata.tape_overlaps.TapeOverlaps.validate_mutual_overlaps_for self6 src
+          let u ←
+            automata.tape_overlaps.TapeOverlaps.validate_symmetric_overlaps_for self7 src
+          Result.ok (true, self7))) h14
+    obtain ⟨_, bs5, h17, h18⟩ :=
+      AutomataBuilder.OverlapKeySpecs.bind_uncurry_eq_ok
+        (k := fun (_ : Bool) (bs5 : MTSSet) => (do
+          let self6 := tb3 bs5
+          let self7 ←
+            automata.tape_overlaps.TapeOverlaps.validate_mutual_overlaps_for self6 src
+          let u ←
+            automata.tape_overlaps.TapeOverlaps.validate_symmetric_overlaps_for self7 src
+          Result.ok (true, self7))) h16
+    obtain ⟨self6, h19, h20⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h18
+    obtain ⟨u, h21, h22⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h20
+    have hr : r.2 = self6 := by
+      rw [show r = (true, self6) from (Result.ok_injective h22).symm]
+    rw [hr] at hs
+    have hs' : RawMember (tb3 bs5) s := rawMember_validateMutual_rev (tb3 bs5) src self6 h19 hs
+    have hbs5 : bs5 = (⟨(AutomataBuilder.TapeOverlapsTripleDeleteSpecs.setRemoveBy mtStateBEq src bs4.elems).2⟩ : MTSSet) := by
+      rw [AutomataBuilder.TapeOverlapsTripleDeleteSpecs.btreeSet_remove_eq
+        alloc.alloc.Global.Insts.CoreAllocAllocatorClone MTStateOrd
+        AutomataBuilder.VecOrdSpecs.mtState_totalOrd mtStateBEq
+        AutomataBuilder.VecOrdSpecs.mtState_cmpEq bs4 src] at h17
+      exact (congrArg Prod.snd (Result.ok_injective h17)).symm
+    rcases rawMember_touchBack_rev (tb2 bs3) tgt i bs4 tb3 h15 bs5 hs' with h' | h' | h'
+    · exact step5 s h'
+    · exact step5 s (rawMember_touch_returned (tb2 bs3) tgt i bs4 tb3 h15 (by
+        rw [hbs5] at h'
+        exact AutomataBuilder.TapeOverlapsTripleDeleteSpecs.setRemoveBy_subset mtStateBEq src
+          bs4.elems s h'))
+    · exact step5 s (rawMember_touch_returned (tb2 bs3) tgt i bs4 tb3 h15 h')
+
+
+/-! ## §5 `apply_whitelist` only removes
+
+`apply_whitelist` walks the relation's own keys and, for each, its row's slots; the only
+relation-changing call in the whole tower is `remove_overlaps_for` (§4), which is raw-monotone.  So
+the raw rows of the whitelisted relation are the input's — **no** `∃ s ∈ keys` disjunct and no
+endpoint disjunct (a `touch_state` of a fresh state hands out an *empty* row, so it adds no member).
+-/
+
+/-- **The innermost loop only removes raw members** (`remove_overlaps_for` plus the verbose
+print). -/
+theorem rawMember_applyWhitelistLoop0Loop0Loop0_rev :
+    ∀ (l : List MTState), ∀ (iter : IVState), iter.val = l →
+      ∀ (self : TO) (verbose : Bool) (source_state : MTState) (wos : MTSSet)
+        (offset : Std.I64) (wot : U16Set) (r : TO),
+      automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0_loop0_loop0 iter self verbose
+          source_state wos offset wot = Result.ok r →
+      ∀ s : MTState, RawMember r s → RawMember self s := by
+  intro l
+  induction l with
+  | nil =>
+    intro iter hiter self verbose source_state wos offset wot r h s hs
+    rw [automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0_loop0_loop0.eq_1,
+      vecIter_next_nil iter hiter, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    have hoi : self = r := Result.ok_injective h
+    rw [← hoi] at hs
+    exact hs
+  | cons x tl ih =>
+    intro iter hiter self verbose source_state wos offset wot r h s hs
+    obtain ⟨it1, hnext, hval⟩ := vecIter_next_cons iter x tl hiter
+    rw [automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0_loop0_loop0.eq_1, hnext,
+      Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain ⟨b, hb, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+    cases b with
+    | true =>
+      exact ih it1 hval self verbose source_state wos offset wot r h2 s hs
+    | false =>
+      obtain ⟨b1, hb1, h3⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+      cases b1 with
+      | false =>
+        exact ih it1 hval self verbose source_state wos offset wot r h3 s hs
+      | true =>
+        -- the verbose print, then the removal
+        obtain ⟨it2, h4, h5⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h3
+        have hiter2 : it2.val = tl := by
+          by_cases hvb : verbose
+          · rw [if_pos hvb] at h4
+            obtain ⟨a, h6, h7⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+            obtain ⟨a1, h8, h9⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h7
+            obtain ⟨a2, h10, h11⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h9
+            obtain ⟨a3, h12, h13⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h11
+            obtain ⟨u, h14, h15⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h13
+            have : it1 = it2 := Result.ok_injective h15
+            rw [← this]
+            exact hval
+          · rw [if_neg hvb] at h4
+            have : it1 = it2 := Result.ok_injective h4
+            rw [← this]
+            exact hval
+        obtain ⟨brm, self1, h5', h6⟩ :=
+          AutomataBuilder.OverlapKeySpecs.bind_uncurry_eq_ok
+            (k := fun (_ : Bool) (self1 : TO) =>
+              automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0_loop0_loop0 it2 self1
+                verbose source_state wos offset wot) h5
+        exact rawMember_removeOverlapsFor_rev self source_state x offset (brm, self1) h5' s
+          (ih it2 hiter2 self1 verbose source_state wos offset wot r h6 s hs)
+
+/-- **The innermost loop at the `Mentioned` level** (the key level plus the triple level: the only
+relation-changing call in the body is the removal of the two endpoints). -/
+
+theorem rawMember_applyWhitelistLoop0Loop0_rev :
+    ∀ (l : List (Std.I64 × MTSSet)), ∀ (iter : OffIter), iter.entries = l →
+      ∀ (self : TO) (verbose : Bool) (source_state : MTState) (r : TO),
+      automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0_loop0 iter self verbose
+          source_state = Result.ok r →
+      ∀ s : MTState, RawMember r s → RawMember self s := by
+  intro l
+  induction l with
+  | nil =>
+    intro iter hiter self verbose source_state r h s hm
+    rw [automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0_loop0.eq_1] at h
+    have hnext :
+        alloc.collections.btree.map.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next
+            (iter : OffIter) = Result.ok (none, { entries := [] }) := by
+      rw [show iter = ({ entries := ([] : List (Std.I64 × MTSSet)) } : OffIter) from by
+        cases iter with
+        | mk es => simp_all]
+      rfl
+    rw [hnext, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    rw [← Result.ok_injective h] at hm
+    exact hm
+  | cons kv rest ih =>
+    obtain ⟨off, wos⟩ := kv
+    intro iter hiter self verbose source_state r h s hm
+    rw [automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0_loop0.eq_1] at h
+    have hnext :
+        alloc.collections.btree.map.Iter.Insts.CoreIterTraitsIteratorIteratorPairSharedAKSharedAV.next
+            (iter : OffIter) = Result.ok (some (off, wos), { entries := rest }) := by
+      rw [show iter = ({ entries := ((off, wos) :: rest) } : OffIter) from by
+        cases iter with
+        | mk es => simp_all]
+      rfl
+    rw [hnext, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    -- the `touch` of the source state, then the two collected vectors
+    obtain ⟨p, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+    obtain ⟨bs, tb⟩ := p
+    simp only [Aeneas.Std.uncurry_apply_pair] at h2
+    obtain ⟨i, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+    obtain ⟨m, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+    obtain ⟨os_, h7, h8⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h6
+    obtain ⟨i1, h9, h10⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h8
+    obtain ⟨m1, h11, h12⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h10
+    obtain ⟨wot, h13, h14⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h12
+    obtain ⟨iter2, h15, h16⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h14
+    obtain ⟨self1, h17, h18⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h16
+    -- the states the innermost loop walks are the members of the set `touch` handed out
+    have hi : i = ({ elems := bs.elems } : alloc.collections.btree.set.Iter MTState) :=
+      (Result.ok_injective (h3 : alloc.collections.btree.set.BTreeSet.iter
+        alloc.alloc.Global.Insts.CoreAllocAllocatorClone bs = Result.ok i)).symm
+    have hmk : m = ({ iter := ({ elems := bs.elems } : alloc.collections.btree.set.Iter MTState), f := (() : AClosure1) } : core.iter.adapters.map.Map _ _) := by
+      rw [← hi]
+      exact (Result.ok_injective (h5 : core.iter.traits.iterator.Iterator.map.default
+        (alloc.collections.btree.set.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT MTState)
+        (automata.tape_overlaps.TapeOverlaps.apply_whitelist.closure_1.Insts.CoreOpsFunctionFnMutTupleShared0MultiTapeStateMultiTapeState)
+        i () = Result.ok m)).symm
+    have hos : os_.val = bs.elems := by
+      rw [hmk] at h7
+      exact AutomataBuilder.TapeOverlapsTripleRemoveSpecs.snapshot_collect_wl bs () os_ h7
+    have hiter2val : iter2.val = bs.elems := by
+      rw [show iter2 = os_ from (Result.ok_injective (h15 :
+        alloc.vec.IntoIteratorVec.into_iter os_ = Result.ok iter2)).symm]
+      exact hos
+    rcases rawMember_touchBack_rev self source_state off bs tb h1 bs
+      (rawMember_applyWhitelistLoop0Loop0Loop0_rev bs.elems iter2 hiter2val (tb bs) verbose
+        source_state wos off wot self1 h17 s
+        (ih { entries := rest } rfl self1 verbose source_state r h18 s hm)) with h3' | h3' | h3'
+    · exact h3'
+    · exact rawMember_touch_returned self source_state off bs tb h1 h3'
+    · exact rawMember_touch_returned self source_state off bs tb h1 h3'
+
+/-- **`apply_whitelist`'s source-state loop, backwards**: it iterates the relation's own keys and
+only *reads* the whitelist (`get`), so the only states it can add are those keys. -/
+theorem rawMember_applyWhitelistLoop0_rev :
+    ∀ (l : List MTState), ∀ (iter : IVState), iter.val = l →
+      ∀ (self : TO) (whitelist_overlaps : TO) (verbose : Bool) (r : TO),
+      automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0 iter self whitelist_overlaps
+          verbose = Result.ok r →
+      ∀ s : MTState, RawMember r s → RawMember self s := by
+  intro l
+  induction l with
+  | nil =>
+    intro iter hiter self whitelist_overlaps verbose r h s hm
+    rw [automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0.eq_1,
+      vecIter_next_nil iter hiter, Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    rw [← Result.ok_injective h] at hm
+    exact hm
+  | cons x tl ih =>
+    intro iter hiter self whitelist_overlaps verbose r h s hm
+    obtain ⟨it1, hnext, hval⟩ := vecIter_next_cons iter x tl hiter
+    rw [automata.tape_overlaps.TapeOverlaps.apply_whitelist_loop0.eq_1, hnext,
+      Aeneas.Std.bind_ok, Aeneas.Std.uncurry_apply_pair] at h
+    simp only [] at h
+    obtain ⟨o1, -, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+    cases o1 with
+    | none =>
+      exact ih it1 hval self whitelist_overlaps verbose r h2 s hm
+    | some wsos =>
+      obtain ⟨iter2, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+      obtain ⟨self1, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+      exact rawMember_applyWhitelistLoop0Loop0_rev iter2.entries iter2 rfl self verbose x self1
+        h5 s (ih it1 hval self1 whitelist_overlaps verbose r h6 s hm)
+
+theorem rawMember_apply_whitelist_rev (self : TO) (whitelist_overlaps : TO) (verbose : Bool)
+    (r : TO)
+    (h : automata.tape_overlaps.TapeOverlaps.apply_whitelist self whitelist_overlaps verbose
+      = Result.ok r) :
+    ∀ s : MTState, RawMember r s → RawMember self s := by
+  intro s hm
+  unfold automata.tape_overlaps.TapeOverlaps.apply_whitelist at h
+  obtain ⟨k, h1, h2⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h
+  obtain ⟨m, h3, h4⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h2
+  obtain ⟨ss, h5, h6⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h4
+  obtain ⟨iter, h7, h8⟩ := AutomataBuilder.ResultLaws.bind_eq_ok h6
+  -- the three steps are the key iterator, its identity map, and the collect
+  have hk : k = ({ keys := keysOf self.overlaps.entries } : AKeysT) :=
+    (Result.ok_injective (h1 : alloc.collections.btree.map.BTreeMap.keys
+      alloc.alloc.Global.Insts.CoreAllocAllocatorClone self.overlaps
+      = Result.ok k)).symm
+  have hmk : m = ({ iter := ({ keys := keysOf self.overlaps.entries } : AKeysT), f := (() : AClosure) } : AMapT) := by
+    rw [← hk]
+    exact (Result.ok_injective (h3 : core.iter.traits.iterator.Iterator.map.default
+      AKeysInst AClosureInst k () = Result.ok m)).symm
+  have hss : ss.val = keysOf self.overlaps.entries := by
+    rw [hmk] at h5
+    exact keys_collect (keysOf self.overlaps.entries) () ss h5
+  have hval : iter.val = ss.val := by
+    rw [show iter = ⟨ss.slice⟩ from (Result.ok_injective (h7 :
+      alloc.vec.IntoIteratorVec.into_iter ss = Result.ok iter)).symm]
+  exact rawMember_applyWhitelistLoop0_rev ss.val iter hval self whitelist_overlaps verbose r h8 s
+    hm
 
 /-! ## §4 What is left of `RoundRaw` (session 120)
 
