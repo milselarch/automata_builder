@@ -25,8 +25,14 @@ module starts with the phases that provably **only remove**:
 | **`rawMember_touchBack_rev`** (§3) | **`touch`'s write-back**: a raw member of the result is the input's, or a member of the set the *caller* handed back, or one of the set `touch` returned |
 | **`rawMember_touch_returned`** (§3) | what `touch` hands out is already a raw member of the input |
 | `rawMember_touchStateBack_rev` / `rawMember_touchState_row` (§3) | the same for `touch_state` (a row handed out and written back) |
+| `rawMember_validateMutual_rev` (§3) | `validate_mutual_overlaps_for` writes the set it read straight back |
+| **`rawMember_removeOverlapsFor_rev`** (§4) | **`remove_overlaps_for` only removes** — sharp, *no* endpoints (unlike the key set, which gains them) |
+| **`rawMember_apply_whitelist_rev`** (§5) | **`apply_whitelist` only removes**, in all three of its loops (`…_loop0_loop0_loop0`, `…_loop0_loop0`, `…_loop0` are the intermediate forms) |
 
-§4 lists what is left for `RoundRaw` (s120) and the peeling pitfall that blocks it.
+§6 records where the remaining phase (the insertion, the only one that *adds*) went: its reverse is
+`OverlapRawInsertionSpecs.rawMember_round_rev`, which composes this module's `…_rev`s with the
+insertion-phase invariant `RawCov`.  **`RoundRaw` is discharged by that composition** (s120), and
+`covR_round_map` no longer takes it.
 -/
 import AutomataBuilder.OverlapKeyReverseSpecs
 import AutomataBuilder.TapeOverlapsSetNodupSpecs
@@ -942,38 +948,29 @@ theorem rawMember_apply_whitelist_rev (self : TO) (whitelist_overlaps : TO) (ver
   exact rawMember_applyWhitelistLoop0_rev ss.val iter hval self whitelist_overlaps verbose r h8 s
     hm
 
-/-! ## §4 What is left of `RoundRaw` (session 120)
+/-! ## §6 Where the insertion phase went (session 120)
 
-The remaining phases, with the analysis done in s119 — **none of it proved yet**, and the peels are
-where the work is:
+The one phase that *adds* raw members is `transition_overlaps_loop0` (the fold of
+`propagate_overlap` over `states_written`): its `insert_direct_overlap` inserts the pair
+(`termState t`, the `states_written` key) into the relation, so the new raw member is exactly a
+`RoundState sw.entries`.  That reverse, together with the round-level composition over
+`apply_whitelist` (§5), the deletions (§2) and the insertion, is
+`OverlapRawInsertionSpecs.rawMember_round_rev`:
 
-* **`remove_overlaps_for` only removes** (`RawMember out s → RawMember in s`; sharp, no endpoints).
-  Its two `touch_state`s hand a row out and write it back unchanged (the caller hands it back
-  as-is), its three `touch`es write back the very set they returned (`touchBack_slot_self` /
-  `rawMember_touch_returned`), the two `BTreeSet::remove`s only shrink, and the two validations add
-  nothing: `validate_mutual_overlaps_for` writes back the set its `touch` returned
-  (`OverlapInsertGoodSpecs.validate_triple_iff` is the pattern — it proves *both* directions of the
-  triple relation survive it), and `validate_symmetric_overlaps_for` is a pure check returning
-  `Unit` (no relation at all).
-* **`apply_whitelist`'s three loops** are therefore raw-monotone too
-  (`RawMember out s → RawMember in s`): the walked `source_state` is a key of the relation being
-  peeled and the walked `target_state` is a member of its row.
-* **`transition_overlaps_loop0`** (`…_loop0_loop0_loop0`, one step per product term) is the only
-  phase that *adds* raw members: `propagate_overlap` inserts the pair (`input_state`,
-  `output_state`) = (a product's term state, the `states_written` key it writes), i.e.
-  `RoundState sw.entries`.  Composing with §1–§2 and `covR_round_map`'s `AllowedRound` analysis
-  (`writtenKeyCovered` + `hmap`, `writtenMemberMentioned` + `hin`, `rawMember_of_triple` + `hin`)
-  discharges `RoundRaw` with no new residue.
+    RawMember tof.tape_overlaps s → RawMember st.tape_overlaps s ∨ RoundState sw.entries s
 
-**Peeling pitfall (cost a session's debugging).**  Aeneas emits `let (a, b) ← …` as a *curried*
+It needs no `Wf` (every lemma here is membership-only) and leaves no residue: `covR_round_map`
+reads the second disjunct through the same analysis the key half uses (`writtenKeyCovered` + `hmap`
+for the written key, `writtenMemberMentioned` + `hin` for a product's term state).
+
+**Peeling pitfalls** (they cost sessions): Aeneas emits `let (a, b) ← …` as a *curried*
 two-argument lambda, so `ResultLaws.bind_eq_ok` does **not** apply (and the bindings it does give are
 misleading); use `AutomataBuilder.OverlapKeySpecs.bind_uncurry_eq_ok (k := fun a b => (do …))` with
 the continuation restated verbatim, exactly as `OverlapKeyReverseSpecs.keyMem_removeOverlapsFor_rev`
-does — its peel of `remove_overlaps_for` can be copied block by block.  For a single-step function
-(`validate_mutual_overlaps_for`, `touch`) `bind_eq_ok` is fine, but the `if` needs
-`have h6' : (if b = true then Result.ok … else _) = Result.ok … := h6; split at h6'` (that is
-`OverlapInsertGoodSpecs.validate_triple_iff`'s shape).  `bind_eq_ok` on the *pair-valued* step
-(`Iter.all`) then gives `⟨v, h1, h2⟩` with `v : Bool × Iter`.
+does — its peel of `remove_overlaps_for` is §4's, block for block.  A `touch_state`/`touch` step does
+peel with `bind_eq_ok`, but a *set-returning* step (`BTreeSet::remove`/`insert`) that is bound as
+`let (b, bs) ← …` needs `bind_uncurry_eq_ok` as well, and an `if` needs
+`have h6' : (if b = true then Result.ok … else _) = Result.ok … := h6; split at h6'`.
 -/
 
 end AutomataBuilder.OverlapRawDeleteReverseSpecs

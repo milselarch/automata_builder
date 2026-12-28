@@ -21,7 +21,7 @@ by the loop, and this module is the ladder with it as the third component:
 | `RoundStepCovMap` / `InvCovMap` / `CounterBoundCovMap` (§3) | the loop's per-state hypothesis (the round succeeds and keeps all three) and the invariant |
 | `insertPhase_covMapAll` / **`build_overlaps_fsm_loop_covMapAll`** (§3) | the fixpoint |
 | `build_overlaps_fsm_covMapAll` (§4) | the same for `build_overlaps_fsm`; the base case is the seed: `hcov0` (`CovR` of `initial_overlaps`), `hwf0`, and the new `hbc0 : CoveredBindings pw self.prod_to_state_map` |
-| `roundStepCovMap_of_residues` (§5) | `RoundStepCovMap` from the round's success, `RoundRaw` and `covR_round_map` (session 119: `RoundDis` is discharged — the round's deletions cannot mention anything) |
+| `roundStepCovMap_of_residues` (§5) | `RoundStepCovMap` from the round's success alone (`hok`) and `covR_round_map` (s119 discharged `RoundDis`, s120 `RoundRaw`: the round has no residue left) |
 | **`hkeys_of_build_overlaps_fsm_map`** (§5) | **the headline**: `hkeys` at the relation `compile_tapes` hands to the combos, with `RoundCov` no longer among the hypotheses |
 
 Why the binding form and not `MapAnswersCovered` itself: `get` answers the *first* `mpBEq`-equal
@@ -278,9 +278,9 @@ The three-component form of `OverlapCovFixpointSpecs` §3 (the template is
 `OffZeroAccFixpointI0Specs` §2, which carries `XAll`, `WfAll` and `IAll`). -/
 
 /-- **The loop's per-state hypothesis, with all three steps.**  Every round succeeds and keeps `Wf`
-(`TapeOverlapsWfWhitelistSpecs.round_wf`), `CovR` (given `Wf`, the map component and the round's one
-remaining residue `RoundRaw` — `OverlapRoundCovSplitSpecs.covR_round_map`; the deletion half is no
-residue any more) and the map component (given the input's, §2). -/
+(`TapeOverlapsWfWhitelistSpecs.round_wf`), `CovR` (given `Wf` and the map component —
+`OverlapRoundCovSplitSpecs.covR_round_map`, which has no residue left since session 120) and the map
+component (given the input's, §2). -/
 def RoundStepCovMap (pw : WriteMap) (self : MTB) (verbose : Bool) : Prop :=
   ∀ (prev : TOFSMState), ∃ (val : TOFSMState),
     automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps self prev verbose
@@ -577,20 +577,19 @@ theorem build_overlaps_fsm_covMapAll (pw : WriteMap) (self : MTB) (verbose : Boo
 
 /-! ## §5 From the round's residues, and the headline
 
-`RoundStepCovMap` from the round's success plus `RoundRaw` (`OverlapRoundCovSplitSpecs`) and the two
-container facts; then `hkeys` at the relation `compile_tapes` hands to the combos.  Session 119
-discharged the round's `RoundDis` residue (`OverlapRoundReverseSpecs`'s sharp deletion reverse), so
-`roundStepCovMap_of_residues` takes `hok`, `hraw` only. -/
+`RoundStepCovMap` from the round's success and the two container facts; then `hkeys` at the relation
+`compile_tapes` hands to the combos.  Session 119 discharged the round's `RoundDis` residue
+(`OverlapRoundReverseSpecs`'s sharp deletion reverse), session 120 its `RoundRaw` residue
+(`OverlapRawInsertionSpecs.rawMember_round_rev` — the insertion phase is the only place a raw member
+is added, and it adds exactly its two endpoints), so `roundStepCovMap_of_residues` takes `hok` alone. -/
 
-/-- **`RoundStepCovMap` from the residues**: every round succeeds (`hok`), `RoundRaw` links the row
-members it introduces to `pw` (`OverlapRoundCovSplitSpecs.covR_round_map`), `round_wf` keeps `Wf` and
-§2 keeps the map component.  (Session 119: the round's other residue, `RoundDis`, is gone — the
-deletions cannot mention anything, `OverlapRoundReverseSpecs.mentioned_transitionOverlaps_rev_sharp`.) -/
+/-- **`RoundStepCovMap` from the round's success**: `covR_round_map` carries `CovR` across the round
+(both halves are theorems now: the deletions cannot mention anything, the insertion adds only its own
+two endpoints), `round_wf` keeps `Wf` and §2 keeps the map component. -/
 theorem roundStepCovMap_of_residues (pw : WriteMap) (self : MTB) (verbose : Bool)
     (hok : ∀ (prev : TOFSMState), ∃ (val : TOFSMState),
       automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps self prev verbose
-        = Result.ok (core.result.Result.Ok val))
-    (hraw : AutomataBuilder.OverlapCovFixpointSpecs.RoundRaw pw self verbose) :
+        = Result.ok (core.result.Result.Ok val)) :
     RoundStepCovMap pw self verbose := by
   intro prev
   obtain ⟨val, hval⟩ := hok prev
@@ -598,7 +597,7 @@ theorem roundStepCovMap_of_residues (pw : WriteMap) (self : MTB) (verbose : Bool
   refine ⟨val, hval, fun hwf => ?_, fun hwf hin hbc => ?_, fun hbc => ?_⟩
   · exact AutomataBuilder.TapeOverlapsWfWhitelistSpecs.round_wf self prev verbose sw opt val hsw
       hco hval hwf
-  · exact covR_round_map pw self verbose hraw hval hwf hin (mapAnswersCovered hbc)
+  · exact covR_round_map pw self verbose hval hwf hin (mapAnswersCovered hbc)
   · exact round_map pw self verbose hval hbc
 
 /-- **`hkeys` at the relation `compile_tapes` hands to the combos**: §4's `CovAll`, the merge and

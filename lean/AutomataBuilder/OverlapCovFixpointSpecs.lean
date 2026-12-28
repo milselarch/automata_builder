@@ -195,7 +195,14 @@ def RoundCov (pw : PWMap) (self : MTB) (verbose : Bool) : Prop :=
       lookupBy eqU16 s.tape_no pw.entries = some s.tape_cell_state)
 
 /-- **The round's second residue** (the raw half): a raw row member of the round's *output* that is
-not one of its *input* is a write of `pw`.  These are exactly the states the round's insertions
+not one of its *input* is a write of `pw`.
+
+**Session 120: discharged** on the `…_covMapAll` route —
+`OverlapRawInsertionSpecs.rawMember_round_rev` is the raw reverse (an output member is an input
+member, or a `RoundState` of the round's `states_written`), and
+`OverlapRoundCovSplitSpecs.covR_round_map` no longer takes this hypothesis.  It remains a hypothesis
+of the `RoundCov` route in this module (`covR_round`), which is kept only because the `RoundCov`
+forms still compile.  These are exactly the states the round's insertions
 (`touch`/`insert_direct_overlap`) put into a row, so this is the same statement `RoundCov`'s
 `AllowedRound` half makes, read at the rows instead of at the optimizer's state list. -/
 def RoundRaw (pw : PWMap) (self : MTB) (verbose : Bool) : Prop :=

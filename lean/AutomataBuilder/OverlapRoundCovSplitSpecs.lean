@@ -22,7 +22,7 @@ very different things, which `OverlapWrittenReverseSpecs` tells apart:
 | item | content |
 |---|---|
 | (§1) | **`RoundDis` discharged**: the round's deletions cannot mention anything, so the round's reverse needs no `disappeared_states` disjunct (`OverlapRoundReverseSpecs.mentioned_transitionOverlaps_rev_sharp`) |
-| **`covR_round_map`** (§2) | **the round's step**: `CovR` + `Wf` + `MapAnswersCovered pw st.product_writes_map` in, `CovR` out (with `RoundRaw` alone) |
+| **`covR_round_map`** (§2) | **the round's step**: `CovR` + `Wf` + `MapAnswersCovered pw st.product_writes_map` in, `CovR` out — **no residue** (s120: `RoundRaw` discharged by `OverlapRawInsertionSpecs.rawMember_round_rev`) |
 
 Two things this module deliberately does *not* do, in the order they block the fixpoint:
 
@@ -40,6 +40,7 @@ Two things this module deliberately does *not* do, in the order they block the f
 -/
 import AutomataBuilder.OverlapCovFixpointSpecs
 import AutomataBuilder.OverlapWrittenReverseSpecs
+import AutomataBuilder.OverlapRawInsertionSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -58,6 +59,7 @@ open AutomataBuilder.OverlapKeyReverseSpecs
    rawMember_of_triple)
 open AutomataBuilder.OverlapMergeReverseSpecs (MentionedList)
 open AutomataBuilder.OverlapRoundReverseSpecs (mentioned_transitionOverlaps_rev_sharp)
+open AutomataBuilder.OverlapRawInsertionSpecs (rawMember_round_rev)
 open AutomataBuilder.TapeOverlapsTripleSourceRoundSpecs (RoundState AllowedRound)
 open AutomataBuilder.TapeOverlapsTripleInsertSpecs (Triple)
 open AutomataBuilder.TapeOverlapsTripleRoundSpecs (termState)
@@ -89,14 +91,16 @@ post-deletion relation as "an input mention *or* a disappeared state".  That dis
 mention a state, and the sharp form `mentioned_transitionOverlaps_rev_sharp` has only two
 disjuncts.  No `AllStates = keysOf` invariant of the FSM states is needed. -/
 
-/-- **One round, with the written-state residue reduced to the write map.**  `CovR` of the output's
-mentions: a key is mentioned (`mentioned_of_keyMem`), so the triple-level reverse applies; its two
-cases are the input's mentions (`hin`) and `AllowedRound`.  An
-`AllowedRound` state is either a key of `states_written` (`writtenKeyCovered`, from `hmap`), a term
-state of one of its members (`writtenMemberMentioned`, then `hin`), or a raw row member of the input
-(`rawMember_of_triple`, then `hin`).  A raw member of the output is old (`hin`) or new (`hraw`). -/
+/-- **One round, with both halves discharged.**  `CovR` of the output's mentions: a key is mentioned
+(`mentioned_of_keyMem`), so the triple-level reverse applies; its two cases are the input's mentions
+(`hin`) and `AllowedRound`.  An `AllowedRound` state is either a key of `states_written`
+(`writtenKeyCovered`, from `hmap`), a term state of one of its members
+(`writtenMemberMentioned`, then `hin`), or a raw row member of the input (`rawMember_of_triple`, then
+`hin`).  A **raw member** of the output is an input member (`hin`) or a state the round may create
+(`OverlapRawInsertionSpecs.rawMember_round_rev`), and `RoundState` is covered exactly like
+`AllowedRound`'s first disjunct and its members' term states.  **`RoundRaw` is gone**: session 120's
+insertion-phase reverse is a theorem, so no residue is left in the round. -/
 theorem covR_round_map (pw : PWMap) (self : MTB) (verbose : Bool)
-    (hraw : RoundRaw pw self verbose)
     {st tof : TOFSMState}
     (h : automata.multi_tape_builder.MultiTapeBuilder.transition_overlaps self st verbose
       = Result.ok (core.result.Result.Ok tof))
@@ -125,6 +129,14 @@ theorem covR_round_map (pw : PWMap) (self : MTB) (verbose : Bool)
   · -- a raw member of the output: an old one, or one the round introduced
     by_cases hold : RawMember st.tape_overlaps s
     · exact hin s (Or.inr hold)
-    · exact hraw st sw val tof hsw hco h s hr hold
+    · -- the insertion phase's reverse: a written key, or a product's term state
+      rcases rawMember_round_rev self st verbose sw val tof hsw hco h s hr with h' | h'
+      · exact absurd h' hold
+      · rcases h' with ⟨e, he, heu⟩ | ⟨e, he, p, hp, t, ht, htu⟩
+        · rw [← heu]
+          exact writtenKeyCovered pw st verbose sw hsw hmap e he
+        · rw [← htu]
+          exact hin _ (mentionedList_of_mentioned
+            (writtenMemberMentioned st verbose sw hsw e he p hp t ht))
 
 end AutomataBuilder.OverlapRoundCovSplitSpecs
