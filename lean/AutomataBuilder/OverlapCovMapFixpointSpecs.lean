@@ -33,6 +33,7 @@ import AutomataBuilder.OverlapCovFixpointSpecs
 import AutomataBuilder.OverlapRoundCovSplitSpecs
 import AutomataBuilder.OverlapMapPurgeSpecs
 import AutomataBuilder.OverlapKeyOptimizationsSpecs
+import AutomataBuilder.OverlapSeedSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -673,5 +674,105 @@ theorem hkeys_of_build_overlaps_fsm_map {pw : WriteMap} {self : MTB} {verbose : 
     ∀ e ∈ w.overlaps.entries, Covered pw (e.1.tape_no, e.1.tape_cell_state) :=
   entriesCovered_of_keysCovered
     (keysCovered_of_build_overlaps_fsm_map hres hcov0 hwf0 hbc0 hround hpos hins hsucc hmerge hwl)
+
+
+/-! ## §6 The seed, discharged
+
+`OverlapSeedSpecs` supplies `hcov0`/`hwf0` for the real construction (`from_parts`), and the map it
+carries is the one it was handed, so `hbc0` moves one layer up.  The statements below are the
+headlines with those three hypotheses replaced by "`self` is the builder `from_parts` builds" plus
+"`pw` covers the void states of the tapes it was handed". -/
+
+/-- **`hkeys` with the seed peeled off**. -/
+theorem keysCovered_of_from_parts {pw : WriteMap}
+    {psm : automata.product_writes_map.ProductWritesMap}
+    {ppm : indexmap.map.IndexMap automata.terms_multitape.MultiTapeProduct Std.U32
+      std.hash.random.RandomState}
+    {tg : automata.multi_tape_transition.MultiTapeTransitionsGroup}
+    {tape_nos : alloc.vec.Vec Std.U16} {lme rme : Std.I64}
+    {self : MTB} {verbose : Bool} {fsm : TOFSM} {r w : TO} {wmap : MTStatesMap}
+    (hparts : automata.multi_tape_builder.MultiTapeBuilder.from_parts psm ppm tg tape_nos lme rme
+      = Result.ok self)
+    (hv : ∀ t ∈ tape_nos.val, lookupBy eqU16 t pw.entries
+      = some automata.rule_generator.VOID_STATE)
+    (hbc : CoveredBindings pw psm)
+    (hres : automata.multi_tape_builder.MultiTapeBuilder.build_overlaps_fsm self verbose
+      = Result.ok (core.result.Result.Ok fsm))
+    (hround : RoundStepCovMap pw
+      { prod_to_state_map := self.prod_to_state_map,
+        prod_priority_map := self.prod_priority_map,
+        transitions_group := self.transitions_group,
+        tape_nos := self.tape_nos,
+        leftmost_extent := self.leftmost_extent,
+        rightmost_extent := self.rightmost_extent,
+        initial_overlaps := self.initial_overlaps } verbose)
+    (hpos : ∀ (fsm : TOFSM) (val : TOFSMState) (idx : Std.Usize),
+      automata.tape_overlaps_fsm.TapeOverlapsFSM.find_state fsm val = Result.ok (some idx) →
+      ∃ st, fsm.fsm_states.val[idx.val]? = some st)
+    (hins : ∀ (fsm : TOFSM) (idx : Std.Usize) (val : TOFSMState),
+      InvCov pw fsm idx →
+      (∃ (ni : Std.Usize) (upd : Bool) (fsm1 : TOFSM),
+        automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
+          = Result.ok (core.result.Result.Ok (ni, upd), fsm1)) ∨
+      (∃ (e : TOFErr) (fsm1 : TOFSM),
+        automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
+          = Result.ok (core.result.Result.Err e, fsm1)))
+    (hsucc : CounterBoundCovMap pw)
+    (hmerge : automata.tape_overlaps_fsm.TapeOverlapsFSM.merge fsm = Result.ok r)
+    (hwl : automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset r 0#i64
+      = Result.ok (wmap, w)) :
+    KeysCovered pw w :=
+  keysCovered_of_build_overlaps_fsm_map hres
+    (AutomataBuilder.OverlapSeedSpecs.covR_of_from_parts pw psm ppm tg tape_nos lme rme self hv
+      hparts)
+    (AutomataBuilder.OverlapSeedSpecs.wf_of_from_parts psm ppm tg tape_nos lme rme self hparts)
+    (by
+      rw [AutomataBuilder.OverlapSeedSpecs.prod_to_state_map_of_from_parts psm ppm tg tape_nos lme
+        rme self hparts]
+      exact hbc)
+    hround hpos hins hsucc hmerge hwl
+
+/-- **`hkeys` with the seed peeled off**, in the `entries` form `SameWritesEndpointCombosSpecs`
+consumes. -/
+theorem hkeys_of_from_parts {pw : WriteMap}
+    {psm : automata.product_writes_map.ProductWritesMap}
+    {ppm : indexmap.map.IndexMap automata.terms_multitape.MultiTapeProduct Std.U32
+      std.hash.random.RandomState}
+    {tg : automata.multi_tape_transition.MultiTapeTransitionsGroup}
+    {tape_nos : alloc.vec.Vec Std.U16} {lme rme : Std.I64}
+    {self : MTB} {verbose : Bool} {fsm : TOFSM} {r w : TO} {wmap : MTStatesMap}
+    (hparts : automata.multi_tape_builder.MultiTapeBuilder.from_parts psm ppm tg tape_nos lme rme
+      = Result.ok self)
+    (hv : ∀ t ∈ tape_nos.val, lookupBy eqU16 t pw.entries
+      = some automata.rule_generator.VOID_STATE)
+    (hbc : CoveredBindings pw psm)
+    (hres : automata.multi_tape_builder.MultiTapeBuilder.build_overlaps_fsm self verbose
+      = Result.ok (core.result.Result.Ok fsm))
+    (hround : RoundStepCovMap pw
+      { prod_to_state_map := self.prod_to_state_map,
+        prod_priority_map := self.prod_priority_map,
+        transitions_group := self.transitions_group,
+        tape_nos := self.tape_nos,
+        leftmost_extent := self.leftmost_extent,
+        rightmost_extent := self.rightmost_extent,
+        initial_overlaps := self.initial_overlaps } verbose)
+    (hpos : ∀ (fsm : TOFSM) (val : TOFSMState) (idx : Std.Usize),
+      automata.tape_overlaps_fsm.TapeOverlapsFSM.find_state fsm val = Result.ok (some idx) →
+      ∃ st, fsm.fsm_states.val[idx.val]? = some st)
+    (hins : ∀ (fsm : TOFSM) (idx : Std.Usize) (val : TOFSMState),
+      InvCov pw fsm idx →
+      (∃ (ni : Std.Usize) (upd : Bool) (fsm1 : TOFSM),
+        automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
+          = Result.ok (core.result.Result.Ok (ni, upd), fsm1)) ∨
+      (∃ (e : TOFErr) (fsm1 : TOFSM),
+        automata.tape_overlaps_fsm.TapeOverlapsFSM.insert fsm idx val
+          = Result.ok (core.result.Result.Err e, fsm1)))
+    (hsucc : CounterBoundCovMap pw)
+    (hmerge : automata.tape_overlaps_fsm.TapeOverlapsFSM.merge fsm = Result.ok r)
+    (hwl : automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset r 0#i64
+      = Result.ok (wmap, w)) :
+    ∀ e ∈ w.overlaps.entries, Covered pw (e.1.tape_no, e.1.tape_cell_state) :=
+  entriesCovered_of_keysCovered
+    (keysCovered_of_from_parts hparts hv hbc hres hround hpos hins hsucc hmerge hwl)
 
 end AutomataBuilder.OverlapCovMapFixpointSpecs
