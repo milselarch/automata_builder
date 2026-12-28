@@ -22,6 +22,10 @@ so the missing pieces are
 | 1 | `from_iter_aux_void` / `collect_void_spec` | the `map`+`collect` fold inserts *only* `(t, VOID_STATE)` for the `t` it has yet to walk — the `hos` premise, with `tns := tape_nos.val` |
 | 2 | `wf_new` / `declareOverlapsLoop0_wf` … / `wf_of_declareInitial` | **`hwf0`**: `Wf` starts at the empty relation and every `insert_direct_overlap` the seed runs keeps it (`TapeOverlapsWfInsertSpecs.Wf_insertDirect`) — the `Wf` twin of `OverlapRawSourceSpecs` §1–§2 |
 | 3 | **`covR_of_from_parts`** / **`wf_of_from_parts`** | **`hcov0` / `hwf0`**, peeled out of `from_parts` |
+| 3 | `prod_to_state_map_of_from_parts` | `from_parts` keeps the product-writes map it was handed, so `hbc0` (`CoveredBindings` of that map) is `hbc0` of the builder |
+
+`OverlapCovMapFixpointSpecs.keysCovered_of_from_parts`/`hkeys_of_from_parts` are the headlines with
+`hcov0`, `hwf0` and `hbc0` replaced by §3 and a `CoveredBindings` of the argument map.
 
 The `Wf` half is new work (the tree had no travel lemma for `Wf` at the seed): it is the raw half's
 induction with `RawMember overlaps s → RawMember initial s ∨ VoidIn tns s` replaced by
