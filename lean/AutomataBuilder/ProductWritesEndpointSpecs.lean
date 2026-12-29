@@ -53,6 +53,7 @@ value facts can be compared with (§36 of `summaries/claim2_denotation.md`).
 import AutomataBuilder.ProductWritesMapUniqSpecs
 import AutomataBuilder.ComboStepTotalSpecs
 import AutomataBuilder.ProductWritesMergeTablesSpecs
+import AutomataBuilder.ProductWritesMergeClassSpecs
 import AutomataBuilder.InsertExtendedProductsTablesSpecs
 import AutomataBuilder.BindingsCoveredStateEqMapSpecs
 
@@ -338,6 +339,135 @@ theorem writesOk_of_compileTapes_sem
   writesOk_of_compileTapes_input self products exts pwm pwm0 epw val3 pwm1 pwm2 pw
     rr ts overlaps pre0 pre hnew hspawn hpass hbuild h1 h2
     (bindingsCovered_of_state_eq_map hrev hws) hnt hpc
+
+/-! ## The two headlines with `val3`'s tables out of the premise
+
+`ProductWritesMergeClassSpecs` shows that the value half at `pwm2` needs `val3`'s *tables* only at
+the classes `val3` binds.  The load reads `pwm2` only at the products the trie `pre` stores, and
+`build_product_same_writes_map` builds its products out of the paths `pre` does *not* already hold
+(`_build_product_same_writes`' `has_end_product`), so at those classes `val3` binds nothing:
+
+    ClassDisjoint pre val3  :=  ∀ mp, StoredIn pre mp → lookupBy mpBEq mp (Bindings val3) = none
+
+The two theorems below are the headlines at that premise, i.e. with `hnt` (`NeutralTables val3`) and
+`hpc` (`PairsCovered` at `val3`'s bindings) replaced by one container fact.  They are the ones a
+caller should target: the value half's remaining residues are `hpwm` (`WritesCovered pw sem`, s109)
+and `hdisj`, both *inputs*/container statements, the coherence hypothesis `hcc` not among them.
+
+`hdisj` is not proved here.  What has to be proved is the trie's own correctness ("a product whose
+group path the trie holds at its end is skipped"), which is a development about
+`MultiTapeProductTrie.insert_product`/`advance_exclusions`/`satisfiable_with`, not about tables —
+see `summaries/claim2_hv_finding.md`. -/
+
+open AutomataBuilder.ProductWritesMergeClassSpecs (ClassDisjoint)
+
+/-- **The endpoints' `hrw` without `val3`'s tables.**  `hpc`/`hnt` are replaced by the container fact
+`ClassDisjoint pre val3`; the analysis' side stays `hpwm`. -/
+theorem matchingWritesCovered_of_compileTapes_absent
+    (self : automata.multi_tape_builder.MultiTapeBuilder) (products : Slice MTP)
+    (exts : alloc.vec.Vec IndexSet)
+    (pwm pwm0 epw val3 pwm1 pwm2 : PWM) (pw : WriteMap) (rr : RemapC) (ts : TermSlice)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (pre0 pre : Trie)
+    (hnew : automata.product_writes_map.ProductWritesMap.new = Result.ok pwm0)
+    (hspawn :
+      automata.multi_tape_product_trie.MultiTapeProductTrie.spawn_root = Result.ok pre0)
+    (hpass : automata.multi_tape_builder.MultiTapeBuilder._insert_extended_products
+      self products exts pwm pwm0 pre0 = Result.ok (core.result.Result.Ok (), epw, pre))
+    (hbuild : automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map
+      overlaps pre = Result.ok (core.result.Result.Ok val3))
+    (h1 : automata.product_writes_map.ProductWritesMap.merge pwm0 epw
+      = Result.ok (core.result.Result.Ok (), pwm1))
+    (h2 : automata.product_writes_map.ProductWritesMap.merge pwm1 val3
+      = Result.ok (core.result.Result.Ok (), pwm2))
+    (hpwm : BindingsCovered pw (Bindings pwm))
+    (hdisj : ClassDisjoint pre val3) :
+    AutomataBuilder.ComboStepTotalSpecs.MatchingWritesCovered pre pwm2 rr pw ts :=
+  AutomataBuilder.MatchingWritesContentsSpecs.matchingWritesCovered_of_stored pre pwm2 rr pw ts
+    (AutomataBuilder.ProductWritesMergeClassSpecs.storedWritesCovered_of_compileTapes_absent
+      self products exts pwm pwm0 epw val3 pwm1 pwm2 pw overlaps pre0 pre hnew hspawn hpass hbuild
+      h1 h2 hpwm hdisj)
+
+/-- **The intermediate `WritesOk` without `val3`'s tables** — the same, with the trie's load
+discharged (`LoadProductsTotalSpecs.loadProductsTotal`). -/
+theorem writesOk_of_compileTapes_absent
+    (self : automata.multi_tape_builder.MultiTapeBuilder) (products : Slice MTP)
+    (exts : alloc.vec.Vec IndexSet)
+    (pwm pwm0 epw val3 pwm1 pwm2 : PWM) (pw : WriteMap) (rr : RemapC) (ts : TermSlice)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (pre0 pre : Trie)
+    (hnew : automata.product_writes_map.ProductWritesMap.new = Result.ok pwm0)
+    (hspawn :
+      automata.multi_tape_product_trie.MultiTapeProductTrie.spawn_root = Result.ok pre0)
+    (hpass : automata.multi_tape_builder.MultiTapeBuilder._insert_extended_products
+      self products exts pwm pwm0 pre0 = Result.ok (core.result.Result.Ok (), epw, pre))
+    (hbuild : automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map
+      overlaps pre = Result.ok (core.result.Result.Ok val3))
+    (h1 : automata.product_writes_map.ProductWritesMap.merge pwm0 epw
+      = Result.ok (core.result.Result.Ok (), pwm1))
+    (h2 : automata.product_writes_map.ProductWritesMap.merge pwm1 val3
+      = Result.ok (core.result.Result.Ok (), pwm2))
+    (hpwm : BindingsCovered pw (Bindings pwm))
+    (hdisj : ClassDisjoint pre val3) :
+    AutomataBuilder.CompileTapesRefinement.WritesOk pre pwm2 rr pw ts :=
+  AutomataBuilder.ComboStepTotalSpecs.writesOk_of_matchingWritesCovered pre pwm2 rr pw ts
+    (AutomataBuilder.LoadProductsTotalSpecs.loadProductsTotal pre)
+    (matchingWritesCovered_of_compileTapes_absent self products exts pwm pwm0 epw val3 pwm1 pwm2
+      pw rr ts overlaps pre0 pre hnew hspawn hpass hbuild h1 h2 hpwm hdisj)
+
+/-- **The endpoints' `hrw` from the transition relation, without `val3`'s tables** — the value
+half's semantic residue `hws` plus the container fact `hdisj`, and nothing about the overlap
+relation's combos. -/
+theorem matchingWritesCovered_of_compileTapes_sem_absent
+    (self : automata.multi_tape_builder.MultiTapeBuilder) (products : Slice MTP)
+    (exts : alloc.vec.Vec IndexSet)
+    (pwm pwm0 epw val3 pwm1 pwm2 : PWM) (pw : WriteMap) (rr : RemapC) (ts : TermSlice)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (pre0 pre : Trie)
+    {sem : AutomataBuilder.BindingsCoveredStateEqMapSpecs.Sem} (req : Bool)
+    (hrev : automata.multi_tape_automata.MultiTapeAutomata.reverse_state_eq_map sem req
+      = Result.ok (core.result.Result.Ok pwm))
+    (hnew : automata.product_writes_map.ProductWritesMap.new = Result.ok pwm0)
+    (hspawn :
+      automata.multi_tape_product_trie.MultiTapeProductTrie.spawn_root = Result.ok pre0)
+    (hpass : automata.multi_tape_builder.MultiTapeBuilder._insert_extended_products
+      self products exts pwm pwm0 pre0 = Result.ok (core.result.Result.Ok (), epw, pre))
+    (hbuild : automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map
+      overlaps pre = Result.ok (core.result.Result.Ok val3))
+    (h1 : automata.product_writes_map.ProductWritesMap.merge pwm0 epw
+      = Result.ok (core.result.Result.Ok (), pwm1))
+    (h2 : automata.product_writes_map.ProductWritesMap.merge pwm1 val3
+      = Result.ok (core.result.Result.Ok (), pwm2))
+    (hws : WritesCovered pw sem)
+    (hdisj : ClassDisjoint pre val3) :
+    AutomataBuilder.ComboStepTotalSpecs.MatchingWritesCovered pre pwm2 rr pw ts :=
+  matchingWritesCovered_of_compileTapes_absent self products exts pwm pwm0 epw val3 pwm1 pwm2 pw
+    rr ts overlaps pre0 pre hnew hspawn hpass hbuild h1 h2
+    (bindingsCovered_of_state_eq_map hrev hws) hdisj
+
+/-- **The intermediate `WritesOk` from the transition relation, without `val3`'s tables.** -/
+theorem writesOk_of_compileTapes_sem_absent
+    (self : automata.multi_tape_builder.MultiTapeBuilder) (products : Slice MTP)
+    (exts : alloc.vec.Vec IndexSet)
+    (pwm pwm0 epw val3 pwm1 pwm2 : PWM) (pw : WriteMap) (rr : RemapC) (ts : TermSlice)
+    (overlaps : automata.tape_overlaps.TapeOverlaps) (pre0 pre : Trie)
+    {sem : AutomataBuilder.BindingsCoveredStateEqMapSpecs.Sem} (req : Bool)
+    (hrev : automata.multi_tape_automata.MultiTapeAutomata.reverse_state_eq_map sem req
+      = Result.ok (core.result.Result.Ok pwm))
+    (hnew : automata.product_writes_map.ProductWritesMap.new = Result.ok pwm0)
+    (hspawn :
+      automata.multi_tape_product_trie.MultiTapeProductTrie.spawn_root = Result.ok pre0)
+    (hpass : automata.multi_tape_builder.MultiTapeBuilder._insert_extended_products
+      self products exts pwm pwm0 pre0 = Result.ok (core.result.Result.Ok (), epw, pre))
+    (hbuild : automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map
+      overlaps pre = Result.ok (core.result.Result.Ok val3))
+    (h1 : automata.product_writes_map.ProductWritesMap.merge pwm0 epw
+      = Result.ok (core.result.Result.Ok (), pwm1))
+    (h2 : automata.product_writes_map.ProductWritesMap.merge pwm1 val3
+      = Result.ok (core.result.Result.Ok (), pwm2))
+    (hws : WritesCovered pw sem)
+    (hdisj : ClassDisjoint pre val3) :
+    AutomataBuilder.CompileTapesRefinement.WritesOk pre pwm2 rr pw ts :=
+  writesOk_of_compileTapes_absent self products exts pwm pwm0 epw val3 pwm1 pwm2 pw
+    rr ts overlaps pre0 pre hnew hspawn hpass hbuild h1 h2
+    (bindingsCovered_of_state_eq_map hrev hws) hdisj
 
 end
 
