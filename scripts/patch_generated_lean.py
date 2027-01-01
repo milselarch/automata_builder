@@ -118,8 +118,14 @@ REWRITES = [
 # progress" and a bogus type mismatch, while the declarations themselves still elaborate.
 # Marking the abbreviation reducible is semantically void and restores the elaboration.
 REDUCIBLE_TYPES = [
+    ("automata.terms_multitape.OrdMultiTapeProduct.cmp.closure",
+     "the environment of `MultiTapeProduct`'s `cmp` closure"),
+    ("automata.terms_multitape.OrdMultiTapeTerm.cmp.closure",
+     "the environment of `MultiTapeTerm`'s `cmp` closure"),
     ("automata.multi_tape_product_trie.terms_satisfiable_with.closure",
      "the environment of `terms_satisfiable_with`'s `find` closure"),
+    ("automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map.closure",
+     "the environment of `build_product_same_writes_map`'s closure"),
 ]
 
 
