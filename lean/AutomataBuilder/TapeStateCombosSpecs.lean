@@ -715,6 +715,433 @@ theorem cartesian_product_sound {T : Type _} (inst : core.clone.Clone T)
   subst hc
   exact absurd hx (by simp)
 
+/-! ## §3b Distinct tapes in a combo
+
+`combo_to_group_keyNodup` (`InsertProductReachSpecs`) assumes a combo carries at most one state
+per tape, i.e. its states' `tape_no`s are pairwise distinct.  That is what `build_tape_state_combos`
+builds: `group_states_by_tape` keys its map by `tape_no` (so the keys are distinct, §2c below), and
+`cartesian_product` picks one item from each per-tape list, so every combo's `tape_no`s are pairwise
+distinct.  `TagsDistinct` states this directly, and the loop lemmas below carry it through the
+three nested cartesian-product loops. -/
+
+/-- A combo's states have pairwise distinct tape numbers. -/
+def TagsDistinct (c : List MTS) : Prop :=
+  (c.map (fun s => s.tape_no)).Nodup
+
+theorem tagsDistinct_append_single {c : List MTS} {x : MTS}
+    (hc : TagsDistinct c) (hx : x.tape_no ∉ c.map (fun s => s.tape_no)) :
+    TagsDistinct (c ++ [x]) := by
+  unfold TagsDistinct at *
+  rw [List.map_append, List.map_cons, List.map_nil]
+  refine List.nodup_append.mpr ⟨hc, by simp, ?_⟩
+  intro a ha b hb
+  rw [List.mem_singleton] at hb
+  subst hb
+  exact fun hab => hx (hab ▸ ha)
+
+/-- A `Nodup` list of tags separates any two members of the list with equal tags. -/
+theorem nodup_map_eq_of_mem {T U : Type _} {f : T → U} {l : List T}
+    (h : (l.map f).Nodup) {x y : T} (hx : x ∈ l) (hy : y ∈ l) (hxy : f x = f y) :
+    x = y := by
+  induction l with
+  | nil => exact absurd hx (by simp)
+  | cons a rest ih =>
+    rw [List.map_cons, List.nodup_cons] at h
+    obtain ⟨hnot, hnd⟩ := h
+    rcases List.mem_cons.mp hx with rfl | hx'
+    · rcases List.mem_cons.mp hy with rfl | hy'
+      · rfl
+      · exact absurd (List.mem_map.mpr ⟨y, hy', hxy.symm⟩) hnot
+    · rcases List.mem_cons.mp hy with rfl | hy'
+      · exact absurd (List.mem_map.mpr ⟨x, hx', hxy⟩) hnot
+      · exact ih hnd hx' hy'
+
+/-- **`cartesian_product_loop0_loop0_loop0` keeps distinct tapes** while extending one `combo` by
+items all of tape `t0` (and propagates any element predicate `Q`). -/
+theorem cpLoop0Loop0Loop0_tags
+    (inst : core.clone.Clone MTS) (hclone : ∀ x, inst.clone x = Result.ok x)
+    (combo : alloc.vec.Vec MTS) (t0 : Std.U16) (Q : MTS → Prop)
+    (hcombo : TagsDistinct combo.val)
+    (hdisj : ∀ y ∈ combo.val, y.tape_no ≠ t0)
+    (hQcombo : ∀ y ∈ combo.val, Q y) :
+    ∀ (items : List MTS) (it : core.slice.iter.Iter MTS), remaining it = items →
+      (∀ x ∈ items, x.tape_no = t0) →
+      (∀ x ∈ items, Q x) →
+      ∀ (next_combos : alloc.vec.Vec (alloc.vec.Vec MTS)),
+        (∀ c ∈ contents next_combos, TagsDistinct c) →
+        (∀ c ∈ contents next_combos, ∀ y ∈ c, Q y) →
+        ∀ v,
+          automata.multi_tape_builder.cartesian_product_loop0_loop0_loop0 inst it next_combos combo
+            = Result.ok v →
+          ∀ c ∈ contents v, TagsDistinct c ∧ ∀ y ∈ c, Q y := by
+  intro items
+  induction items with
+  | nil =>
+    intro it hnext hitems hQitems next_combos hacc hQacc v hv
+    obtain ⟨it', hst⟩ := sliceIter_next_nil it hnext
+    rw [automata.multi_tape_builder.cartesian_product_loop0_loop0_loop0.eq_1, hst] at hv
+    obtain rfl : next_combos = v := by simpa using hv
+    intro c hc
+    exact ⟨hacc c hc, hQacc c hc⟩
+  | cons x rest ih =>
+    intro it hnext hitems hQitems next_combos hacc hQacc v hv
+    obtain ⟨it', hst, hrem⟩ := sliceIter_next_cons it x rest hnext
+    rw [automata.multi_tape_builder.cartesian_product_loop0_loop0_loop0.eq_1, hst] at hv
+    simp only [Aeneas.Std.bind_ok] at hv
+    obtain ⟨combo', hclone', hv⟩ := bind_eq_ok hv
+    have hcombo' : combo' = combo := by
+      have h1 := AutomataBuilder.CloneSpecs.vec_clone_id inst hclone combo
+      rw [h1] at hclone'
+      exact (Result.ok_injective hclone').symm
+    rw [hcombo'] at hv
+    obtain ⟨t, ht, hv⟩ := bind_eq_ok hv
+    obtain ⟨ext1, hpush, hv⟩ := bind_eq_ok hv
+    obtain ⟨nc1, hpush2, hv⟩ := bind_eq_ok hv
+    have htx : t = x := (Result.ok_injective (by rw [hclone x] at ht; exact ht)).symm
+    rw [htx] at hpush
+    have hval1 : ext1.val = combo.val ++ [x] :=
+      AutomataBuilder.BuildRemapStatePathsSpecs.Vec_push_eq_of_ok hpush
+    have hval2 : nc1.val = next_combos.val ++ [ext1] :=
+      AutomataBuilder.BuildRemapStatePathsSpecs.Vec_push_eq_of_ok hpush2
+    have hxt0 : x.tape_no = t0 := hitems x List.mem_cons_self
+    have hxnot : x.tape_no ∉ combo.val.map (fun s => s.tape_no) := by
+      intro hm
+      obtain ⟨y, hy, hyx⟩ := List.mem_map.mp hm
+      exact hdisj y hy (hyx.trans hxt0)
+    have hcombo1 : TagsDistinct ext1.val := by
+      rw [hval1]; exact tagsDistinct_append_single hcombo hxnot
+    have hQcombo1 : ∀ y ∈ ext1.val, Q y := by
+      intro y hy
+      rw [hval1] at hy
+      rcases List.mem_append.mp hy with hy | hy
+      · exact hQcombo y hy
+      · rw [List.mem_singleton] at hy
+        rw [hy]
+        exact hQitems x List.mem_cons_self
+    have hacc1 : ∀ c ∈ contents nc1, TagsDistinct c := by
+      intro c hc
+      rw [contents, hval2, List.map_append, List.map_cons, List.map_nil] at hc
+      rcases List.mem_append.mp hc with hc | hc
+      · exact hacc c hc
+      · rw [List.mem_singleton] at hc
+        subst hc
+        exact hcombo1
+    have hQacc1 : ∀ c ∈ contents nc1, ∀ y ∈ c, Q y := by
+      intro c hc y hy
+      rw [contents, hval2, List.map_append, List.map_cons, List.map_nil] at hc
+      rcases List.mem_append.mp hc with hc | hc
+      · exact hQacc c hc y hy
+      · rw [List.mem_singleton] at hc
+        subst hc
+        exact hQcombo1 y hy
+    exact ih it' hrem (fun y hy => hitems y (List.mem_cons_of_mem x hy))
+      (fun y hy => hQitems y (List.mem_cons_of_mem x hy)) nc1 hacc1 hQacc1 v hv
+
+/-- **`cartesian_product_loop0_loop0` keeps distinct tapes** while extending every combo of
+`combos` by items all of tape `t0` (with `Q` propagated). -/
+theorem cpLoop0Loop0_tags
+    (inst : core.clone.Clone MTS) (hclone : ∀ x, inst.clone x = Result.ok x)
+    (sequence : alloc.vec.Vec MTS) (t0 : Std.U16) (Q : MTS → Prop)
+    (hseq : ∀ x ∈ sequence.val, x.tape_no = t0)
+    (hQseq : ∀ x ∈ sequence.val, Q x) :
+    ∀ (combos : List (alloc.vec.Vec MTS)) (it : core.slice.iter.Iter (alloc.vec.Vec MTS)),
+      remaining it = combos →
+      (∀ c ∈ combos, TagsDistinct c.val) →
+      (∀ c ∈ combos, ∀ y ∈ c.val, y.tape_no ≠ t0) →
+      (∀ c ∈ combos, ∀ y ∈ c.val, Q y) →
+      ∀ (next_combos : alloc.vec.Vec (alloc.vec.Vec MTS)),
+        (∀ c ∈ contents next_combos, TagsDistinct c) →
+        (∀ c ∈ contents next_combos, ∀ y ∈ c, Q y) →
+        ∀ v,
+          automata.multi_tape_builder.cartesian_product_loop0_loop0 inst it sequence next_combos
+            = Result.ok v →
+          ∀ c ∈ contents v, TagsDistinct c ∧ ∀ y ∈ c, Q y := by
+  intro combos
+  induction combos with
+  | nil =>
+    intro it hrem hcombos hdisj hQcombos next_combos hacc hQacc v hv
+    obtain ⟨it', hst⟩ := sliceIter_next_nil it hrem
+    rw [automata.multi_tape_builder.cartesian_product_loop0_loop0.eq_1, hst] at hv
+    obtain rfl : next_combos = v := by simpa using hv
+    intro c hc
+    exact ⟨hacc c hc, hQacc c hc⟩
+  | cons c cs ih =>
+    intro it hrem hcombos hdisj hQcombos next_combos hacc hQacc v hv
+    obtain ⟨it', hst, hrem'⟩ := sliceIter_next_cons it c cs hrem
+    rw [automata.multi_tape_builder.cartesian_product_loop0_loop0.eq_1, hst] at hv
+    simp only [Aeneas.Std.bind_ok] at hv
+    rw [show core.slice.Slice.iter (alloc.vec.Vec.deref sequence)
+        = Result.ok { slice := alloc.vec.Vec.deref sequence, i := 0#usize } from rfl] at hv
+    simp only [Aeneas.Std.bind_ok] at hv
+    obtain ⟨nc1, hloop, hv⟩ := bind_eq_ok hv
+    have hnc1 := cpLoop0Loop0Loop0_tags inst hclone c t0 Q
+      (hcombos c List.mem_cons_self) (hdisj c List.mem_cons_self) (hQcombos c List.mem_cons_self)
+      sequence.val
+      ({ slice := alloc.vec.Vec.deref sequence, i := 0#usize } :
+        core.slice.iter.Iter MTS)
+      ((CompileTapesCombos.remaining_zero (alloc.vec.Vec.deref sequence)).trans
+        (CompileTapesCombos.deref_val sequence))
+      hseq hQseq next_combos hacc hQacc nc1 hloop
+    refine ih it' hrem' (fun c' hc' => hcombos c' (List.mem_cons_of_mem c hc'))
+      (fun c' hc' => hdisj c' (List.mem_cons_of_mem c hc'))
+      (fun c' hc' => hQcombos c' (List.mem_cons_of_mem c hc')) nc1
+      (fun c' hc' => (hnc1 c' hc').1) (fun c' hc' y hy => (hnc1 c' hc').2 y hy) v hv
+
+/-- **`cartesian_product_loop0` keeps distinct tapes.**  The `tags` list labels the remaining
+sequences: each sequence's items all sit at its tag, and the tags are `Nodup`.  Combos already
+built avoid the remaining tags. -/
+theorem cpLoop0_tags
+    (inst : core.clone.Clone MTS) (hclone : ∀ x, inst.clone x = Result.ok x) :
+    ∀ (seqs : List (alloc.vec.Vec MTS)) (tags : List Std.U16),
+      tags.length = seqs.length →
+      tags.Nodup →
+      (∀ i (hi : i < seqs.length), ∀ x ∈ (seqs.get ⟨i, hi⟩).val,
+        x.tape_no = tags.getD i 0#u16) →
+      ∀ (combos : alloc.vec.Vec (alloc.vec.Vec MTS))
+        (it : core.slice.iter.Iter (alloc.vec.Vec MTS)),
+        remaining it = seqs →
+        (∀ c ∈ contents combos, TagsDistinct c) →
+        (∀ c ∈ contents combos, ∀ y ∈ c, y.tape_no ∉ tags) →
+        ∀ v,
+          automata.multi_tape_builder.cartesian_product_loop0 inst it combos = Result.ok v →
+          ∀ c ∈ contents v, TagsDistinct c := by
+  intro seqs
+  induction seqs with
+  | nil =>
+    intro tags hlen hnodup htag combos it hrem hcombos hdisj v hv
+    obtain ⟨it', hst⟩ := sliceIter_next_nil it hrem
+    rw [automata.multi_tape_builder.cartesian_product_loop0.eq_1, hst] at hv
+    obtain rfl : combos = v := by simpa using hv
+    exact hcombos
+  | cons sequence rest ih =>
+    intro tags hlen hnodup htag combos it hrem hcombos hdisj v hv
+    cases tags with
+    | nil => simp at hlen
+    | cons t0 tags' =>
+      have hlen' : tags'.length = rest.length := by simpa using hlen
+      have hnodup' : tags'.Nodup := (List.nodup_cons.mp hnodup).2
+      have ht0n : t0 ∉ tags' := (List.nodup_cons.mp hnodup).1
+      have hseq0 : ∀ x ∈ sequence.val, x.tape_no = t0 := by
+        intro x hx
+        have hh := htag 0 (by simp) x (by simpa using hx)
+        simpa using hh
+      have htag' : ∀ i (hi : i < rest.length), ∀ x ∈ (rest.get ⟨i, hi⟩).val,
+          x.tape_no = tags'.getD i 0#u16 := by
+        intro i hi x hx
+        have hh := htag (i + 1) (by simp [hi]) x (by simpa using hx)
+        simpa using hh
+      obtain ⟨it', hst, hrem'⟩ := sliceIter_next_cons it sequence rest hrem
+      rw [automata.multi_tape_builder.cartesian_product_loop0.eq_1, hst] at hv
+      simp only [Aeneas.Std.bind_ok] at hv
+      obtain ⟨i2, hmul, hv⟩ := bind_eq_ok hv
+      rw [show core.slice.Slice.iter (alloc.vec.Vec.deref combos)
+          = Result.ok { slice := alloc.vec.Vec.deref combos, i := 0#usize } from rfl] at hv
+      simp only [Aeneas.Std.bind_ok] at hv
+      obtain ⟨nc1, hloop, hv⟩ := bind_eq_ok hv
+      have hcombosList : ∀ c ∈ combos.val, TagsDistinct c.val := by
+        intro c hc
+        exact hcombos c (List.mem_map_of_mem hc)
+      have hdisj0 : ∀ c ∈ combos.val, ∀ y ∈ c.val, y.tape_no ≠ t0 := by
+        intro c hc y hy hyt
+        exact hdisj c (List.mem_map_of_mem hc) y hy
+          (by rw [hyt]; exact List.mem_cons_self)
+      have hQdisj : ∀ c ∈ combos.val, ∀ y ∈ c.val, y.tape_no ∉ tags' := by
+        intro c hc y hy hy'
+        exact hdisj c (List.mem_map_of_mem hc) y hy (List.mem_cons_of_mem t0 hy')
+      have hQseq0 : ∀ x ∈ sequence.val, x.tape_no ∉ tags' := by
+        intro x hx hx'
+        exact ht0n (by rw [← hseq0 x hx]; exact hx')
+      have hnc1 := cpLoop0Loop0_tags inst hclone sequence t0
+        (fun y : MTS => y.tape_no ∉ tags') hseq0 hQseq0
+        combos
+        ({ slice := alloc.vec.Vec.deref combos, i := 0#usize } :
+          core.slice.iter.Iter (alloc.vec.Vec MTS))
+        ((CompileTapesCombos.remaining_zero (alloc.vec.Vec.deref combos)).trans
+          (CompileTapesCombos.deref_val combos))
+        hcombosList hdisj0 hQdisj
+        (alloc.vec.Vec.with_capacity (alloc.vec.Vec MTS) i2)
+        (by
+          intro c hc
+          rw [contents, vec_with_capacity_val, List.map_nil] at hc
+          exact absurd hc (by simp))
+        (by
+          intro c hc
+          rw [contents, vec_with_capacity_val, List.map_nil] at hc
+          exact absurd hc (by simp))
+        nc1 hloop
+      refine ih tags' hlen' hnodup' htag' nc1 it' hrem'
+        (fun c hc => (hnc1 c hc).1)
+        (fun c hc y hy => (hnc1 c hc).2 y hy) v hv
+
+/-- **`cartesian_product` keeps distinct tapes**: if the sequence list is tagged by `Nodup`
+tape numbers which are each sequence's elements' `tape_no`, then every combo it returns has
+pairwise distinct tape numbers. -/
+theorem cartesian_product_tags
+    (inst : core.clone.Clone MTS) (hclone : ∀ x, inst.clone x = Result.ok x)
+    (sequences : Slice (alloc.vec.Vec MTS)) (tags : List Std.U16)
+    (hlen : tags.length = sequences.val.length) (hnodup : tags.Nodup)
+    (htag : ∀ i (hi : i < sequences.val.length),
+      ∀ x ∈ (sequences.val.get ⟨i, hi⟩).val, x.tape_no = tags.getD i 0#u16) :
+    ∀ v, automata.multi_tape_builder.cartesian_product inst sequences = Result.ok v →
+      ∀ c ∈ contents v, TagsDistinct c := by
+  intro v hv
+  simp only [automata.multi_tape_builder.cartesian_product] at hv
+  simp only [Aeneas.Std.lift, Aeneas.Std.bind_ok] at hv
+  rw [show core.slice.Slice.iter sequences
+      = Result.ok { slice := sequences, i := 0#usize } from rfl] at hv
+  simp only [Aeneas.Std.bind_ok] at hv
+  refine cpLoop0_tags inst hclone sequences.val tags hlen hnodup htag _ _ ?_ ?_ ?_ v hv
+  · exact (CompileTapesCombos.remaining_zero sequences)
+  · intro c hc
+    simp only [contents, into_vec_singleton, vec_with_capacity_val, List.map_cons, List.map_nil,
+      List.mem_singleton] at hc
+    subst hc
+    simp [TagsDistinct]
+  · intro c hc y hy
+    simp only [contents, into_vec_singleton, vec_with_capacity_val, List.map_cons, List.map_nil,
+      List.mem_singleton] at hc
+    subst hc
+    simp at hy
+
+/-! ### §3c The per-tape map's keys are distinct -/
+
+theorem entryIndexBy_some_getElem? {K V : Type _} (eq : K → K → Bool)
+    (heq : ∀ a b : K, eq a b = true ↔ a = b) (k : K) :
+    ∀ {es : List (K × V)} {p : V × Nat}, entryIndexBy eq k es = some p →
+      (es.map (fun q => q.1))[p.2]? = some k := by
+  intro es
+  induction es with
+  | nil => intro p h; cases h
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro p h
+    simp only [entryIndexBy] at h
+    by_cases hc : eq k k' = true
+    · rw [if_pos hc] at h
+      have hk : k = k' := (heq k k').mp hc
+      have hp : p = (v', 0) := by simpa using h.symm
+      rw [hp, hk]
+      rfl
+    · rw [if_neg hc] at h
+      cases hrec : entryIndexBy eq k rest with
+      | none => rw [hrec] at h; cases h
+      | some q =>
+        rw [hrec] at h
+        simp only [Option.map_some, Option.some.injEq] at h
+        have hp : p = (q.1, q.2 + 1) := by simpa using h.symm
+        rw [hp]
+        simpa using ih hrec
+
+theorem entryIndexBy_none_absent {K V : Type _} (eq : K → K → Bool)
+    (heq : ∀ a b : K, eq a b = true ↔ a = b) (k : K) :
+    ∀ {es : List (K × V)}, entryIndexBy eq k es = none → ∀ p ∈ es, p.1 ≠ k := by
+  intro es
+  induction es with
+  | nil => intro _ p hp; exact absurd hp (by simp)
+  | cons kv rest ih =>
+    obtain ⟨k', v'⟩ := kv
+    intro h p hp
+    simp only [entryIndexBy] at h
+    by_cases hc : eq k k' = true
+    · rw [if_pos hc] at h
+      cases h
+    · rw [if_neg hc] at h
+      rcases List.mem_cons.mp hp with rfl | hp'
+      · exact fun hkk => hc ((heq k k').mpr hkk.symm)
+      · refine ih ?_ p hp'
+        cases hrec : entryIndexBy eq k rest with
+        | none => rfl
+        | some q => rw [hrec] at h; cases h
+
+theorem map_set_eq {α β : Type _} (f : α → β) :
+    ∀ (l : List α) (i : Nat) (a : α), (l.set i a).map f = (l.map f).set i (f a) := by
+  intro l
+  induction l with
+  | nil => intro i a; cases i <;> rfl
+  | cons b bs ih =>
+    intro i a
+    cases i with
+    | zero => rfl
+    | succ j => simp [List.set_cons_succ, ih]
+
+theorem set_eq_self_of_getElem? {α : Type _} :
+    ∀ {l : List α} {i : Nat} {a : α}, l[i]? = some a → l.set i a = l := by
+  intro l
+  induction l with
+  | nil => intro i a h; cases h
+  | cons b bs ih =>
+    intro i a h
+    cases i with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+      rw [h]
+      rfl
+    | succ j =>
+      simp only [List.getElem?_cons_succ, List.set_cons_succ] at h ⊢
+      rw [ih h]
+
+/-- `putState` keeps the tape keys distinct. -/
+theorem putState_keysNodup (es : List (Std.U16 × StateSet)) (k : MTS)
+    (h : (es.map (fun p => p.1)).Nodup) :
+    ((putState es k).map (fun p => p.1)).Nodup := by
+  unfold putState
+  cases he : entryIndexBy eqU16 k.tape_no es with
+  | none =>
+    dsimp only
+    have hne : ∀ p ∈ es, p.1 ≠ k.tape_no :=
+      entryIndexBy_none_absent eqU16 AutomataBuilder.WhitelistContentSpecs.eqU16_true_iff
+        k.tape_no he
+    rw [List.map_append, List.map_cons, List.map_nil]
+    refine List.nodup_append.mpr ⟨h, by simp, ?_⟩
+    intro a ha b hb
+    rw [List.mem_singleton] at hb
+    subst hb
+    intro hab
+    obtain ⟨p, hp, hp1⟩ := List.mem_map.mp ha
+    exact hne p hp (hp1.trans hab)
+  | some p =>
+    obtain ⟨bs0, i⟩ := p
+    dsimp only
+    have hget := entryIndexBy_some_getElem? eqU16
+      AutomataBuilder.WhitelistContentSpecs.eqU16_true_iff k.tape_no he
+    have hset : ((es.set i (k.tape_no, { elems := (AutomataBuilder.BTreeEntrySpecs.setInsertBy
+        AutomataBuilder.KeyEqSpecs.mtStateBEq k bs0.elems).2 })).map (fun q => q.1))
+        = (es.map (fun q => q.1)) := by
+      rw [map_set_eq (fun q : Std.U16 × StateSet => q.1)]
+      exact set_eq_self_of_getElem? hget
+    rw [hset]
+    exact h
+
+/-- The `putState` fold keeps the tape keys distinct. -/
+theorem foldl_putState_keysNodup :
+    ∀ (l : List MTS) (es : List (Std.U16 × StateSet)),
+      (es.map (fun p => p.1)).Nodup →
+      ((l.foldl putState es).map (fun p => p.1)).Nodup := by
+  intro l
+  induction l with
+  | nil => intro es h; simpa using h
+  | cons k rest ih =>
+    intro es h
+    rw [List.foldl_cons]
+    exact ih (putState es k) (putState_keysNodup es k h)
+
+/-- **`group_states_by_tape`'s map has distinct tape keys.** -/
+theorem group_states_by_tape_keysNodup (self : automata.tape_overlaps.TapeOverlaps) :
+    ∀ (bm : TapeMap),
+      automata.tape_overlaps.TapeOverlaps.group_states_by_tape self = Result.ok bm →
+      (bm.entries.map (fun p => p.1)).Nodup := by
+  intro bm h
+  simp only [automata.tape_overlaps.TapeOverlaps.group_states_by_tape,
+    alloc.collections.btree.map.BTreeMapKVGlobal.new,
+    alloc.collections.btree.map.BTreeMap.keys, Aeneas.Std.bind_ok] at h
+  rw [group_states_by_tape_loop_eq (self.overlaps.entries.map (fun p => p.1))
+    ({ keys := self.overlaps.entries.map (fun p => p.1) } : KeyIter)
+    ({ entries := [] } : TapeMap) rfl] at h
+  simp only [Result.ok.injEq] at h
+  subst h
+  exact foldl_putState_keysNodup (self.overlaps.entries.map (fun p => p.1)) []
+    (by simp)
+
 /-! ## §4 The headlines -/
 
 /-- **`build_tape_state_combos` adds no new state**: every state of every combo is a key of the
@@ -751,6 +1178,86 @@ theorem build_tape_state_combos_sound
   rw [← hps] at hsvval
   exact (group_states_by_tape_sound overlaps bm hbm p.1 p.2 hp s
     (by rw [hsvval]; exact hxs)).2
+
+/-- **Every combo `build_tape_state_combos` builds has one state per tape**: its states'
+`tape_no`s are pairwise distinct.  This is the hypothesis `combo_to_group_keyNodup`
+(`InsertProductReachSpecs`) asks for. -/
+theorem build_tape_state_combos_distinct_tape
+    (overlaps : automata.tape_overlaps.TapeOverlaps) :
+    ∀ (combos : alloc.vec.Vec (alloc.vec.Vec MTS)),
+      automata.multi_tape_builder.MultiTapeBuilder.build_tape_state_combos overlaps
+        = Result.ok combos →
+      ∀ c ∈ CombosOf (alloc.vec.Vec.deref combos), TagsDistinct c := by
+  intro combos h
+  simp only [automata.multi_tape_builder.MultiTapeBuilder.build_tape_state_combos] at h
+  obtain ⟨bm, hbm, h⟩ := bind_eq_ok h
+  simp only [alloc.collections.btree.map.BTreeMap.into_values,
+    core.iter.traits.iterator.Iterator.map.default, Aeneas.Std.bind_ok] at h
+  obtain ⟨states, hstates, h⟩ := bind_eq_ok h
+  have hval := collect_map_intoValues_val
+    automata.multi_tape_builder.MultiTapeBuilder.build_tape_state_combos.closure.Insts.CoreOpsFunctionFnMutTupleBTreeSetMultiTapeStateGlobalVecMultiTapeState
+    (fun bs : StateSet => bs.elems) () (stateCombosClosure_call_mut ()) bm states hstates
+  have hval' : (alloc.vec.Vec.deref states).val.map (fun x => x.val)
+      = bm.entries.map (fun p => p.2.elems) := by
+    rw [CompileTapesCombos.deref_val]
+    calc states.val.map (fun x => x.val)
+        = (bm.entries.map (fun p => p.2)).map (fun bs => bs.elems) := hval
+      _ = bm.entries.map (fun p => p.2.elems) := by
+        rw [List.map_map]; rfl
+  have hlenStates : (alloc.vec.Vec.deref states).val.length = bm.entries.length := by
+    have hl := congrArg List.length hval'
+    simp only [List.length_map] at hl
+    simpa only [CompileTapesCombos.deref_val] using hl
+  have hnodup : (bm.entries.map (fun p => p.1)).Nodup :=
+    group_states_by_tape_keysNodup overlaps bm hbm
+  have hlen : (bm.entries.map (fun p => p.1)).length
+      = (alloc.vec.Vec.deref states).val.length := by
+    rw [List.length_map]
+    exact hlenStates.symm
+  have htag : ∀ i (hi : i < (alloc.vec.Vec.deref states).val.length),
+      ∀ x ∈ ((alloc.vec.Vec.deref states).val.get ⟨i, hi⟩).val,
+        x.tape_no = (bm.entries.map (fun p => p.1)).getD i 0#u16 := by
+    intro i hi x hx
+    have hi' : i < bm.entries.length := by rw [← hlenStates]; exact hi
+    have hgetval : ((alloc.vec.Vec.deref states).val.get ⟨i, hi⟩).val
+        = (bm.entries.get ⟨i, hi'⟩).2.elems := by
+      have hcong := congrArg (fun l => l[i]?) hval'
+      simp only [List.getElem?_map] at hcong
+      rw [List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hi'] at hcong
+      simp only [Option.map_some, Option.some.injEq] at hcong
+      exact hcong
+    have hxmem : x ∈ (bm.entries.get ⟨i, hi'⟩).2.elems := by
+      rw [← hgetval]; exact hx
+    have hmem : bm.entries.get ⟨i, hi'⟩ ∈ bm.entries := List.getElem_mem hi'
+    have hsnd := (group_states_by_tape_sound overlaps bm hbm
+      (bm.entries.get ⟨i, hi'⟩).1 (bm.entries.get ⟨i, hi'⟩).2 hmem x hxmem).1
+    have htagget : (bm.entries.map (fun p => p.1)).getD i 0#u16
+        = (bm.entries.get ⟨i, hi'⟩).1 := by
+      have hidx : i < (bm.entries.map (fun p => p.1)).length := by rwa [List.length_map]
+      rw [← List.getElem_eq_getD (l := bm.entries.map (fun p => p.1)) (i := i)
+        (h := hidx) (0#u16 : Std.U16)]
+      simp only [List.getElem_map]
+      rfl
+    rw [htagget]
+    exact hsnd
+  have hres := cartesian_product_tags
+    automata.terms_multitape.MultiTapeState.Insts.CoreCloneClone
+    AutomataBuilder.CloneSpecs.multiTapeState_clone_id
+    (alloc.vec.Vec.deref states) (bm.entries.map (fun p => p.1)) hlen hnodup htag combos h
+  intro c hc
+  exact hres c (by simpa only [CombosOf, contents, CompileTapesCombos.deref_val] using hc)
+
+/-- The same at the element level: two states of a combo with the same tape number are equal. -/
+theorem build_tape_state_combos_one_per_tape
+    (overlaps : automata.tape_overlaps.TapeOverlaps) :
+    ∀ (combos : alloc.vec.Vec (alloc.vec.Vec MTS)),
+      automata.multi_tape_builder.MultiTapeBuilder.build_tape_state_combos overlaps
+        = Result.ok combos →
+      ∀ c ∈ CombosOf (alloc.vec.Vec.deref combos), ∀ s1 ∈ c, ∀ s2 ∈ c,
+        s1.tape_no = s2.tape_no → s1 = s2 := by
+  intro combos h c hc s1 hs1 s2 hs2 htn
+  exact nodup_map_eq_of_mem (build_tape_state_combos_distinct_tape overlaps combos h c hc)
+    hs1 hs2 htn
 
 /-- **`hcc` from the overlap relation's `entries`.**  Every key of `overlaps.overlaps` that is a
 write of the query's table `pw` makes every state of every combo one. -/

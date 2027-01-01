@@ -40,6 +40,7 @@ import AutomataBuilder.InsertProductContentsSpecs
 import AutomataBuilder.RepresentabilitySpecs
 import AutomataBuilder.LoadProductsTotalSpecs
 import AutomataBuilder.SameWritesRootsSpecs
+import AutomataBuilder.TapeStateCombosSpecs
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -484,6 +485,27 @@ theorem combo_to_group_keyNodup {combo : Slice MTS} {off : Std.I64} {g : OGT}
     simpa using htn
   have hs : s1 = s2 := hdistinct s1 hs1 s2 hs2 htn'
   rw [hst1, hst2, hs]
+
+/-- **The pushed path's groups are `KeyNodup`, unconditionally**: the combos
+`build_tape_state_combos` returns carry one state per tape
+(`TapeStateCombosSpecs.build_tape_state_combos_one_per_tape`), so `combo_to_group`'s group has
+pairwise distinct `(position, tape_no)` keys.  This discharges the one hypothesis of
+`combo_to_group_keyNodup` at its actual call site. -/
+theorem build_tape_state_combos_combo_to_group_keyNodup
+    (overlaps : automata.tape_overlaps.TapeOverlaps)
+    (combos : alloc.vec.Vec (alloc.vec.Vec MTS))
+    (hbuild : automata.multi_tape_builder.MultiTapeBuilder.build_tape_state_combos overlaps
+      = Result.ok combos)
+    {combo : Slice MTS} {off : Std.I64} {g : OGT}
+    (hcombo : combo.val ∈ AutomataBuilder.SameWritesRootsSpecs.CombosOf
+      (alloc.vec.Vec.deref combos))
+    (hg : automata.multi_tape_builder.MultiTapeBuilder.combo_to_group combo off = Result.ok g) :
+    KeyNodup g :=
+  combo_to_group_keyNodup
+    (fun s1 hs1 s2 hs2 htn =>
+      AutomataBuilder.TapeStateCombosSpecs.build_tape_state_combos_one_per_tape
+        overlaps combos hbuild combo.val hcombo s1 hs1 s2 hs2 htn)
+    hg
 
 end
 

@@ -2491,11 +2491,14 @@ def
     Visibility: public -/
 @[rust_fun
   "alloc::collections::btree::set::{core::convert::From<alloc::collections::btree::set::BTreeSet<@T, alloc::alloc::Global>, [@T; @N]>}::from"]
-axiom
+/- Modelled (session 126): the set's element list is the array's element list (the model only
+needs membership; all call sites build singletons). -/
+def
   alloc.collections.btree.set.BTreeSetTGlobal.Insts.CoreConvertFromArray.from
   {T : Type _} {N : Std.Usize} (corecmpOrdInst : core.cmp.Ord T) :
   Array T N → Result (alloc.collections.btree.set.BTreeSet T
-    alloc.alloc.Global)
+    alloc.alloc.Global) :=
+  fun arr => Result.ok { elems := arr.val }
 
 /-- [alloc::collections::btree::set::{impl core::iter::traits::iterator::Iterator<T> for alloc::collections::btree::set::IntoIter<T, A>}::next]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 1816:4-1816:35
@@ -2914,10 +2917,12 @@ def alloc.sync.Arc.new {T : Type _} (t : T) : Result (alloc.sync.Arc T) :=
     Name pattern: [alloc::sync::{core::clone::Clone<alloc::sync::Arc<@T>>}::clone]
     Visibility: public -/
 @[rust_fun "alloc::sync::{core::clone::Clone<alloc::sync::Arc<@T>>}::clone"]
-axiom alloc.sync.Arc.Insts.CoreCloneClone.clone
+/- Modelled: cloning an `Arc` copies the handle to the same pointee; in the
+one-field `Arc` model this is the identity. -/
+def alloc.sync.Arc.Insts.CoreCloneClone.clone
   {T : Type _} {A : Type _} (coreallocAllocatorCloneInst :
-  core.alloc.AllocatorClone A) :
-  alloc.sync.Arc T → Result (alloc.sync.Arc T)
+  core.alloc.AllocatorClone A) (a : alloc.sync.Arc T) :
+  Result (alloc.sync.Arc T) := Result.ok a
 
 /-- [alloc::sync::{impl core::ops::deref::Deref<T> for alloc::sync::Arc<T>}::deref]:
     Source: '/rustc/library/alloc/src/sync.rs', lines 2570:4-2570:25
@@ -3214,12 +3219,21 @@ def
     Visibility: public -/
 @[rust_fun
   "indexmap::map::iter::{core::iter::traits::iterator::Iterator<indexmap::map::iter::IterMut<'a, @K, @V>, (&'a @K, &'a mut @V)>}::next"]
-axiom
+/- Modelled (session 125): like `IndexMap::iter`, `IterMut` is its remaining binding
+list.  `next` peels the head; its write-back re-inserts a (possibly modified) item in
+front of the remaining entries (the returned option `none` restores the original item). -/
+def
   indexmap.map.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorPairSharedAKMutAV.next
-  {K : Type _} {V : Type _} :
-  indexmap.map.iter.IterMut K V → Result ((Option (K × V)) ×
+  {K : Type _} {V : Type _} (it : indexmap.map.iter.IterMut K V) :
+  Result ((Option (K × V)) ×
     (indexmap.map.iter.IterMut K V) × (indexmap.map.iter.IterMut K V →
-    Option (K × V) → indexmap.map.iter.IterMut K V))
+    Option (K × V) → indexmap.map.iter.IterMut K V)) :=
+  match it.entries with
+  | [] => Result.ok (none, it, fun it' _ => it')
+  | p :: rest =>
+    Result.ok (some p, { entries := rest },
+      fun it' new =>
+        { entries := (match new with | none => p | some q => q) :: it'.entries })
 
 /-- [indexmap::map::iter::{impl core::iter::traits::iterator::Iterator<&'a K> for indexmap::map::iter::Keys<'a, K, V>}::count]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 163:8-163:31; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/iter.rs', lines 342:4-342:38
@@ -3438,10 +3452,13 @@ def indexmap.map.IndexMap.iter
     Name pattern: [indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::iter_mut]
     Visibility: public -/
 @[rust_fun "indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::iter_mut"]
-axiom indexmap.map.IndexMap.iter_mut
-  {K : Type _} {V : Type _} {S : Type _} :
-  indexmap.map.IndexMap K V S → Result ((indexmap.map.iter.IterMut K V) ×
-    (indexmap.map.iter.IterMut K V → indexmap.map.IndexMap K V S))
+/- Modelled (session 125): the iterator carries the binding list and the write-back
+rebuilds the map from the iterator's final entries. -/
+def indexmap.map.IndexMap.iter_mut
+  {K : Type _} {V : Type _} {S : Type _} (m : indexmap.map.IndexMap K V S) :
+  Result ((indexmap.map.iter.IterMut K V) ×
+    (indexmap.map.iter.IterMut K V → indexmap.map.IndexMap K V S)) :=
+  Result.ok ({ entries := m.entries }, fun it => { entries := it.entries })
 
 /-- [indexmap::map::{indexmap::map::IndexMap<K, V, S>}::keys]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 247:4-247:40
