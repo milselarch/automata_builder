@@ -77,26 +77,59 @@ impl RenderFrame {
                 other: other.get_height(),
             });
         }
-        for (own_line, other_line) in self.lines.iter_mut().zip(other.lines.iter()) {
-            own_line.push_str(other_line);
+        // NOTE: build a fresh lines vector instead of mutating through
+        // `iter_mut().zip(iter())`: Aeneas models `Iterator` for `slice::IterMut`
+        // without its write-back function
+        let mut new_lines: Vec<String> = Vec::new();
+        for (own_line, other_line) in self.lines.iter().zip(other.lines.iter()) {
+            let mut new_line = own_line.clone();
+            new_line.push_str(other_line);
+            new_lines.push(new_line);
         }
+        self.lines = new_lines;
         Ok(self)
     }
 
     pub fn join_vertically(frames: &[RenderFrame]) -> Result<RenderFrame, RenderError> {
+        // NOTE: the error is accumulated instead of using `?` inside the loop:
+        // `extend_down` hands out a `&mut self` guard, and Aeneas emits a
+        // `Try::branch` variant with a back function for `?` after such a call,
+        // which the pinned Aeneas Lean library does not model
         let mut combined = RenderFrame::default();
+        let mut failure: Option<RenderError> = None;
         for frame in frames {
-            combined.extend_down(frame)?;
+            match combined.extend_down(frame) {
+                Ok(_) => {}
+                Err(err) => {
+                    failure = Some(err);
+                }
+            }
         }
-        Ok(combined)
+        match failure {
+            Some(err) => Err(err),
+            None => Ok(combined),
+        }
     }
 
     pub fn join_horizontally(frames: &[RenderFrame]) -> Result<RenderFrame, RenderError> {
+        // NOTE: the error is accumulated instead of using `?` inside the loop:
+        // `extend_right` hands out a `&mut self` guard, and Aeneas emits a
+        // `Try::branch` variant with a back function for `?` after such a call,
+        // which the pinned Aeneas Lean library does not model
         let mut combined = RenderFrame::default();
+        let mut failure: Option<RenderError> = None;
         for frame in frames {
-            combined.extend_right(frame)?;
+            match combined.extend_right(frame) {
+                Ok(_) => {}
+                Err(err) => {
+                    failure = Some(err);
+                }
+            }
         }
-        Ok(combined)
+        match failure {
+            Some(err) => Err(err),
+            None => Ok(combined),
+        }
     }
 }
 

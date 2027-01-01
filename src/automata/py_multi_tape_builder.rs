@@ -132,9 +132,9 @@ impl PyTapeOverlaps {
         match source_states {
             Some(states) => {
                 let states = extract_multi_tape_states(states)?;
-                self.overlaps.print_for_states(Some(&states));
+                self.overlaps.print_for_states(&states);
             }
-            None => self.overlaps.print_for_states(None),
+            None => self.overlaps.print_all_states(),
         }
         Ok(())
     }
@@ -246,7 +246,7 @@ impl PyMultiTapeStatePathRemap {
             .remap
             .rev_lookup(tape_cell_state)
             .map_err(compile_err)?
-            .map(|path| path_to_tuples(path)))
+            .map(|path| path_to_tuples(&path)))
     }
 
     pub fn remap_from_product_to_term(&self, product: &PyMultiTapeProduct) -> PyResult<A> {

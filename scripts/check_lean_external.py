@@ -51,7 +51,7 @@ def declarations(path: str) -> tuple[set[str], set[str]]:
             axioms.add(lines[i + 1].strip())
             i += 1
         else:
-            m = re.match(r"^axiom\s+(\S+)", stripped)
+            m = re.match(r"^axiom\s+(\S+)\s*(:|$)", stripped)
             if m:
                 axioms.add(m.group(1))
             else:

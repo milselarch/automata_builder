@@ -61,6 +61,13 @@ axiom core.cmp.Ordering.then_with
 @[rust_fun "core::cmp::impls::{core::cmp::PartialEq<bool, bool>}::ne"]
 axiom Bool.Insts.CoreCmpPartialEqBool.ne : Bool → Bool → Result Bool
 
+/-- [core::cmp::impls::{impl core::cmp::PartialOrd<bool> for bool}::gt]:
+    Source: '/rustc/library/core/src/cmp.rs', lines 2228:12-2228:46; this code is generated from a macro invocation at: '/rustc/library/core/src/cmp.rs', lines 2296:8-2296:45
+    Name pattern: [core::cmp::impls::{core::cmp::PartialOrd<bool, bool>}::gt]
+    Visibility: public -/
+@[rust_fun "core::cmp::impls::{core::cmp::PartialOrd<bool, bool>}::gt"]
+axiom Bool.Insts.CoreCmpPartialOrdBool.gt : Bool → Bool → Result Bool
+
 /-- [core::cmp::impls::{impl core::cmp::PartialOrd<bool> for bool}::le]:
     Source: '/rustc/library/core/src/cmp.rs', lines 2226:12-2226:46; this code is generated from a macro invocation at: '/rustc/library/core/src/cmp.rs', lines 2296:8-2296:45
     Name pattern: [core::cmp::impls::{core::cmp::PartialOrd<bool, bool>}::le]
@@ -127,6 +134,16 @@ axiom Shared0T.Insts.CoreFmtDisplay.fmt
 axiom Never.Insts.CoreFmtDebug.fmt
   :
   Never → core.fmt.Formatter → Result ((core.result.Result Unit
+    core.fmt.Error) × core.fmt.Formatter)
+
+/-- [core::fmt::{impl core::fmt::Display for bool}::fmt]:
+    Source: '/rustc/library/core/src/fmt/mod.rs', lines 2910:4-2910:50
+    Name pattern: [core::fmt::{core::fmt::Display<bool>}::fmt]
+    Visibility: public -/
+@[rust_fun "core::fmt::{core::fmt::Display<bool>}::fmt"]
+axiom Bool.Insts.CoreFmtDisplay.fmt
+  :
+  Bool → core.fmt.Formatter → Result ((core.result.Result Unit
     core.fmt.Error) × core.fmt.Formatter)
 
 /-- [core::fmt::{impl core::fmt::Display for str}::fmt]:
@@ -303,35 +320,6 @@ axiom core.iter.traits.iterator.Iterator.all.default
   Clause0_Item Bool) :
   Self → F → Result (Bool × Self)
 
-/-- [core::iter::traits::iterator::Iterator::flatten]:
-    Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 1631:4-1634:33
-    Name pattern: [core::iter::traits::iterator::Iterator::flatten]
-    Visibility: public -/
-@[trait_default, rust_fun "core::iter::traits::iterator::Iterator::flatten"]
-axiom core.iter.traits.iterator.Iterator.flatten.default
-  {Self : Type _} {Clause0_Item : Type _} {Clause1_Item : Type _}
-  {Clause1_IntoIter : Type _} (IteratorInst :
-  core.iter.traits.iterator.Iterator Self Clause0_Item)
-  (collectIntoIteratorInst : core.iter.traits.collect.IntoIterator Clause0_Item
-  Clause1_Item Clause1_IntoIter) :
-  Self → Result (core.iter.adapters.flatten.Flatten Self Clause0_Item
-    Clause1_Item Clause1_IntoIter)
-
-/-- [core::iter::traits::iterator::Iterator::flat_map]:
-    Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 1547:4-1551:34
-    Name pattern: [core::iter::traits::iterator::Iterator::flat_map]
-    Visibility: public -/
-@[trait_default, rust_fun "core::iter::traits::iterator::Iterator::flat_map"]
-axiom core.iter.traits.iterator.Iterator.flat_map.default
-  {Self : Type _} {U : Type _} {F : Type _} {Clause0_Item : Type _}
-  {Clause1_Item : Type _} {Clause1_IntoIter : Type _} (IteratorInst :
-  core.iter.traits.iterator.Iterator Self Clause0_Item)
-  (collectIntoIteratorInst : core.iter.traits.collect.IntoIterator U
-  Clause1_Item Clause1_IntoIter) (opsfunctionFnMutFTupleClause0_ItemUInst :
-  core.ops.function.FnMut F Clause0_Item U) :
-  Self → F → Result (core.iter.adapters.flatten.FlatMap Self U F
-    Clause1_Item Clause1_IntoIter)
-
 /-- [core::iter::traits::iterator::Iterator::skip]:
     Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 1389:4-1391:20
     Name pattern: [core::iter::traits::iterator::Iterator::skip]
@@ -353,18 +341,6 @@ axiom core.iter.traits.iterator.Iterator.filter.default
   (opsfunctionFnMutPTupleSharedClause0_ItemBoolInst : core.ops.function.FnMut P
   Clause0_Item Bool) :
   Self → P → Result (core.iter.adapters.filter.Filter Self P)
-
-/-- [core::iter::traits::iterator::Iterator::for_each]:
-    Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 891:4-894:29
-    Name pattern: [core::iter::traits::iterator::Iterator::for_each]
-    Visibility: public -/
-@[trait_default, rust_fun "core::iter::traits::iterator::Iterator::for_each"]
-axiom core.iter.traits.iterator.Iterator.for_each.default
-  {Self : Type _} {F : Type _} {Clause0_Item : Type _} (IteratorInst :
-  core.iter.traits.iterator.Iterator Self Clause0_Item)
-  (opsfunctionFnMutFTupleClause0_ItemTupleInst : core.ops.function.FnMut F
-  Clause0_Item Unit) :
-  Self → F → Result Unit
 
 /-- [core::iter::traits::iterator::Iterator::map]:
     Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 845:4-848:34
@@ -390,6 +366,64 @@ axiom core.iter.traits.iterator.Iterator.chain.default
   Clause0_Item Clause1_IntoIter) :
   Self → U → Result (core.iter.adapters.chain.Chain Self Clause1_IntoIter)
 
+/-- [core::iter::adapters::chain::{impl core::iter::traits::iterator::Iterator<Clause0_Item> for core::iter::adapters::chain::Chain<A, B>}::find]:
+    Source: '/rustc/library/core/src/iter/adapters/chain.rs', lines 165:4-167:38
+    Name pattern: [core::iter::adapters::chain::{core::iter::traits::iterator::Iterator<core::iter::adapters::chain::Chain<@A, @B>, @Clause0_Item>}::find]
+    Visibility: public -/
+@[rust_fun
+  "core::iter::adapters::chain::{core::iter::traits::iterator::Iterator<core::iter::adapters::chain::Chain<@A, @B>, @Clause0_Item>}::find"]
+axiom core.iter.adapters.chain.Chain.Insts.CoreIterTraitsIteratorIterator.find
+  {A : Type _} {B : Type _} {P : Type _} {Clause0_Item : Type _}
+  (traitsiteratorIteratorInst : core.iter.traits.iterator.Iterator A
+  Clause0_Item) (traitsiteratorIteratorInst1 :
+  core.iter.traits.iterator.Iterator B Clause0_Item)
+  (opsfunctionFnMutPTupleShared0Clause0_ItemBoolInst : core.ops.function.FnMut
+  P Clause0_Item Bool) :
+  core.iter.adapters.chain.Chain A B → P → Result ((Option Clause0_Item) ×
+    (core.iter.adapters.chain.Chain A B))
+
+/-- [core::iter::adapters::chain::{impl core::iter::traits::iterator::Iterator<Clause0_Item> for core::iter::adapters::chain::Chain<A, B>}::fold]:
+    Source: '/rustc/library/core/src/iter/adapters/chain.rs', lines 116:4-118:41
+    Name pattern: [core::iter::adapters::chain::{core::iter::traits::iterator::Iterator<core::iter::adapters::chain::Chain<@A, @B>, @Clause0_Item>}::fold]
+    Visibility: public -/
+@[rust_fun
+  "core::iter::adapters::chain::{core::iter::traits::iterator::Iterator<core::iter::adapters::chain::Chain<@A, @B>, @Clause0_Item>}::fold"]
+axiom core.iter.adapters.chain.Chain.Insts.CoreIterTraitsIteratorIterator.fold
+  {A : Type _} {B : Type _} {Acc : Type _} {F : Type _} {Clause0_Item : Type _}
+  (traitsiteratorIteratorInst : core.iter.traits.iterator.Iterator A
+  Clause0_Item) (traitsiteratorIteratorInst1 :
+  core.iter.traits.iterator.Iterator B Clause0_Item)
+  (opsfunctionFnMutFPairAccInst : core.ops.function.FnMut F (Acc ×
+  Clause0_Item) Acc) :
+  core.iter.adapters.chain.Chain A B → Acc → F → Result Acc
+
+/-- [core::iter::adapters::chain::{impl core::iter::traits::iterator::Iterator<Clause0_Item> for core::iter::adapters::chain::Chain<A, B>}::count]:
+    Source: '/rustc/library/core/src/iter/adapters/chain.rs', lines 87:4-87:27
+    Name pattern: [core::iter::adapters::chain::{core::iter::traits::iterator::Iterator<core::iter::adapters::chain::Chain<@A, @B>, @Clause0_Item>}::count]
+    Visibility: public -/
+@[rust_fun
+  "core::iter::adapters::chain::{core::iter::traits::iterator::Iterator<core::iter::adapters::chain::Chain<@A, @B>, @Clause0_Item>}::count"]
+axiom core.iter.adapters.chain.Chain.Insts.CoreIterTraitsIteratorIterator.count
+  {A : Type _} {B : Type _} {Clause0_Item : Type _} (traitsiteratorIteratorInst
+  : core.iter.traits.iterator.Iterator A Clause0_Item)
+  (traitsiteratorIteratorInst1 : core.iter.traits.iterator.Iterator B
+  Clause0_Item) :
+  core.iter.adapters.chain.Chain A B → Result Std.Usize
+
+/-- [core::iter::adapters::chain::{impl core::iter::traits::iterator::Iterator<Clause0_Item> for core::iter::adapters::chain::Chain<A, B>}::next]:
+    Source: '/rustc/library/core/src/iter/adapters/chain.rs', lines 81:4-81:41
+    Name pattern: [core::iter::adapters::chain::{core::iter::traits::iterator::Iterator<core::iter::adapters::chain::Chain<@A, @B>, @Clause0_Item>}::next]
+    Visibility: public -/
+@[rust_fun
+  "core::iter::adapters::chain::{core::iter::traits::iterator::Iterator<core::iter::adapters::chain::Chain<@A, @B>, @Clause0_Item>}::next"]
+axiom core.iter.adapters.chain.Chain.Insts.CoreIterTraitsIteratorIterator.next
+  {A : Type _} {B : Type _} {Clause0_Item : Type _} (traitsiteratorIteratorInst
+  : core.iter.traits.iterator.Iterator A Clause0_Item)
+  (traitsiteratorIteratorInst1 : core.iter.traits.iterator.Iterator B
+  Clause0_Item) :
+  core.iter.adapters.chain.Chain A B → Result ((Option Clause0_Item) ×
+    (core.iter.adapters.chain.Chain A B))
+
 /-- [core::iter::traits::iterator::Iterator::find]:
     Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 2971:4-2974:38
     Name pattern: [core::iter::traits::iterator::Iterator::find]
@@ -411,34 +445,6 @@ axiom core.iter.traits.iterator.Iterator.count.default
   {Self : Type _} {Clause0_Item : Type _} (IteratorInst :
   core.iter.traits.iterator.Iterator Self Clause0_Item) :
   Self → Result Std.Usize
-
-/-- [core::iter::adapters::cloned::{impl core::iter::traits::iterator::Iterator<T> for core::iter::adapters::cloned::Cloned<I>}::fold]:
-    Source: '/rustc/library/core/src/iter/adapters/cloned.rs', lines 57:4-59:41
-    Name pattern: [core::iter::adapters::cloned::{core::iter::traits::iterator::Iterator<core::iter::adapters::cloned::Cloned<@I>, @T>}::fold]
-    Visibility: public -/
-@[rust_fun
-  "core::iter::adapters::cloned::{core::iter::traits::iterator::Iterator<core::iter::adapters::cloned::Cloned<@I>, @T>}::fold"]
-axiom
-  core.iter.adapters.cloned.Cloned.Insts.CoreIterTraitsIteratorIterator.fold
-  {I : Type _} {T : Type _} {Acc : Type _} {F : Type _}
-  (traitsiteratorIteratorISharedATInst : core.iter.traits.iterator.Iterator I
-  T) (cloneCloneInst : core.clone.Clone T) (opsfunctionFnMutFPairAccInst :
-  core.ops.function.FnMut F (Acc × T) Acc) :
-  core.iter.adapters.cloned.Cloned I → Acc → F → Result Acc
-
-/-- [core::iter::adapters::cloned::{impl core::iter::traits::iterator::Iterator<T> for core::iter::adapters::cloned::Cloned<I>}::next]:
-    Source: '/rustc/library/core/src/iter/adapters/cloned.rs', lines 40:4-40:35
-    Name pattern: [core::iter::adapters::cloned::{core::iter::traits::iterator::Iterator<core::iter::adapters::cloned::Cloned<@I>, @T>}::next]
-    Visibility: public -/
-@[rust_fun
-  "core::iter::adapters::cloned::{core::iter::traits::iterator::Iterator<core::iter::adapters::cloned::Cloned<@I>, @T>}::next"]
-axiom
-  core.iter.adapters.cloned.Cloned.Insts.CoreIterTraitsIteratorIterator.next
-  {I : Type _} {T : Type _} (traitsiteratorIteratorISharedATInst :
-  core.iter.traits.iterator.Iterator I T) (cloneCloneInst : core.clone.Clone T)
-  :
-  core.iter.adapters.cloned.Cloned I → Result ((Option T) ×
-    (core.iter.adapters.cloned.Cloned I))
 
 /-- [core::iter::adapters::filter::{impl core::iter::traits::iterator::Iterator<Clause0_Item> for core::iter::adapters::filter::Filter<I, P>}::fold]:
     Source: '/rustc/library/core/src/iter/adapters/filter.rs', lines 161:4-163:44
@@ -484,60 +490,6 @@ axiom
   core.iter.adapters.filter.Filter I P → Result ((Option Clause0_Item) ×
     (core.iter.adapters.filter.Filter I P))
 
-/-- [core::iter::adapters::flatten::{impl core::iter::traits::iterator::Iterator<Clause1_Item> for core::iter::adapters::flatten::FlatMap<I, U, F, Clause1_Item, Clause1_IntoIter>}::count]:
-    Source: '/rustc/library/core/src/iter/adapters/flatten.rs', lines 96:4-96:27
-    Name pattern: [core::iter::adapters::flatten::{core::iter::traits::iterator::Iterator<core::iter::adapters::flatten::FlatMap<@I, @U, @F, @Clause1_Item, @Clause1_IntoIter>, @Clause1_Item>}::count]
-    Visibility: public -/
-@[rust_fun
-  "core::iter::adapters::flatten::{core::iter::traits::iterator::Iterator<core::iter::adapters::flatten::FlatMap<@I, @U, @F, @Clause1_Item, @Clause1_IntoIter>, @Clause1_Item>}::count"]
-axiom
-  core.iter.adapters.flatten.FlatMap.Insts.CoreIterTraitsIteratorIterator.count
-  {I : Type _} {U : Type _} {F : Type _} {Clause0_Item : Type _} {Clause1_Item
-  : Type _} {Clause1_IntoIter : Type _} (traitsiteratorIteratorInst :
-  core.iter.traits.iterator.Iterator I Clause0_Item)
-  (traitscollectIntoIteratorInst : core.iter.traits.collect.IntoIterator U
-  Clause1_Item Clause1_IntoIter) (opsfunctionFnMutFTupleClause0_ItemUInst :
-  core.ops.function.FnMut F Clause0_Item U) :
-  core.iter.adapters.flatten.FlatMap I U F Clause1_Item Clause1_IntoIter →
-    Result Std.Usize
-
-/-- [core::iter::adapters::flatten::{impl core::iter::traits::iterator::Iterator<Clause1_Item> for core::iter::adapters::flatten::FlatMap<I, U, F, Clause1_Item, Clause1_IntoIter>}::fold]:
-    Source: '/rustc/library/core/src/iter/adapters/flatten.rs', lines 83:4-85:44
-    Name pattern: [core::iter::adapters::flatten::{core::iter::traits::iterator::Iterator<core::iter::adapters::flatten::FlatMap<@I, @U, @F, @Clause1_Item, @Clause1_IntoIter>, @Clause1_Item>}::fold]
-    Visibility: public -/
-@[rust_fun
-  "core::iter::adapters::flatten::{core::iter::traits::iterator::Iterator<core::iter::adapters::flatten::FlatMap<@I, @U, @F, @Clause1_Item, @Clause1_IntoIter>, @Clause1_Item>}::fold"]
-axiom
-  core.iter.adapters.flatten.FlatMap.Insts.CoreIterTraitsIteratorIterator.fold
-  {I : Type _} {U : Type _} {F : Type _} {Acc : Type _} {Fold : Type _}
-  {Clause0_Item : Type _} {Clause1_Item : Type _} {Clause1_IntoIter : Type _}
-  (traitsiteratorIteratorInst : core.iter.traits.iterator.Iterator I
-  Clause0_Item) (traitscollectIntoIteratorInst :
-  core.iter.traits.collect.IntoIterator U Clause1_Item Clause1_IntoIter)
-  (opsfunctionFnMutFTupleClause0_ItemUInst : core.ops.function.FnMut F
-  Clause0_Item U) (opsfunctionFnMutFoldPairAccInst : core.ops.function.FnMut
-  Fold (Acc × Clause1_Item) Acc) :
-  core.iter.adapters.flatten.FlatMap I U F Clause1_Item Clause1_IntoIter →
-    Acc → Fold → Result Acc
-
-/-- [core::iter::adapters::flatten::{impl core::iter::traits::iterator::Iterator<Clause1_Item> for core::iter::adapters::flatten::FlatMap<I, U, F, Clause1_Item, Clause1_IntoIter>}::next]:
-    Source: '/rustc/library/core/src/iter/adapters/flatten.rs', lines 63:4-63:41
-    Name pattern: [core::iter::adapters::flatten::{core::iter::traits::iterator::Iterator<core::iter::adapters::flatten::FlatMap<@I, @U, @F, @Clause1_Item, @Clause1_IntoIter>, @Clause1_Item>}::next]
-    Visibility: public -/
-@[rust_fun
-  "core::iter::adapters::flatten::{core::iter::traits::iterator::Iterator<core::iter::adapters::flatten::FlatMap<@I, @U, @F, @Clause1_Item, @Clause1_IntoIter>, @Clause1_Item>}::next"]
-axiom
-  core.iter.adapters.flatten.FlatMap.Insts.CoreIterTraitsIteratorIterator.next
-  {I : Type _} {U : Type _} {F : Type _} {Clause0_Item : Type _} {Clause1_Item
-  : Type _} {Clause1_IntoIter : Type _} (traitsiteratorIteratorInst :
-  core.iter.traits.iterator.Iterator I Clause0_Item)
-  (traitscollectIntoIteratorInst : core.iter.traits.collect.IntoIterator U
-  Clause1_Item Clause1_IntoIter) (opsfunctionFnMutFTupleClause0_ItemUInst :
-  core.ops.function.FnMut F Clause0_Item U) :
-  core.iter.adapters.flatten.FlatMap I U F Clause1_Item Clause1_IntoIter →
-    Result ((Option Clause1_Item) × (core.iter.adapters.flatten.FlatMap I U F
-    Clause1_Item Clause1_IntoIter))
-
 /-- [core::iter::adapters::map::{impl core::iter::traits::iterator::Iterator<B> for core::iter::adapters::map::Map<I, F>}::fold]:
     Source: '/rustc/library/core/src/iter/adapters/map.rs', lines 124:4-126:41
     Name pattern: [core::iter::adapters::map::{core::iter::traits::iterator::Iterator<core::iter::adapters::map::Map<@I, @F>, @B>}::fold]
@@ -581,6 +533,20 @@ axiom core.iter.adapters.rev.Rev.Insts.CoreIterTraitsIteratorIterator.find
   core.ops.function.FnMut P Clause0_Clause0_Item Bool) :
   core.iter.adapters.rev.Rev I → P → Result ((Option Clause0_Clause0_Item)
     × (core.iter.adapters.rev.Rev I))
+
+/-- [core::iter::adapters::rev::{impl core::iter::traits::iterator::Iterator<Clause0_Clause0_Item> for core::iter::adapters::rev::Rev<I>}::fold]:
+    Source: '/rustc/library/core/src/iter/adapters/rev.rs', lines 79:4-81:41
+    Name pattern: [core::iter::adapters::rev::{core::iter::traits::iterator::Iterator<core::iter::adapters::rev::Rev<@I>, @Clause0_Clause0_Item>}::fold]
+    Visibility: public -/
+@[rust_fun
+  "core::iter::adapters::rev::{core::iter::traits::iterator::Iterator<core::iter::adapters::rev::Rev<@I>, @Clause0_Clause0_Item>}::fold"]
+axiom core.iter.adapters.rev.Rev.Insts.CoreIterTraitsIteratorIterator.fold
+  {I : Type _} {Acc : Type _} {F : Type _} {Clause0_Clause0_Item : Type _}
+  (traitsdouble_endedDoubleEndedIteratorInst :
+  core.iter.traits.double_ended.DoubleEndedIterator I Clause0_Clause0_Item)
+  (opsfunctionFnMutFPairAccInst : core.ops.function.FnMut F (Acc ×
+  Clause0_Clause0_Item) Acc) :
+  core.iter.adapters.rev.Rev I → Acc → F → Result Acc
 
 /-- [core::iter::adapters::skip::{impl core::iter::traits::iterator::Iterator<Clause0_Item> for core::iter::adapters::skip::Skip<I>}::next]:
     Source: '/rustc/library/core/src/iter/adapters/skip.rs', lines 40:4-40:41
@@ -737,21 +703,6 @@ axiom core.option.Option.Insts.CoreCmpPartialEqOption.eq
 axiom core.option.Option.Insts.CoreCmpEq.assert_fields_are_eq
   {T : Type _} (cmpEqInst : core.cmp.Eq T) : Option T → Result Unit
 
-/-- [core::option::Option::Some]:
-    Source: '/rustc/library/core/src/option.rs', lines 606:4-606:8
-    Name pattern: [core::option::Option::Some] -/
-@[rust_fun "core::option::Option::Some"]
-axiom core.option.Option.Some.constructor
-  {T : Type _} : T → Result (Option T)
-
-/-- [core::option::Option::{impl core::ops::function::FnOnce<(T,), core::option::Option<T>> for core::option::Option::Some<T>}::call_once]:
-    Source: '/rustc/library/core/src/option.rs', lines 606:4-606:8
-    Name pattern: [core::option::Option::{core::ops::function::FnOnce<@, (@T), core::option::Option<@T>>}::call_once] -/
-@[rust_fun
-  "core::option::Option::{core::ops::function::FnOnce<@, (@T), core::option::Option<@T>>}::call_once"]
-axiom P.Insts.CoreOpsFunctionFnOnceTupleTOption.call_once
-  {T : Type _} : T → Result (Option T) → T → Result (Option T)
-
 /-- [core::option::{core::option::Option<T>}::unwrap_or_else]:
     Source: '/rustc/library/core/src/option.rs', lines 1061:4-1063:52
     Name pattern: [core::option::{core::option::Option<@T>}::unwrap_or_else]
@@ -790,6 +741,16 @@ axiom core.option.Option.ok_or_else
   {T : Type _} {E : Type _} {F : Type _} (opsfunctionFnOnceFTupleEInst :
   core.ops.function.FnOnce F Unit E) :
   Option T → F → Result (core.result.Result T E)
+
+/-- [core::option::{core::option::Option<T>}::and_then]:
+    Source: '/rustc/library/core/src/option.rs', lines 1539:4-1541:61
+    Name pattern: [core::option::{core::option::Option<@T>}::and_then]
+    Visibility: public -/
+@[rust_fun "core::option::{core::option::Option<@T>}::and_then"]
+axiom core.option.Option.and_then
+  {T : Type _} {U : Type _} {F : Type _} (opsfunctionFnOnceFTupleTOptionInst :
+  core.ops.function.FnOnce F T (Option U)) :
+  Option T → F → Result (Option U)
 
 /-- [core::option::{core::option::Option<T>}::zip]:
     Source: '/rustc/library/core/src/option.rs', lines 1983:4-1986:28
@@ -920,18 +881,6 @@ axiom core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.fold
   core.ops.function.FnMut F (B × T) B) :
   core.slice.iter.Iter T → B → F → Result B
 
-/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a T> for core::slice::iter::Iter<'a, T>}::for_each]:
-    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 290:12-293:37; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
-    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::for_each]
-    Visibility: public -/
-@[rust_fun
-  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::for_each"]
-axiom
-  core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.for_each
-  {T : Type _} {F : Type _} (opsfunctionFnMutFTupleSharedATTupleInst :
-  core.ops.function.FnMut F T Unit) :
-  core.slice.iter.Iter T → F → Result Unit
-
 /-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a T> for core::slice::iter::Iter<'a, T>}::count]:
     Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 219:12-219:35; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
     Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::count]
@@ -951,79 +900,6 @@ axiom core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.all
   {T : Type _} {F : Type _} (opsfunctionFnMutFTupleSharedATBoolInst :
   core.ops.function.FnMut F T Bool) :
   core.slice.iter.Iter T → F → Result (Bool × (core.slice.iter.Iter T))
-
-/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a mut T> for core::slice::iter::IterMut<'a, T>}::position]:
-    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 372:12-374:45; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 369:0-369:81
-    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::position]
-    Visibility: public -/
-@[rust_fun
-  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::position"]
-axiom
-  core.slice.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorMutAT.position
-  {T : Type _} {P : Type _} (opsfunctionFnMutPTupleMutATBoolInst :
-  core.ops.function.FnMut P T Bool) :
-  core.slice.iter.IterMut T → P → Result ((Option Std.Usize) ×
-    (core.slice.iter.IterMut T) × (core.slice.iter.IterMut T →
-    core.slice.iter.IterMut T))
-
-/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a mut T> for core::slice::iter::IterMut<'a, T>}::any]:
-    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 321:12-324:45; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 369:0-369:81
-    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::any]
-    Visibility: public -/
-@[rust_fun
-  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::any"]
-axiom core.slice.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorMutAT.any
-  {T : Type _} {F : Type _} (opsfunctionFnMutFTupleMutATBoolInst :
-  core.ops.function.FnMut F T Bool) :
-  core.slice.iter.IterMut T → F → Result (Bool × (core.slice.iter.IterMut
-    T) × (core.slice.iter.IterMut T → core.slice.iter.IterMut T))
-
-/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a mut T> for core::slice::iter::IterMut<'a, T>}::all]:
-    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 304:12-307:45; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 369:0-369:81
-    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::all]
-    Visibility: public -/
-@[rust_fun
-  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::all"]
-axiom core.slice.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorMutAT.all
-  {T : Type _} {F : Type _} (opsfunctionFnMutFTupleMutATBoolInst :
-  core.ops.function.FnMut F T Bool) :
-  core.slice.iter.IterMut T → F → Result (Bool × (core.slice.iter.IterMut
-    T) × (core.slice.iter.IterMut T → core.slice.iter.IterMut T))
-
-/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a mut T> for core::slice::iter::IterMut<'a, T>}::fold]:
-    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 254:12-256:49; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 369:0-369:81
-    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::fold]
-    Visibility: public -/
-@[rust_fun
-  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::fold"]
-axiom core.slice.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorMutAT.fold
-  {T : Type _} {B : Type _} {F : Type _} (opsfunctionFnMutFPairBMutATBInst :
-  core.ops.function.FnMut F (B × T) B) :
-  core.slice.iter.IterMut T → B → F → Result (B ×
-    (core.slice.iter.IterMut T))
-
-/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a mut T> for core::slice::iter::IterMut<'a, T>}::count]:
-    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 219:12-219:35; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 369:0-369:81
-    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::count]
-    Visibility: public -/
-@[rust_fun
-  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::count"]
-axiom core.slice.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorMutAT.count
-  {T : Type _} :
-  core.slice.iter.IterMut T → Result (Std.Usize × (core.slice.iter.IterMut
-    T))
-
-/-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a mut T> for core::slice::iter::IterMut<'a, T>}::for_each]:
-    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 290:12-293:37; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 369:0-369:81
-    Name pattern: [core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::for_each]
-    Visibility: public -/
-@[rust_fun
-  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::for_each"]
-axiom
-  core.slice.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorMutAT.for_each
-  {T : Type _} {F : Type _} (opsfunctionFnMutFTupleMutATTupleInst :
-  core.ops.function.FnMut F T Unit) :
-  core.slice.iter.IterMut T → F → Result (core.slice.iter.IterMut T)
 
 /-- [core::slice::iter::{impl core::iter::traits::iterator::Iterator<&'a [T]> for core::slice::iter::Windows<'a, T>}::count]:
     Source: '/rustc/library/core/src/slice/iter.rs', lines 1375:4-1375:27
@@ -1366,6 +1242,16 @@ axiom std.collections.hash.set.HashSetTRandomStateGlobal.new
   Result (std.collections.hash.set.HashSet T std.hash.random.RandomState
     alloc.alloc.Global)
 
+/-- [std::collections::hash::set::{std::collections::hash::set::HashSet<T, S, A>}::len]:
+    Source: '/rustc/library/std/src/collections/hash/set.rs', lines 406:4-406:30
+    Name pattern: [std::collections::hash::set::{std::collections::hash::set::HashSet<@T, @S, @A>}::len]
+    Visibility: public -/
+@[rust_fun
+  "std::collections::hash::set::{std::collections::hash::set::HashSet<@T, @S, @A>}::len"]
+axiom std.collections.hash.set.HashSet.len
+  {T : Type _} {S : Type _} {A : Type _} :
+  std.collections.hash.set.HashSet T S A → Result Std.Usize
+
 /-- [std::collections::hash::set::{std::collections::hash::set::HashSet<T, S, A>}::contains]:
     Source: '/rustc/library/std/src/collections/hash/set.rs', lines 806:4-809:21
     Name pattern: [std::collections::hash::set::{std::collections::hash::set::HashSet<@T, @S, @A>}::contains]
@@ -1408,6 +1294,21 @@ axiom
   (coreitertraitscollectIntoIteratorInst :
   core.iter.traits.collect.IntoIterator I T Clause4_IntoIter) :
   I → Result (std.collections.hash.set.HashSet T S alloc.alloc.Global)
+
+/-- [std::collections::hash::set::{impl core::iter::traits::collect::Extend<T> for std::collections::hash::set::HashSet<T, S, A>}::extend]:
+    Source: '/rustc/library/std/src/collections/hash/set.rs', lines 1239:4-1239:60
+    Name pattern: [std::collections::hash::set::{core::iter::traits::collect::Extend<std::collections::hash::set::HashSet<@T, @S, @A>, @T>}::extend]
+    Visibility: public -/
+@[rust_fun
+  "std::collections::hash::set::{core::iter::traits::collect::Extend<std::collections::hash::set::HashSet<@T, @S, @A>, @T>}::extend"]
+axiom std.collections.hash.set.HashSet.Insts.CoreIterTraitsCollectExtend.extend
+  {T : Type _} {S : Type _} {A : Type _} {I : Type _} {Clause2_Hasher : Type _}
+  {Clause3_IntoIter : Type _} (corecmpEqInst : core.cmp.Eq T) (corehashHashInst
+  : core.hash.Hash T) (corehashBuildHasherInst : core.hash.BuildHasher S
+  Clause2_Hasher) (coreitertraitscollectIntoIteratorInst :
+  core.iter.traits.collect.IntoIterator I T Clause3_IntoIter) :
+  std.collections.hash.set.HashSet T S A → I → Result
+    (std.collections.hash.set.HashSet T S A)
 
 /-- [std::hash::random::{impl core::clone::Clone for std::hash::random::RandomState}::clone]:
     Source: '/rustc/library/std/src/hash/random.rs', lines 34:9-34:14
@@ -1824,6 +1725,18 @@ axiom alloc.collections.btree.set.BTreeSet.contains
   (corecmpOrdInst : core.cmp.Ord T) (corecmpOrdInst1 : core.cmp.Ord Q) :
   alloc.collections.btree.set.BTreeSet T A → Q → Result Bool
 
+/-- [alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<T, A>}::is_subset]:
+    Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 684:4-686:15
+    Name pattern: [alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<@T, @A>}::is_subset]
+    Visibility: public -/
+@[rust_fun
+  "alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<@T, @A>}::is_subset"]
+axiom alloc.collections.btree.set.BTreeSet.is_subset
+  {T : Type _} {A : Type _} (coreallocAllocatorCloneInst :
+  core.alloc.AllocatorClone A) (corecmpOrdInst : core.cmp.Ord T) :
+  alloc.collections.btree.set.BTreeSet T A →
+    alloc.collections.btree.set.BTreeSet T A → Result Bool
+
 /-- [alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<T, A>}::insert]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 900:4-902:15
     Name pattern: [alloc::collections::btree::set::{alloc::collections::btree::set::BTreeSet<@T, @A>}::insert]
@@ -1934,6 +1847,21 @@ axiom
   alloc.collections.btree.set.BTreeSet T A → Result
     (alloc.collections.btree.set.IntoIter T A)
 
+/-- [alloc::collections::btree::set::{impl core::iter::traits::collect::Extend<T> for alloc::collections::btree::set::BTreeSet<T, A>}::extend]:
+    Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 1615:4-1615:66
+    Name pattern: [alloc::collections::btree::set::{core::iter::traits::collect::Extend<alloc::collections::btree::set::BTreeSet<@T, @A>, @T>}::extend]
+    Visibility: public -/
+@[rust_fun
+  "alloc::collections::btree::set::{core::iter::traits::collect::Extend<alloc::collections::btree::set::BTreeSet<@T, @A>, @T>}::extend"]
+axiom
+  alloc.collections.btree.set.BTreeSet.Insts.CoreIterTraitsCollectExtend.extend
+  {T : Type _} {A : Type _} {Iter : Type _} {Clause2_IntoIter : Type _}
+  (corecmpOrdInst : core.cmp.Ord T) (coreallocAllocatorCloneInst :
+  core.alloc.AllocatorClone A) (coreitertraitscollectIntoIteratorInst :
+  core.iter.traits.collect.IntoIterator Iter T Clause2_IntoIter) :
+  alloc.collections.btree.set.BTreeSet T A → Iter → Result
+    (alloc.collections.btree.set.BTreeSet T A)
+
 /-- [alloc::collections::btree::set::{impl core::default::Default for alloc::collections::btree::set::BTreeSet<T, alloc::alloc::Global>}::default]:
     Source: '/rustc/library/alloc/src/collections/btree/set.rs', lines 1642:4-1642:31
     Name pattern: [alloc::collections::btree::set::{core::default::Default<alloc::collections::btree::set::BTreeSet<@T, alloc::alloc::Global>>}::default]
@@ -1994,6 +1922,17 @@ axiom alloc.fmt.format : core.fmt.Arguments → Result String
 @[rust_fun "alloc::slice::{[@T]}::sort"]
 axiom alloc.slice.Slice.sort
   {T : Type _} (corecmpOrdInst : core.cmp.Ord T) : Slice T → Result (Slice T)
+
+/-- [alloc::slice::{[T]}::sort_by]:
+    Source: '/rustc/library/alloc/src/slice.rs', lines 192:4-194:37
+    Name pattern: [alloc::slice::{[@T]}::sort_by]
+    Visibility: public -/
+@[rust_fun "alloc::slice::{[@T]}::sort_by"]
+axiom alloc.slice.Slice.sort_by
+  {T : Type _} {F : Type _}
+  (coreopsfunctionFnMutFPairShared0TSharedTOrderingInst :
+  core.ops.function.FnMut F (T × T) Ordering) :
+  Slice T → F → Result (Slice T)
 
 /-- [alloc::slice::{[T]}::sort_by_key]:
     Source: '/rustc/library/alloc/src/slice.rs', lines 247:4-250:15
@@ -2060,6 +1999,32 @@ axiom alloc.str.Str.repeat : Str → Std.Usize → Result String
   "alloc::string::{core::cmp::PartialEq<alloc::string::String, alloc::string::String>}::eq"]
 axiom alloc.string.String.Insts.CoreCmpPartialEqString.eq
   : String → String → Result Bool
+
+/-- [alloc::string::{impl core::cmp::PartialOrd<alloc::string::String> for alloc::string::String}::partial_cmp]:
+    Source: '/rustc/library/alloc/src/string.rs', lines 350:20-350:30
+    Name pattern: [alloc::string::{core::cmp::PartialOrd<alloc::string::String, alloc::string::String>}::partial_cmp]
+    Visibility: public -/
+@[rust_fun
+  "alloc::string::{core::cmp::PartialOrd<alloc::string::String, alloc::string::String>}::partial_cmp"]
+axiom alloc.string.String.Insts.CoreCmpPartialOrdString.partial_cmp
+  : String → String → Result (Option Ordering)
+
+/-- [alloc::string::{impl core::cmp::Eq for alloc::string::String}::assert_fields_are_eq]:
+    Source: '/rustc/library/alloc/src/string.rs', lines 350:32-350:34
+    Name pattern: [alloc::string::{core::cmp::Eq<alloc::string::String>}::assert_fields_are_eq]
+    Visibility: public -/
+@[rust_fun
+  "alloc::string::{core::cmp::Eq<alloc::string::String>}::assert_fields_are_eq"]
+axiom alloc.string.String.Insts.CoreCmpEq.assert_fields_are_eq
+  : String → Result Unit
+
+/-- [alloc::string::{impl core::cmp::Ord for alloc::string::String}::cmp]:
+    Source: '/rustc/library/alloc/src/string.rs', lines 350:36-350:39
+    Name pattern: [alloc::string::{core::cmp::Ord<alloc::string::String>}::cmp]
+    Visibility: public -/
+@[rust_fun "alloc::string::{core::cmp::Ord<alloc::string::String>}::cmp"]
+axiom alloc.string.String.Insts.CoreCmpOrd.cmp
+  : String → String → Result Ordering
 
 /-- [alloc::string::{alloc::string::String}::new]:
     Source: '/rustc/library/alloc/src/string.rs', lines 446:4-446:32
@@ -2263,14 +2228,6 @@ axiom alloc.vec.into_iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.count
   {T : Type _} {A : Type _} :
   alloc.vec.into_iter.IntoIter T → Result Std.Usize
 
-/-- [alloc::vec::{alloc::vec::Vec<T>}::as_slice]:
-    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 1856:4-1856:40
-    Name pattern: [alloc::vec::{alloc::vec::Vec<@T>}::as_slice]
-    Visibility: public -/
-@[rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::as_slice"]
-axiom alloc.vec.Vec.as_slice
-  {T : Type _} (A : Type _) : alloc.vec.Vec T → Result (Slice T)
-
 /-- [alloc::vec::{alloc::vec::Vec<T>}::pop]:
     Source: '/rustc/library/alloc/src/vec/mod.rs', lines 2901:4-2901:38
     Name pattern: [alloc::vec::{alloc::vec::Vec<@T>}::pop]
@@ -2392,6 +2349,17 @@ axiom indexmap.map.core.entry.Entry.or_default
   indexmap.map.core.entry.Entry K V → Result (V × (V →
     indexmap.map.core.entry.Entry K V))
 
+/-- [indexmap::map::iter::{impl core::iter::traits::collect::IntoIterator<(&'a K, &'a V), indexmap::map::iter::Iter<'a, K, V>> for &'a indexmap::map::IndexMap<K, V, S>}::into_iter]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/iter.rs', lines 14:4-14:40
+    Name pattern: [indexmap::map::iter::{core::iter::traits::collect::IntoIterator<&'a indexmap::map::IndexMap<@K, @V, @S>, (&'a @K, &'a @V), indexmap::map::iter::Iter<'a, @K, @V>>}::into_iter]
+    Visibility: public -/
+@[rust_fun
+  "indexmap::map::iter::{core::iter::traits::collect::IntoIterator<&'a indexmap::map::IndexMap<@K, @V, @S>, (&'a @K, &'a @V), indexmap::map::iter::Iter<'a, @K, @V>>}::into_iter"]
+axiom
+  SharedAIndexMap.Insts.CoreIterTraitsCollectIntoIteratorPairSharedAKSharedAVIter.into_iter
+  {K : Type _} {V : Type _} {S : Type _} :
+  indexmap.map.IndexMap K V S → Result (indexmap.map.iter.Iter K V)
+
 /-- [indexmap::map::iter::{impl core::iter::traits::iterator::Iterator<(&'a K, &'a V)> for indexmap::map::iter::Iter<'a, K, V>}::collect]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 175:8-177:40; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/iter.rs', lines 61:4-61:35
     Name pattern: [indexmap::map::iter::{core::iter::traits::iterator::Iterator<indexmap::map::iter::Iter<'a, @K, @V>, (&'a @K, &'a @V)>}::collect]
@@ -2427,6 +2395,19 @@ axiom
   indexmap.map.iter.Iter K V → Result ((Option (K × V)) ×
     (indexmap.map.iter.Iter K V))
 
+/-- [indexmap::map::iter::{impl core::iter::traits::iterator::Iterator<(&'a K, &'a mut V)> for indexmap::map::iter::IterMut<'a, K, V>}::next]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 155:8-155:48; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/iter.rs', lines 128:4-128:38
+    Name pattern: [indexmap::map::iter::{core::iter::traits::iterator::Iterator<indexmap::map::iter::IterMut<'a, @K, @V>, (&'a @K, &'a mut @V)>}::next]
+    Visibility: public -/
+@[rust_fun
+  "indexmap::map::iter::{core::iter::traits::iterator::Iterator<indexmap::map::iter::IterMut<'a, @K, @V>, (&'a @K, &'a mut @V)>}::next"]
+axiom
+  indexmap.map.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorPairSharedAKMutAV.next
+  {K : Type _} {V : Type _} :
+  indexmap.map.iter.IterMut K V → Result ((Option (K × V)) ×
+    (indexmap.map.iter.IterMut K V) × (indexmap.map.iter.IterMut K V →
+    Option (K × V) → indexmap.map.iter.IterMut K V))
+
 /-- [indexmap::map::iter::{impl core::iter::traits::iterator::Iterator<&'a K> for indexmap::map::iter::Keys<'a, K, V>}::count]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 163:8-163:31; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/iter.rs', lines 342:4-342:38
     Name pattern: [indexmap::map::iter::{core::iter::traits::iterator::Iterator<indexmap::map::iter::Keys<'a, @K, @V>, &'a @K>}::count]
@@ -2459,6 +2440,29 @@ axiom indexmap.map.iter.Keys.Insts.CoreIterTraitsIteratorIteratorSharedAK.next
   {K : Type _} {V : Type _} :
   indexmap.map.iter.Keys K V → Result ((Option K) × (indexmap.map.iter.Keys
     K V))
+
+/-- [indexmap::map::iter::{impl core::iter::traits::iterator::Iterator<&'a V> for indexmap::map::iter::Values<'a, K, V>}::collect]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 175:8-177:40; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/iter.rs', lines 513:4-513:40
+    Name pattern: [indexmap::map::iter::{core::iter::traits::iterator::Iterator<indexmap::map::iter::Values<'a, @K, @V>, &'a @V>}::collect]
+    Visibility: public -/
+@[rust_fun
+  "indexmap::map::iter::{core::iter::traits::iterator::Iterator<indexmap::map::iter::Values<'a, @K, @V>, &'a @V>}::collect"]
+axiom
+  indexmap.map.iter.Values.Insts.CoreIterTraitsIteratorIteratorSharedAV.collect
+  {K : Type _} {V : Type _} {C : Type _}
+  (coreitertraitscollectFromIteratorCSharedAVInst :
+  core.iter.traits.collect.FromIterator C V) :
+  indexmap.map.iter.Values K V → Result C
+
+/-- [indexmap::map::iter::{impl core::iter::traits::iterator::Iterator<&'a V> for indexmap::map::iter::Values<'a, K, V>}::count]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 163:8-163:31; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/iter.rs', lines 513:4-513:40
+    Name pattern: [indexmap::map::iter::{core::iter::traits::iterator::Iterator<indexmap::map::iter::Values<'a, @K, @V>, &'a @V>}::count]
+    Visibility: public -/
+@[rust_fun
+  "indexmap::map::iter::{core::iter::traits::iterator::Iterator<indexmap::map::iter::Values<'a, @K, @V>, &'a @V>}::count"]
+axiom
+  indexmap.map.iter.Values.Insts.CoreIterTraitsIteratorIteratorSharedAV.count
+  {K : Type _} {V : Type _} : indexmap.map.iter.Values K V → Result Std.Usize
 
 /-- [indexmap::map::iter::{impl core::iter::traits::iterator::Iterator<&'a V> for indexmap::map::iter::Values<'a, K, V>}::next]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 155:8-155:48; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map/iter.rs', lines 513:4-513:40
@@ -2543,6 +2547,16 @@ axiom indexmap.map.IndexMap.iter
   {K : Type _} {V : Type _} {S : Type _} :
   indexmap.map.IndexMap K V S → Result (indexmap.map.iter.Iter K V)
 
+/-- [indexmap::map::{indexmap::map::IndexMap<K, V, S>}::iter_mut]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 242:4-242:51
+    Name pattern: [indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::iter_mut]
+    Visibility: public -/
+@[rust_fun "indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::iter_mut"]
+axiom indexmap.map.IndexMap.iter_mut
+  {K : Type _} {V : Type _} {S : Type _} :
+  indexmap.map.IndexMap K V S → Result ((indexmap.map.iter.IterMut K V) ×
+    (indexmap.map.iter.IterMut K V → indexmap.map.IndexMap K V S))
+
 /-- [indexmap::map::{indexmap::map::IndexMap<K, V, S>}::keys]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 247:4-247:40
     Name pattern: [indexmap::map::{indexmap::map::IndexMap<@K, @V, @S>}::keys]
@@ -2625,6 +2639,19 @@ axiom indexmap.map.IndexMap.shift_remove
   indexmap.map.IndexMap K V S → Q → Result ((Option V) ×
     (indexmap.map.IndexMap K V S))
 
+/-- [indexmap::map::{impl core::ops::index::Index<&'_0 Q, V> for indexmap::map::IndexMap<K, V, S>}::index]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 1598:4-1598:34
+    Name pattern: [indexmap::map::{core::ops::index::Index<indexmap::map::IndexMap<@K, @V, @S>, &'0 @Q, @V>}::index]
+    Visibility: public -/
+@[rust_fun
+  "indexmap::map::{core::ops::index::Index<indexmap::map::IndexMap<@K, @V, @S>, &'0 @Q, @V>}::index"]
+axiom indexmap.map.IndexMap.Insts.CoreOpsIndexIndexShared0QV.index
+  {K : Type _} {V : Type _} {Q : Type _} {S : Type _} {Clause2_Hasher : Type _}
+  (corehashHashInst : core.hash.Hash Q) (equivalentEquivalentInst :
+  equivalent.Equivalent Q K) (corehashBuildHasherInst : core.hash.BuildHasher S
+  Clause2_Hasher) :
+  indexmap.map.IndexMap K V S → Q → Result V
+
 /-- [indexmap::map::{impl core::default::Default for indexmap::map::IndexMap<K, V, S>}::default]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/map.rs', lines 1830:4-1830:24
     Name pattern: [indexmap::map::{core::default::Default<indexmap::map::IndexMap<@K, @V, @S>>}::default]
@@ -2661,17 +2688,6 @@ axiom indexmap.map.IndexMap.Insts.CoreCmpPartialEqIndexMap.eq
 axiom indexmap.set.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.count
   {T : Type _} : indexmap.set.iter.IntoIter T → Result Std.Usize
 
-/-- [indexmap::set::iter::{impl core::iter::traits::iterator::Iterator<T> for indexmap::set::iter::IntoIter<T>}::collect]:
-    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 175:8-177:40; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set/iter.rs', lines 114:4-114:34
-    Name pattern: [indexmap::set::iter::{core::iter::traits::iterator::Iterator<indexmap::set::iter::IntoIter<@T>, @T>}::collect]
-    Visibility: public -/
-@[rust_fun
-  "indexmap::set::iter::{core::iter::traits::iterator::Iterator<indexmap::set::iter::IntoIter<@T>, @T>}::collect"]
-axiom indexmap.set.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.collect
-  {T : Type _} {C : Type _} (coreitertraitscollectFromIteratorInst :
-  core.iter.traits.collect.FromIterator C T) :
-  indexmap.set.iter.IntoIter T → Result C
-
 /-- [indexmap::set::iter::{impl core::iter::traits::iterator::Iterator<T> for indexmap::set::iter::IntoIter<T>}::next]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 155:8-155:48; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set/iter.rs', lines 114:4-114:34
     Name pattern: [indexmap::set::iter::{core::iter::traits::iterator::Iterator<indexmap::set::iter::IntoIter<@T>, @T>}::next]
@@ -2683,6 +2699,17 @@ axiom indexmap.set.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.next
   indexmap.set.iter.IntoIter T → Result ((Option T) ×
     (indexmap.set.iter.IntoIter T))
 
+/-- [indexmap::set::iter::{impl core::iter::traits::iterator::Iterator<T> for indexmap::set::iter::IntoIter<T>}::collect]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 175:8-177:40; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set/iter.rs', lines 114:4-114:34
+    Name pattern: [indexmap::set::iter::{core::iter::traits::iterator::Iterator<indexmap::set::iter::IntoIter<@T>, @T>}::collect]
+    Visibility: public -/
+@[rust_fun
+  "indexmap::set::iter::{core::iter::traits::iterator::Iterator<indexmap::set::iter::IntoIter<@T>, @T>}::collect"]
+axiom indexmap.set.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.collect
+  {T : Type _} {C : Type _} (coreitertraitscollectFromIteratorInst :
+  core.iter.traits.collect.FromIterator C T) :
+  indexmap.set.iter.IntoIter T → Result C
+
 /-- [indexmap::set::iter::{impl core::iter::traits::collect::IntoIterator<T, indexmap::set::iter::IntoIter<T>> for indexmap::set::IndexSet<T, S>}::into_iter]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set/iter.rs', lines 25:4-25:40
     Name pattern: [indexmap::set::iter::{core::iter::traits::collect::IntoIterator<indexmap::set::IndexSet<@T, @S>, @T, indexmap::set::iter::IntoIter<@T>>}::into_iter]
@@ -2693,6 +2720,27 @@ axiom
   indexmap.set.IndexSet.Insts.CoreIterTraitsCollectIntoIteratorTIntoIter.into_iter
   {T : Type _} {S : Type _} :
   indexmap.set.IndexSet T S → Result (indexmap.set.iter.IntoIter T)
+
+/-- [indexmap::set::iter::{impl core::iter::traits::iterator::Iterator<&'a T> for indexmap::set::iter::Iter<'a, T>}::collect]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 175:8-177:40; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set/iter.rs', lines 54:4-54:38
+    Name pattern: [indexmap::set::iter::{core::iter::traits::iterator::Iterator<indexmap::set::iter::Iter<'a, @T>, &'a @T>}::collect]
+    Visibility: public -/
+@[rust_fun
+  "indexmap::set::iter::{core::iter::traits::iterator::Iterator<indexmap::set::iter::Iter<'a, @T>, &'a @T>}::collect"]
+axiom
+  indexmap.set.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.collect
+  {T : Type _} {C : Type _} (coreitertraitscollectFromIteratorCSharedATInst :
+  core.iter.traits.collect.FromIterator C T) :
+  indexmap.set.iter.Iter T → Result C
+
+/-- [indexmap::set::iter::{impl core::iter::traits::iterator::Iterator<&'a T> for indexmap::set::iter::Iter<'a, T>}::count]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 163:8-163:31; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set/iter.rs', lines 54:4-54:38
+    Name pattern: [indexmap::set::iter::{core::iter::traits::iterator::Iterator<indexmap::set::iter::Iter<'a, @T>, &'a @T>}::count]
+    Visibility: public -/
+@[rust_fun
+  "indexmap::set::iter::{core::iter::traits::iterator::Iterator<indexmap::set::iter::Iter<'a, @T>, &'a @T>}::count"]
+axiom indexmap.set.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.count
+  {T : Type _} : indexmap.set.iter.Iter T → Result Std.Usize
 
 /-- [indexmap::set::iter::{impl core::iter::traits::iterator::Iterator<&'a T> for indexmap::set::iter::Iter<'a, T>}::next]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/macros.rs', lines 155:8-155:48; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/indexmap-2.11.4/src/set/iter.rs', lines 54:4-54:38
@@ -2915,52 +2963,6 @@ axiom num_traits.sign.abs
   num_traits.sign.Signed T Clause0_Clause0_FromStrRadixErr) :
   T → Result T
 
-/-- [automata_builder::automata::multi_tape_transition::{automata_builder::automata::multi_tape_transition::MultiTapeTransitionsGroup}::generate_equations]:
-    Source: 'src/automata/multi_tape_transition.rs', lines 307:4-373:5
-    Visibility: public -/
-axiom
-  automata.multi_tape_transition.MultiTapeTransitionsGroup.generate_equations
-  :
-  automata.multi_tape_transition.MultiTapeTransitionsGroup → Bool → Result
-    (core.result.Result (indexmap.map.IndexMap
-    automata.terms_multitape.MultiTapeState
-    automata.terms_multitape.MultiTapeExpression std.hash.random.RandomState)
-    automata.rule_generator_multitape.AutomataError)
-
-/-- [automata_builder::automata::multi_tape_automata::{automata_builder::automata::multi_tape_automata::MultiTapeAutomata}::reverse_state_eq_map]:
-    Source: 'src/automata/multi_tape_automata.rs', lines 201:4-238:5
-    Visibility: public -/
-axiom automata.multi_tape_automata.MultiTapeAutomata.reverse_state_eq_map
-  :
-  indexmap.map.IndexMap automata.terms_multitape.MultiTapeState
-    automata.terms_multitape.MultiTapeExpression std.hash.random.RandomState
-    → Bool → Result (core.result.Result
-    automata.product_writes_map.ProductWritesMap
-    automata.rule_generator_multitape.AutomataError)
-
-/-- [automata_builder::automata::rule_generator_multitape::{automata_builder::automata::rule_generator_multitape::BiDirectionalMultiTape}::get_tape_nos]:
-    Source: 'src/automata/rule_generator_multitape.rs', lines 81:4-83:5
-    Visibility: public -/
-axiom automata.rule_generator_multitape.BiDirectionalMultiTape.get_tape_nos
-  :
-  automata.rule_generator_multitape.BiDirectionalMultiTape → Result
-    (alloc.vec.Vec Std.U16)
-
-/-- [automata_builder::automata::multi_tape_automata::{automata_builder::automata::multi_tape_automata::MultiTapeAutomata}::init_tapes]:
-    Source: 'src/automata/multi_tape_automata.rs', lines 144:4-168:5
-    Visibility: public -/
-axiom automata.multi_tape_automata.MultiTapeAutomata.init_tapes
-  :
-  automata.multi_tape_automata.MultiTapeAutomata → Slice Std.U16 → Result
-    ((core.result.Result Unit automata.rule_generator_multitape.AutomataError)
-    × automata.multi_tape_automata.MultiTapeAutomata)
-
-/-- [automata_builder::automata::rule_generator::{automata_builder::automata::rule_generator::BidirectionalTape}::max_state]:
-    Source: 'src/automata/rule_generator.rs', lines 288:4-295:5
-    Visibility: public -/
-axiom automata.rule_generator.BidirectionalTape.max_state
-  : automata.rule_generator.BidirectionalTape → Result Std.U32
-
 /-- [automata_builder::automata::renderer::{automata_builder::automata::renderer::RenderFrame}::extend_down]:
     Source: 'src/automata/renderer.rs', lines 52:4-65:5
     Visibility: public -/
@@ -2971,331 +2973,4 @@ axiom automata.renderer.RenderFrame.extend_down
     automata.renderer.RenderError) × (core.result.Result
     automata.renderer.RenderFrame automata.renderer.RenderError →
     automata.renderer.RenderFrame))
-
-/-- [automata_builder::automata::multi_tape_automata::{automata_builder::automata::multi_tape_automata::MultiTapeAutomata}::process_step::{impl core::ops::function::FnOnce<(&'_0 alloc::collections::btree::set::BTreeSet<alloc::string::String, alloc::alloc::Global>,), alloc::vec::Vec<alloc::string::String>> for automata_builder::automata::multi_tape_automata::{automata_builder::automata::multi_tape_automata::MultiTapeAutomata}::process_step::{closure}<'_0>}::call_once]:
-    Source: 'src/automata/multi_tape_automata.rs', lines 303:33-305:29 -/
-axiom
-  automata.multi_tape_automata.MultiTapeAutomata.process_step.closure.Insts.CoreOpsFunctionFnOnceTupleShared0BTreeSetStringGlobalVecString.call_once
-  :
-  automata.multi_tape_automata.MultiTapeAutomata.process_step.closure →
-    alloc.collections.btree.set.BTreeSet String alloc.alloc.Global → Result
-    (alloc.vec.Vec String)
-
-/-- [automata_builder::automata::multi_tape_automata::{automata_builder::automata::multi_tape_automata::MultiTapeAutomata}::process_step]:
-    Source: 'src/automata/multi_tape_automata.rs', lines 263:4-366:5
-    Visibility: public -/
-axiom automata.multi_tape_automata.MultiTapeAutomata.process_step
-  :
-  automata.multi_tape_automata.MultiTapeAutomata → Bool → Result
-    (core.result.Result automata.multi_tape_automata.ProcessStepResult
-    automata.rule_generator_multitape.AutomataError)
-
-/-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::get_all_state_paths]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 345:4-351:5
-    Visibility: public -/
-axiom automata.multi_tape_builder.MultiTapeStatePathRemap.get_all_state_paths
-  :
-  automata.multi_tape_builder.MultiTapeStatePathRemap → Result
-    (alloc.collections.btree.set.BTreeSet (alloc.vec.Vec
-    automata.terms_multitape.MultiTapeState) alloc.alloc.Global)
-
-/-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeStatePathRemap}::get_all_remap_states]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 354:4-364:5
-    Visibility: public -/
-axiom automata.multi_tape_builder.MultiTapeStatePathRemap.get_all_remap_states
-  :
-  automata.multi_tape_builder.MultiTapeStatePathRemap → Result
-    (alloc.collections.btree.set.BTreeSet Std.U32 alloc.alloc.Global)
-
-/-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::RepresentabilityIndex<'a>}::is_representable]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 476:4-494:5 -/
-axiom automata.multi_tape_builder.RepresentabilityIndex.is_representable
-  :
-  automata.multi_tape_builder.RepresentabilityIndex →
-    automata.terms_multitape.MultiTapeProduct → Result Bool
-
-/-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_whitelist_overlaps]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 627:4-707:5
-    Visibility: public -/
-axiom automata.multi_tape_builder.MultiTapeBuilder.build_whitelist_overlaps
-  :
-  automata.tape_overlaps_fsm.TapeOverlapsFSMState →
-    alloc.collections.btree.map.BTreeMap
-    automata.terms_multitape.MultiTapeState
-    (alloc.collections.btree.set.BTreeSet
-    automata.terms_multitape.MultiTapeProduct alloc.alloc.Global)
-    alloc.alloc.Global → Bool → Result (core.result.Result
-    automata.tape_overlaps.TapeOverlaps
-    automata.multi_tape_builder.CompileTapesError)
-
-/-- [automata_builder::automata::product_writes_map::{automata_builder::automata::product_writes_map::ProductWritesMap}::get_same_tape_states_transitioned_to]:
-    Source: 'src/automata/product_writes_map.rs', lines 721:4-806:5
-    Visibility: public -/
-axiom
-  automata.product_writes_map.ProductWritesMap.get_same_tape_states_transitioned_to
-  :
-  automata.product_writes_map.ProductWritesMap →
-    automata.terms_multitape.MultiTapeState →
-    automata.tape_overlaps.TapeOverlaps → Result
-    (alloc.collections.btree.set.BTreeSet Std.U32 alloc.alloc.Global)
-
-/-- [automata_builder::automata::product_writes_map::{automata_builder::automata::product_writes_map::ProductWritesMap}::does_product_become_unsatisfiable]:
-    Source: 'src/automata/product_writes_map.rs', lines 506:4-566:5
-    Visibility: public -/
-axiom
-  automata.product_writes_map.ProductWritesMap.does_product_become_unsatisfiable
-  :
-  automata.product_writes_map.ProductWritesMap →
-    automata.terms_multitape.MultiTapeProduct →
-    alloc.collections.btree.map.BTreeMap
-    automata.terms_multitape.MultiTapeState
-    automata.product_writes_map.MultiTapeStateAttributes alloc.alloc.Global →
-    Result (core.result.Result Bool
-    automata.product_writes_map.ProductWritesError)
-
-/-- [automata_builder::automata::tape_overlaps::{automata_builder::automata::tape_overlaps::TapeOverlaps}::get_all_states]:
-    Source: 'src/automata/tape_overlaps.rs', lines 145:4-147:5
-    Visibility: public -/
-axiom automata.tape_overlaps.TapeOverlaps.get_all_states
-  :
-  automata.tape_overlaps.TapeOverlaps → Result
-    (alloc.collections.btree.set.BTreeSet
-    automata.terms_multitape.MultiTapeState alloc.alloc.Global)
-
-/-- [automata_builder::automata::tape_overlaps::{automata_builder::automata::tape_overlaps::TapeOverlaps}::apply_whitelist]:
-    Source: 'src/automata/tape_overlaps.rs', lines 458:4-507:5
-    Visibility: public -/
-axiom automata.tape_overlaps.TapeOverlaps.apply_whitelist
-  :
-  automata.tape_overlaps.TapeOverlaps → automata.tape_overlaps.TapeOverlaps
-    → Bool → Result automata.tape_overlaps.TapeOverlaps
-
-/-- [automata_builder::automata::tape_overlaps::{automata_builder::automata::tape_overlaps::TapeOverlaps}::insert_overlaps_for]:
-    Source: 'src/automata/tape_overlaps.rs', lines 324:4-415:5
-    Visibility: public -/
-axiom automata.tape_overlaps.TapeOverlaps.insert_overlaps_for
-  :
-  automata.tape_overlaps.TapeOverlaps →
-    automata.terms_multitape.MultiTapeState →
-    automata.terms_multitape.MultiTapeState → Std.I64 → Option Std.I64 →
-    Option Std.I64 → Result (Bool × automata.tape_overlaps.TapeOverlaps)
-
-/-- [automata_builder::automata::multi_tape_product_trie::{automata_builder::automata::multi_tape_product_trie::MultiTapeProductTrie}::build_term_path]:
-    Source: 'src/automata/multi_tape_product_trie.rs', lines 307:4-312:5
-    Visibility: public -/
-axiom automata.multi_tape_product_trie.MultiTapeProductTrie.build_term_path
-  :
-  Slice automata.terms_multitape.MultiTapeTerm → Result (alloc.vec.Vec
-    automata.terms_multitape.MultiTapeTerm)
-
-/-- [automata_builder::automata::tape_overlaps_fsm::{automata_builder::automata::tape_overlaps_fsm::TapeOverlapsFSM}::propagate_to_prod_to_fsm_states]:
-    Source: 'src/automata/tape_overlaps_fsm.rs', lines 165:4-175:5 -/
-axiom
-  automata.tape_overlaps_fsm.TapeOverlapsFSM.propagate_to_prod_to_fsm_states
-  :
-  automata.tape_overlaps_fsm.TapeOverlapsFSM → Std.Usize → Result
-    automata.tape_overlaps_fsm.TapeOverlapsFSM
-
-/-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_overlaps_fsm]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 867:4-902:5
-    Visibility: public -/
-axiom automata.multi_tape_builder.MultiTapeBuilder.build_overlaps_fsm
-  :
-  automata.multi_tape_builder.MultiTapeBuilder → Bool → Result
-    (core.result.Result automata.tape_overlaps_fsm.TapeOverlapsFSM
-    automata.multi_tape_builder.CompileTapesError)
-
-/-- [automata_builder::automata::multi_tape_product_trie::{automata_builder::automata::multi_tape_product_trie::MultiTapeProductTrie}::insert]:
-    Source: 'src/automata/multi_tape_product_trie.rs', lines 181:4-202:5
-    Visibility: public -/
-axiom automata.multi_tape_product_trie.MultiTapeProductTrie.insert
-  :
-  automata.multi_tape_product_trie.MultiTapeProductTrie →
-    automata.multi_tape_product_trie.OffsetGroupedTerms → alloc.sync.Arc
-    automata.multi_tape_product_trie.MultiTapeProductTrie → Result
-    ((core.result.Result Unit automata.multi_tape_product_trie.TrieError) ×
-    automata.multi_tape_product_trie.MultiTapeProductTrie)
-
-/-- [automata_builder::automata::multi_tape_product_trie::offset_group_path_to_product::{impl core::ops::function::FnMut<(&'_0 automata_builder::automata::multi_tape_product_trie::OffsetGroupedTerms,), core::iter::adapters::cloned::Cloned<core::slice::iter::Iter<'_1, automata_builder::automata::terms_multitape::MultiTapeTerm>>> for automata_builder::automata::multi_tape_product_trie::offset_group_path_to_product::{closure}<'_0, '_1>}::call_mut]:
-    Source: 'src/automata/multi_tape_product_trie.rs', lines 97:18-97:53 -/
-axiom
-  automata.multi_tape_product_trie.offset_group_path_to_product.closure.Insts.CoreOpsFunctionFnMutTupleShared0OffsetGroupedTermsClonedIter1MultiTapeTerm.call_mut
-  :
-  automata.multi_tape_product_trie.offset_group_path_to_product.closure →
-    automata.multi_tape_product_trie.OffsetGroupedTerms → Result
-    ((core.iter.adapters.cloned.Cloned (core.slice.iter.Iter
-    automata.terms_multitape.MultiTapeTerm)) ×
-    automata.multi_tape_product_trie.offset_group_path_to_product.closure)
-
-/-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::_build_product_same_writes]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 923:4-963:5 -/
-axiom automata.multi_tape_builder.MultiTapeBuilder._build_product_same_writes
-  :
-  Slice (alloc.vec.Vec automata.terms_multitape.MultiTapeState) →
-    alloc.vec.Vec automata.multi_tape_product_trie.OffsetGroupedTerms →
-    automata.multi_tape_product_trie.MultiTapeProductTrie → alloc.vec.Vec
-    automata.terms_multitape.MultiTapeProduct → Result ((core.result.Result
-    Unit automata.multi_tape_builder.CompileTapesError) × (alloc.vec.Vec
-    automata.multi_tape_product_trie.OffsetGroupedTerms) × (alloc.vec.Vec
-    automata.terms_multitape.MultiTapeProduct))
-
-/-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_product_same_writes_map]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 972:4-1009:5
-    Visibility: public -/
-axiom
-  automata.multi_tape_builder.MultiTapeBuilder.build_product_same_writes_map
-  :
-  automata.tape_overlaps.TapeOverlaps →
-    automata.multi_tape_product_trie.MultiTapeProductTrie → Result
-    (core.result.Result automata.product_writes_map.ProductWritesMap
-    automata.multi_tape_builder.CompileTapesError)
-
-/-- [automata_builder::automata::tape_overlaps::{automata_builder::automata::tape_overlaps::TapeOverlaps}::get_states_for_tape]:
-    Source: 'src/automata/tape_overlaps.rs', lines 161:4-167:5
-    Visibility: public -/
-axiom automata.tape_overlaps.TapeOverlaps.get_states_for_tape
-  :
-  automata.tape_overlaps.TapeOverlaps → Std.U16 → Result
-    (alloc.collections.btree.set.BTreeSet
-    automata.terms_multitape.MultiTapeState alloc.alloc.Global)
-
-/-- [automata_builder::automata::tape_overlaps::{automata_builder::automata::tape_overlaps::MultiTapeStatesMap}::get_tape_nos]:
-    Source: 'src/automata/tape_overlaps.rs', lines 25:4-27:5
-    Visibility: public -/
-axiom automata.tape_overlaps.MultiTapeStatesMap.get_tape_nos
-  :
-  automata.tape_overlaps.MultiTapeStatesMap → Result (alloc.vec.Vec Std.U16)
-
-/-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{impl core::ops::function::FnMut<((usize, &'_0 usize),), core::iter::adapters::cloned::Cloned<core::slice::iter::Iter<'_1, automata_builder::automata::terms_multitape::MultiTapeTerm>>> for automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for::{closure#2}<'_0, '_1, '_2>}::call_mut]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1153:30-1153:89 -/
-axiom
-  automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_2.Insts.CoreOpsFunctionFnMutTuplePairUsizeShared0UsizeClonedIter1MultiTapeTerm.call_mut
-  :
-  automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_2
-    → (Std.Usize × Std.Usize) → Result ((core.iter.adapters.cloned.Cloned
-    (core.slice.iter.Iter automata.terms_multitape.MultiTapeTerm)) ×
-    automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for.closure_2)
-
-/-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_extended_products_for]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1069:4-1193:5
-    Visibility: public -/
-axiom automata.multi_tape_builder.MultiTapeBuilder.build_extended_products_for
-  :
-  automata.terms_multitape.MultiTapeProduct →
-    automata.tape_overlaps.TapeOverlaps →
-    automata.multi_tape_product_trie.MultiTapeProductTrie →
-    indexmap.map.IndexMap automata.terms_multitape.MultiTapeProduct Std.U32
-    std.hash.random.RandomState →
-    automata.product_writes_map.ProductWritesMap → Result (core.result.Result
-    (indexmap.set.IndexSet automata.terms_multitape.MultiTapeProduct
-    std.hash.random.RandomState) automata.multi_tape_builder.CompileTapesError)
-
-/-- [automata_builder::automata::rule_generator::{automata_builder::automata::rule_generator::AutomataTransitionsGroup}::add_transition]:
-    Source: 'src/automata/rule_generator.rs', lines 81:4-130:5
-    Visibility: public -/
-axiom automata.rule_generator.AutomataTransitionsGroup.add_transition
-  :
-  automata.rule_generator.AutomataTransitionsGroup → alloc.vec.Vec
-    automata.terms.Term → Std.U32 → Bool → String → Result
-    ((core.result.Result Bool String) ×
-    automata.rule_generator.AutomataTransitionsGroup)
-
-/-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::build_transitions_for_product]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1321:4-1494:5 -/
-axiom
-  automata.multi_tape_builder.MultiTapeBuilder.build_transitions_for_product
-  :
-  automata.multi_tape_builder.TransitionsContext →
-    automata.terms_multitape.MultiTapeProduct → Result (core.result.Result
-    (automata.rule_generator.AutomataTransitionsGroup × (alloc.vec.Vec
-    automata.terms_multitape.MultiTapeProduct))
-    automata.multi_tape_builder.CompileTapesError)
-
-/-- [automata_builder::automata::tape_overlaps::{automata_builder::automata::tape_overlaps::TapeOverlaps}::create_whitelist_for_offset]:
-    Source: 'src/automata/tape_overlaps.rs', lines 439:4-452:5
-    Visibility: public -/
-axiom automata.tape_overlaps.TapeOverlaps.create_whitelist_for_offset
-  :
-  automata.tape_overlaps.TapeOverlaps → Std.I64 → Result
-    (automata.tape_overlaps.MultiTapeStatesMap ×
-    automata.tape_overlaps.TapeOverlaps)
-
-/-- [automata_builder::automata::product_writes_map::{automata_builder::automata::product_writes_map::ProductWritesMap}::merge]:
-    Source: 'src/automata/product_writes_map.rs', lines 264:4-271:5
-    Visibility: public -/
-axiom automata.product_writes_map.ProductWritesMap.merge
-  :
-  automata.product_writes_map.ProductWritesMap →
-    automata.product_writes_map.ProductWritesMap → Result
-    ((core.result.Result Unit automata.product_writes_map.ProductWritesError)
-    × automata.product_writes_map.ProductWritesMap)
-
-/-- [automata_builder::automata::multi_tape_builder::{automata_builder::automata::multi_tape_builder::MultiTapeBuilder}::compile_tapes]:
-    Source: 'src/automata/multi_tape_builder.rs', lines 1497:4-1658:5
-    Visibility: public -/
-axiom automata.multi_tape_builder.MultiTapeBuilder.compile_tapes
-  :
-  automata.multi_tape_builder.MultiTapeBuilder → Bool → Result
-    (core.result.Result automata.multi_tape_builder.CompileTapesResult
-    automata.multi_tape_builder.CompileTapesError)
-
-/-- [automata_builder::automata::multi_tape_transition::{automata_builder::automata::multi_tape_transition::MultiTapeTransitionsGroup}::_insert_transition]:
-    Source: 'src/automata/multi_tape_transition.rs', lines 242:4-266:5
-    Visibility: public -/
-axiom
-  automata.multi_tape_transition.MultiTapeTransitionsGroup._insert_transition
-  :
-  automata.multi_tape_transition.MultiTapeTransitionsGroup →
-    automata.multi_tape_transition.MultiTapeTransition → Result
-    ((core.result.Result Unit
-    automata.multi_tape_transition.AddTransitionError) ×
-    automata.multi_tape_transition.MultiTapeTransitionsGroup)
-
-/-- [automata_builder::automata::product_writes_map::{automata_builder::automata::product_writes_map::ProductWritesMap}::from_pairs]:
-    Source: 'src/automata/product_writes_map.rs', lines 361:4-371:5
-    Visibility: public -/
-axiom automata.product_writes_map.ProductWritesMap.from_pairs
-  :
-  alloc.vec.Vec (automata.terms_multitape.MultiTapeProduct ×
-    (alloc.collections.btree.map.BTreeMap Std.U16 Std.U32 alloc.alloc.Global))
-    → Result (core.result.Result automata.product_writes_map.ProductWritesMap
-    automata.product_writes_map.ProductWritesError)
-
-/-- [automata_builder::automata::rule_generator::{automata_builder::automata::rule_generator::BidirectionalTape}::get_min_data_pos]:
-    Source: 'src/automata/rule_generator.rs', lines 229:4-249:5
-    Visibility: public -/
-axiom automata.rule_generator.BidirectionalTape.get_min_data_pos
-  : automata.rule_generator.BidirectionalTape → Result (Option Std.I64)
-
-/-- [automata_builder::automata::rule_generator::{automata_builder::automata::rule_generator::BidirectionalTape}::get_max_data_pos]:
-    Source: 'src/automata/rule_generator.rs', lines 251:4-269:5
-    Visibility: public -/
-axiom automata.rule_generator.BidirectionalTape.get_max_data_pos
-  : automata.rule_generator.BidirectionalTape → Result (Option Std.I64)
-
-/-- [automata_builder::automata::rule_generator::{automata_builder::automata::rule_generator::BidirectionalTape}::get_all_states]:
-    Source: 'src/automata/rule_generator.rs', lines 284:4-286:5
-    Visibility: public -/
-axiom automata.rule_generator.BidirectionalTape.get_all_states
-  :
-  automata.rule_generator.BidirectionalTape → Result (indexmap.set.IndexSet
-    Std.U32 std.hash.random.RandomState)
-
-/-- [automata_builder::automata::rule_generator::{automata_builder::automata::rule_generator::BidirectionalTape}::get_minimal_data_region]:
-    Source: 'src/automata/rule_generator.rs', lines 315:4-345:5
-    Visibility: public -/
-axiom automata.rule_generator.BidirectionalTape.get_minimal_data_region
-  :
-  automata.rule_generator.BidirectionalTape → Result ((alloc.vec.Vec Std.U32)
-    × automata.rule_generator.BidirectionalTape)
-
-/-- [automata_builder::automata::single_tape_automata::{automata_builder::automata::single_tape_automata::SingleTapeAutomata}::reverse_state_eq_map]:
-    Source: 'src/automata/single_tape_automata.rs', lines 478:4-511:5
-    Visibility: public -/
-axiom automata.single_tape_automata.SingleTapeAutomata.reverse_state_eq_map
-  :
-  indexmap.map.IndexMap Std.U32 automata.terms.Expression
-    std.hash.random.RandomState → Result (core.result.Result
-    automata.single_tape_automata.ProductWriteMap
-    automata.single_tape_automata.SingleTapeAutomataError)
 

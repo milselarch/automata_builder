@@ -479,35 +479,51 @@ impl SingleTapeAutomata {
         state_eq_map: &IndexMap<CellState, Expression>,
     ) -> Result<ProductWriteMap, SingleTapeAutomataError> {
         let mut prod_to_state_map = ProductWriteMap::new();
+        // NOTE: Aeneas cannot translate `?` or `return` inside nested loops
+        // ("Continue to outer loops are not supported yet"), so the error is
+        // accumulated in `failure` and returned once, after the loops
+        let mut failure: Option<SingleTapeAutomataError> = None;
 
         for (output_state, expr) in state_eq_map.iter() {
             for product in expr._get_products() {
-                /*
-                Whether a product transitions a contiguous region of void
-                states into a non-void state. This can't be allowed because
-                it would make the simulation range infinite.
-                */
-                let product_is_void =
-                    product.to_flat_terms().iter().all(|term| term.state == VOID_STATE);
-                let output_is_void = *output_state == VOID_STATE;
-
-                if product_is_void && !output_is_void {
+                if failure.is_none() {
                     /*
-                    Product transitions a contiguous region of void
-                    to a non-void state. This can't be allowed because
+                    Whether a product transitions a contiguous region of void
+                    states into a non-void state. This can't be allowed because
                     it would make the simulation range infinite.
                     */
-                    return Err(SingleTapeAutomataError::VoidProduct {
-                        product: product.copy(),
-                        output: *output_state,
-                    });
-                }
+                    let product_is_void = product
+                        .to_flat_terms()
+                        .iter()
+                        .all(|term| term.state == VOID_STATE);
+                    let output_is_void = *output_state == VOID_STATE;
 
-                prod_to_state_map.insert(product.copy(), *output_state)?;
+                    if product_is_void && !output_is_void {
+                        /*
+                        Product transitions a contiguous region of void
+                        to a non-void state. This can't be allowed because
+                        it would make the simulation range infinite.
+                        */
+                        failure = Some(SingleTapeAutomataError::VoidProduct {
+                            product: product.copy(),
+                            output: *output_state,
+                        });
+                    } else {
+                        match prod_to_state_map.insert(product.copy(), *output_state) {
+                            Ok(_) => {}
+                            Err(err) => {
+                                failure = Some(err);
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        Ok(prod_to_state_map)
+        match failure {
+            Some(err) => Err(err),
+            None => Ok(prod_to_state_map),
+        }
     }
 
     /// Check if the given product is satisfied at the given position.

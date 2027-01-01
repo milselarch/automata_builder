@@ -35,7 +35,12 @@ impl TapeOverlapsFSMState {
     ) -> Self {
         product_writes_map.freeze();
         let all_states = tape_overlaps.get_all_states();
-        Self { tape_overlaps, relevant_input_products, product_writes_map, all_states }
+        Self {
+            tape_overlaps,
+            relevant_input_products,
+            product_writes_map,
+            all_states,
+        }
     }
 
     pub fn tape_overlaps(&self) -> &TapeOverlaps {
@@ -73,7 +78,11 @@ impl std::fmt::Display for TapeOverlapsFSMError {
                 write!(f, "Overlaps FSM state #{} does not exist", index)
             }
             TapeOverlapsFSMError::ConflictingNextState { index } => {
-                write!(f, "Conflicting next state for overlaps FSM state #{}", index)
+                write!(
+                    f,
+                    "Conflicting next state for overlaps FSM state #{}",
+                    index
+                )
             }
         }
     }
@@ -128,7 +137,9 @@ impl TapeOverlapsFSM {
     }
 
     pub fn find_state(&self, fsm_state: &TapeOverlapsFSMState) -> Option<usize> {
-        self.fsm_states.iter().position(|existing| existing == fsm_state)
+        self.fsm_states
+            .iter()
+            .position(|existing| existing == fsm_state)
     }
 
     pub fn contains(&self, fsm_state: &TapeOverlapsFSMState) -> bool {
@@ -141,11 +152,15 @@ impl TapeOverlapsFSM {
 
     /// Python `__getitem__`: indexes of the FSM states whose
     /// product writes map contains `product`
-    pub fn get_fsm_states_for(&self, product: &MultiTapeProduct) -> &[usize] {
-        self.prod_to_fsm_states
-            .get(product)
-            .map(|indexes| indexes.as_slice())
-            .unwrap_or(&[])
+    /// Owned slice of the FSM state indexes containing `product` (empty when
+    /// the product is not present): returning `&[usize]` needs a closure over a
+    /// borrow, which Aeneas cannot translate here.
+    pub fn get_fsm_states_for(&self, product: &MultiTapeProduct) -> Vec<usize> {
+        let mut indexes: Vec<usize> = Vec::new();
+        if let Some(existing) = self.prod_to_fsm_states.get(product) {
+            indexes = existing.clone();
+        }
+        indexes
     }
 
     pub fn get_prod_to_fsm_states(&self) -> &IndexMap<MultiTapeProduct, Vec<usize>> {
@@ -153,7 +168,8 @@ impl TapeOverlapsFSM {
     }
 
     pub fn load_matching_products(
-        &self, product: &MultiTapeProduct,
+        &self,
+        product: &MultiTapeProduct,
     ) -> indexmap::IndexSet<MultiTapeProduct> {
         self.all_products_trie.load_matching_products(product)
     }
@@ -163,8 +179,10 @@ impl TapeOverlapsFSM {
     }
 
     fn propagate_to_prod_to_fsm_states(&mut self, index: usize) {
-        let products: Vec<MultiTapeProduct> =
-            self.fsm_states[index].products().cloned().collect();
+        let products: Vec<MultiTapeProduct> = self.fsm_states[index]
+            .products()
+            .map(|p| p.clone())
+            .collect();
         for product in products {
             let fsm_states = self.prod_to_fsm_states.entry(product.clone()).or_default();
             if !fsm_states.contains(&index) {
@@ -177,7 +195,9 @@ impl TapeOverlapsFSM {
     /// Returns the index of the inserted next FSM state, and whether
     /// `state_index` was newly assigned a next state
     pub fn insert(
-        &mut self, state_index: usize, next_state: TapeOverlapsFSMState,
+        &mut self,
+        state_index: usize,
+        next_state: TapeOverlapsFSMState,
     ) -> Result<(usize, bool), TapeOverlapsFSMError> {
         if state_index >= self.fsm_states.len() {
             return Err(TapeOverlapsFSMError::MissingState { index: state_index });
@@ -185,9 +205,7 @@ impl TapeOverlapsFSM {
 
         if let Some(existing_next_index) = self.next_fsm_states.get(&state_index) {
             if self.fsm_states[*existing_next_index] != next_state {
-                return Err(TapeOverlapsFSMError::ConflictingNextState {
-                    index: state_index,
-                });
+                return Err(TapeOverlapsFSMError::ConflictingNextState { index: state_index });
             }
             return Ok((*existing_next_index, false));
         }
@@ -206,6 +224,12 @@ impl TapeOverlapsFSM {
 
     /// Union of the tape overlaps of every FSM state
     pub fn merge(&self) -> TapeOverlaps {
-        TapeOverlaps::merge(self.fsm_states.iter().map(|state| state.tape_overlaps()))
+        // explicit loop instead of `.iter().map(..)`: the closure returns a
+        // borrow of the iterated state, which Aeneas cannot abstract
+        let mut overlaps: Vec<TapeOverlaps> = Vec::new();
+        for state in self.fsm_states.iter() {
+            overlaps.push(state.tape_overlaps().clone());
+        }
+        TapeOverlaps::merge(&overlaps)
     }
 }

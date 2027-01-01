@@ -8,14 +8,14 @@ pub fn is_halt_state(term: &Term) -> bool {
     term.state == HALT_STATE
 }
 
+use crate::automata::renderer::RenderError;
+use crate::automata::renderer::TapeRenderFrame;
+use crate::automata::terms_multitape::TapeNo;
+use indexmap::IndexSet;
 use std::collections::HashMap;
 use std::fmt;
 use std::fmt::Debug;
 use std::ops::Index;
-use indexmap::IndexSet;
-use crate::automata::renderer::RenderError;
-use crate::automata::renderer::TapeRenderFrame;
-use crate::automata::terms_multitape::TapeNo;
 
 /// A single `input terms -> output state` transition
 /// (port of the python `TapeTransition`)
@@ -107,24 +107,36 @@ impl AutomataTransitionsGroup {
             ));
         }
 
+        // NOTE: the loop accumulates the error instead of returning from inside
+        // the loop, which Aeneas cannot translate yet
+        let mut invalid: Option<String> = None;
+
         for term in &input_terms {
-            if (term.state as usize) >= num_states {
-                return Err(format!(
-                    "Input state {} exceeds number of states {num_states}",
-                    term.state
-                ));
-            }
-            if ban_halt_state && is_halt_state(term) {
-                return Err(format!(
-                    "Cannot add transition with halt state term: A({},{})",
-                    term.position, term.state
-                ));
+            if invalid.is_none() {
+                if (term.state as usize) >= num_states {
+                    invalid = Some(format!(
+                        "Input state {} exceeds number of states {num_states}",
+                        term.state
+                    ));
+                } else if ban_halt_state && is_halt_state(term) {
+                    invalid = Some(format!(
+                        "Cannot add transition with halt state term: A({},{})",
+                        term.position, term.state
+                    ));
+                }
             }
         }
 
-        self.transitions_map.insert(input_terms.clone(), self.transitions.len());
+        if let Some(err) = invalid {
+            return Err(err);
+        }
+
+        self.transitions_map
+            .insert(input_terms.clone(), self.transitions.len());
         self.transitions.push(AutomataTransition {
-            input_terms, output_state, annotation,
+            input_terms,
+            output_state,
+            annotation,
         });
         Ok(true)
     }
@@ -133,8 +145,10 @@ impl AutomataTransitionsGroup {
     pub fn merge(&mut self, other: AutomataTransitionsGroup) -> Result<(), String> {
         for transition in other.transitions {
             self.add_transition(
-                transition.input_terms, transition.output_state,
-                false, transition.annotation,
+                transition.input_terms,
+                transition.output_state,
+                false,
+                transition.annotation,
             )?;
         }
         Ok(())
@@ -150,9 +164,7 @@ impl AutomataTransitionsGroup {
     }
 }
 
-
 /// Static so that `Index<i64>` can hand out a reference for out-of-range cells.
-
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub enum TapeError {
@@ -178,7 +190,8 @@ impl fmt::Display for TapeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             TapeError::CellWidthTooSmall {
-                cell_width, max_state
+                cell_width,
+                max_state,
             } => write!(
                 f,
                 "Cell width {} is too small to fit the largest state {}",
@@ -188,8 +201,12 @@ impl fmt::Display for TapeError {
                 write!(f, "write_region requires a non-empty pattern")
             }
             TapeError::TapesFrozen { tape_no } => {
-                write!(f, "Cannot allocate new tape after tape set is frozen (tape_no={})", tape_no)
-            },
+                write!(
+                    f,
+                    "Cannot allocate new tape after tape set is frozen (tape_no={})",
+                    tape_no
+                )
+            }
             TapeError::Render(render_err) => {
                 write!(f, "Render error: {}", render_err)
             }
@@ -197,7 +214,6 @@ impl fmt::Display for TapeError {
     }
 }
 impl std::error::Error for TapeError {}
-
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct PruneResult {
@@ -216,7 +232,10 @@ pub struct BidirectionalTape {
 }
 impl BidirectionalTape {
     pub fn new(data: Vec<CellState>) -> BidirectionalTape {
-        BidirectionalTape { data, rev_data: vec![] }
+        BidirectionalTape {
+            data,
+            rev_data: vec![],
+        }
     }
     /// Inclusive range of positions for which cell data is currently allocated.
     /// Note that `max_pos` is `-1` when the rightwards half is empty.
@@ -229,43 +248,51 @@ impl BidirectionalTape {
     pub fn get_min_data_pos(&self) -> Option<i64> {
         /*
         Get the minimum position where a non-VOID cell can be found.
+
+        NOTE: written without early `return`s so that Aeneas can translate the
+        body (see scripts/pipeline_errors.py); the first match wins.
         */
         let rev_data_length = self.rev_data.len();
+        let mut found: Option<i64> = None;
         for (i, state) in self.rev_data.iter().rev().enumerate() {
             // rev_data has cells from automata position -1 and decreasing,
             // so we iterate from the back of rev_data to start from
             // smallest automata position and move up
             let pos = -((rev_data_length - i) as i64);
-            if *state != VOID_STATE {
-                return Some(pos);
+            if found.is_none() && *state != VOID_STATE {
+                found = Some(pos);
             }
         }
         for (pos, state) in self.data.iter().enumerate() {
-            if *state != VOID_STATE {
-                return Some(pos as i64);
+            if found.is_none() && *state != VOID_STATE {
+                found = Some(pos as i64);
             }
         }
-        None
+        found
     }
 
     pub fn get_max_data_pos(&self) -> Option<i64> {
         /*
         Get the maximum position where a non-VOID cell can be found.
+
+        NOTE: written without early `return`s so that Aeneas can translate the
+        body; the first match wins.
         */
+        let mut found: Option<i64> = None;
         for (index, state) in self.data.iter().rev().enumerate() {
             let pos = self.data.len() as i64 - 1 - index as i64;
-            if *state != VOID_STATE {
-                return Some(pos);
+            if found.is_none() && *state != VOID_STATE {
+                found = Some(pos);
             }
         }
         for (index, state) in self.rev_data.iter().enumerate() {
             // first index in rev_data corresponds to max position within rev_data (-1)
             let pos = -(index as i64 + 1);
-            if *state != VOID_STATE {
-                return Some(pos);
+            if found.is_none() && *state != VOID_STATE {
+                found = Some(pos);
             }
         }
-        None
+        found
     }
 
     pub fn get_minimal_data_range(&self) -> Option<(i64, i64)> {
@@ -282,14 +309,18 @@ impl BidirectionalTape {
 
     // TODO: consider tracking unique states instead of recomputing
     pub fn get_all_states(&self) -> IndexSet<CellState> {
-        self.data.iter().chain(self.rev_data.iter()).copied().collect()
+        self.data
+            .iter()
+            .chain(self.rev_data.iter())
+            .map(|x| *x)
+            .collect()
     }
 
     pub fn max_state(&self) -> CellState {
         self.data
             .iter()
             .chain(self.rev_data.iter())
-            .copied()
+            .map(|x| *x)
             .max()
             .unwrap_or(VOID_STATE)
     }
@@ -308,7 +339,10 @@ impl BidirectionalTape {
             self.rev_data.pop();
         }
 
-        PruneResult { forward_popped, reverse_popped }
+        PruneResult {
+            forward_popped,
+            reverse_popped,
+        }
     }
     /// Get the minimal contiguous region of tape data
     /// that contains all non-void states.
@@ -320,7 +354,7 @@ impl BidirectionalTape {
             .iter()
             .rev()
             .chain(self.data.iter())
-            .copied();
+            .map(|x| *x);
 
         let mut minimal_data_region: Vec<CellState> = Vec::new();
         let mut data_region_started = false;
@@ -344,9 +378,7 @@ impl BidirectionalTape {
         minimal_data_region
     }
 
-    pub fn read_region(
-        &self, start_position: i64, length: usize
-    ) -> Vec<CellState> {
+    pub fn read_region(&self, start_position: i64, length: usize) -> Vec<CellState> {
         let mut region = Vec::with_capacity(length);
         for k in 0..length {
             let position = start_position + k as i64;
@@ -370,7 +402,10 @@ impl BidirectionalTape {
         let cell_width = match cell_width {
             None => min_cell_width,
             Some(width) if width < min_cell_width => {
-                return Err(TapeError::CellWidthTooSmall { cell_width: width, max_state });
+                return Err(TapeError::CellWidthTooSmall {
+                    cell_width: width,
+                    max_state,
+                });
             }
             Some(width) => width,
         };

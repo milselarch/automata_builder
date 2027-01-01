@@ -1,0 +1,6 @@
+import AutomataBuilder.TrieOpsSpecs
+open Aeneas Aeneas.Std automata_builder
+#check automata.multi_tape_product_trie.MultiTapeProductTrie._without_nested_offsets.fixpoint_induct
+#check automata.multi_tape_product_trie.MultiTapeProductTrie._without_nested_offsets_loop.fixpoint_induct
+#check automata.multi_tape_product_trie.MultiTapeProductTrie._without_nested_offsets.eq_1
+#check automata.multi_tape_product_trie.MultiTapeProductTrie._without_nested_offsets_loop.eq_1

@@ -1,6 +1,3 @@
-use indexmap::IndexSet;
-use std::collections::BTreeMap;
-use std::fmt;
 use crate::automata::multi_tape_transition::MultiTapeTransition;
 use crate::automata::product_writes_map::ProductWritesError;
 use crate::automata::renderer::{RenderFrame, TapeRenderFrame};
@@ -8,6 +5,9 @@ use crate::automata::rule_generator::{BidirectionalTape, TapeError, VOID_STATE};
 use crate::automata::rule_generator_multitape::AutomataError::InvalidInputOrOutputTape;
 use crate::automata::terms::CellState;
 use crate::automata::terms_multitape::{MultiTapeProduct, MultiTapeState, MultiTapeTerm, TapeNo};
+use indexmap::IndexSet;
+use std::collections::BTreeMap;
+use std::fmt;
 
 #[derive(Debug, Clone, Default)]
 pub struct MultiTapeDataRegion {
@@ -17,7 +17,11 @@ pub struct MultiTapeDataRegion {
 }
 impl MultiTapeDataRegion {
     pub fn new(start_position: i64, length: usize) -> MultiTapeDataRegion {
-        MultiTapeDataRegion { start_position, length, tape_regions: BTreeMap::new() }
+        MultiTapeDataRegion {
+            start_position,
+            length,
+            tape_regions: BTreeMap::new(),
+        }
     }
     pub fn add_tape_region(&mut self, tape_no: TapeNo, region: Vec<CellState>) {
         assert_eq!(region.len(), self.length);
@@ -30,16 +34,12 @@ impl MultiTapeDataRegion {
         for tape_no in self.tape_regions.keys() {
             let tape_region = self.tape_regions.get(tape_no).unwrap();
             let cell_state = tape_region[index];
-            terms.push(MultiTapeTerm::new(
-                position, (*tape_no, cell_state),
-                false,
-            ));
+            terms.push(MultiTapeTerm::new(position, (*tape_no, cell_state), false));
         }
 
         MultiTapeProduct::new(terms)
     }
 }
-
 
 #[derive(Debug, Clone, Default)]
 pub struct BiDirectionalMultiTape {
@@ -50,7 +50,10 @@ pub struct BiDirectionalMultiTape {
 }
 impl BiDirectionalMultiTape {
     pub fn new(tapes: BTreeMap<TapeNo, BidirectionalTape>) -> BiDirectionalMultiTape {
-        BiDirectionalMultiTape { tapes, freeze_tapes: false }
+        BiDirectionalMultiTape {
+            tapes,
+            freeze_tapes: false,
+        }
     }
 
     pub fn get_or_make_tape(
@@ -69,17 +72,31 @@ impl BiDirectionalMultiTape {
     }
 
     pub fn init_tapes(&mut self, tape_nos: &[TapeNo], freeze: bool) -> Result<(), TapeError> {
+        // NOTE: the error is accumulated instead of using `?` inside the loop,
+        // which Aeneas cannot translate yet (it would need a `ControlFlow`-typed
+        // loop function); see `MultiTapeProductTrie::union` for the same pattern
+        let mut failure: Option<TapeError> = None;
         for tape_no in tape_nos {
-            self.get_or_make_tape(*tape_no)?;
+            match self.get_or_make_tape(*tape_no) {
+                Ok(_) => {}
+                Err(err) => {
+                    failure = Some(err);
+                }
+            }
         }
-        if freeze {
-            self.freeze_tapes = true;
+        match failure {
+            Some(err) => Err(err),
+            None => {
+                if freeze {
+                    self.freeze_tapes = true;
+                }
+                Ok(())
+            }
         }
-        Ok(())
     }
 
     pub fn get_tape_nos(&self) -> Vec<TapeNo> {
-        self.tapes.keys().copied().collect()
+        self.tapes.keys().map(|k| *k).collect()
     }
 
     /// Populate the automata cells from `position` to `end_position`
@@ -102,9 +119,16 @@ impl BiDirectionalMultiTape {
     }
 
     pub fn write(&mut self, position: i64, value: MultiTapeState) -> Result<(), TapeError> {
-        let tape = self.get_or_make_tape(value.tape_no)?;
-        tape.write(position, value.tape_cell_state);
-        Ok(())
+        // NOTE: `match` instead of `?`: for `?` after a call that returns a
+        // `&mut` guard, Aeneas emits a `Try::branch` variant that also returns a
+        // back function, which the pinned Aeneas Lean library does not provide
+        match self.get_or_make_tape(value.tape_no) {
+            Ok(tape) => {
+                tape.write(position, value.tape_cell_state);
+                Ok(())
+            }
+            Err(err) => Err(err),
+        }
     }
 
     pub fn get_all_states(&self) -> IndexSet<CellState> {
@@ -143,7 +167,10 @@ impl BiDirectionalMultiTape {
         let cell_width = match cell_width {
             None => min_cell_width,
             Some(width) if width < min_cell_width => {
-                return Err(TapeError::CellWidthTooSmall { cell_width: width, max_state });
+                return Err(TapeError::CellWidthTooSmall {
+                    cell_width: width,
+                    max_state,
+                });
             }
             Some(width) => width,
         };
@@ -174,7 +201,10 @@ impl BiDirectionalMultiTape {
         }
 
         // TODO: align by actual space consumed by tape
-        let num_cells = tape_view_lines.first().map(|frame| frame.num_cells).unwrap_or(0);
+        let num_cells = tape_view_lines
+            .first()
+            .map(|frame| frame.num_cells)
+            .unwrap_or(0);
         // width of text actually consumed by tape cells, excluding padding
         let tape_content_width = tape_view_lines
             .first()
@@ -196,8 +226,10 @@ impl BiDirectionalMultiTape {
             " ".repeat(content_width.saturating_sub(tape_content_width)),
         );
 
-        let tape_frames: Vec<RenderFrame> =
-            tape_view_lines.iter().map(|frame| (*frame).clone()).collect();
+        let tape_frames: Vec<RenderFrame> = tape_view_lines
+            .iter()
+            .map(|frame| (*frame).clone())
+            .collect();
         let tapes_frame = RenderFrame::join_vertically(&tape_frames)?;
         let body = RenderFrame::join_horizontally(&[left_sidebar, tapes_frame])?;
 
@@ -251,13 +283,10 @@ impl BiDirectionalMultiTape {
             _ => {}
         }
 
-        let mut multi_tape_data_region =
-            MultiTapeDataRegion::new(start_pos, data_length);
+        let mut multi_tape_data_region = MultiTapeDataRegion::new(start_pos, data_length);
         for (tape_no, tape) in self.tapes.iter() {
             let tape_minimal_data_region = tape.read_region(start_pos, data_length);
-            multi_tape_data_region.add_tape_region(
-                *tape_no, tape_minimal_data_region
-            );
+            multi_tape_data_region.add_tape_region(*tape_no, tape_minimal_data_region);
         }
         multi_tape_data_region
     }
@@ -269,9 +298,14 @@ pub enum AutomataError {
     Writes(ProductWritesError),
     /// A product made purely out of void states would make the simulation
     /// range infinite, so it is rejected up-front.
-    VoidProduct { product: MultiTapeProduct, output: MultiTapeState },
+    VoidProduct {
+        product: MultiTapeProduct,
+        output: MultiTapeState,
+    },
     /// `require_annotations` was set, but the product carried no annotation.
-    EmptyAnnotation { product: MultiTapeProduct },
+    EmptyAnnotation {
+        product: MultiTapeProduct,
+    },
     /// Two different products want to write different states to the same cell.
     ConflictingWrite {
         tape_no: TapeNo,
@@ -283,12 +317,12 @@ pub enum AutomataError {
         previous_annotations: Vec<String>,
     },
     NoProductsForState {
-        state: MultiTapeState
+        state: MultiTapeState,
     },
     InvalidInputOrOutputTape {
         tape_no: TapeNo,
-        transition: MultiTapeTransition
-    }
+        transition: MultiTapeTransition,
+    },
 }
 
 impl From<TapeError> for AutomataError {
@@ -318,25 +352,34 @@ impl fmt::Display for AutomataError {
                 write!(f, "EMPTY ANNOTATION product={:?}", product)
             }
             AutomataError::ConflictingWrite {
-                tape_no, position, product, annotation,
-                previous, incoming, previous_annotations,
+                tape_no,
+                position,
+                product,
+                annotation,
+                previous,
+                incoming,
+                previous_annotations,
             } => write!(
                 f,
                 "Conflicting writes to tape {} from matching_product={:?} \
                  annotation={:?} at position {}: {} vs {} \
                  (prev_annotations={:?})",
-                tape_no, product, annotation, position,
-                previous, incoming, previous_annotations
+                tape_no, product, annotation, position, previous, incoming, previous_annotations
             ),
             AutomataError::NoProductsForState { state } => {
                 write!(
-                    f, "Output state {:?} has no products in its expression",
+                    f,
+                    "Output state {:?} has no products in its expression",
                     state
                 )
             }
-            InvalidInputOrOutputTape { tape_no, transition } => {
+            InvalidInputOrOutputTape {
+                tape_no,
+                transition,
+            } => {
                 write!(
-                    f, "Invalid tape_no {tape_no} used or written in transition {:?} \
+                    f,
+                    "Invalid tape_no {tape_no} used or written in transition {:?} \
                     (i.e. tape {tape_no} not declared in init_tapes)",
                     transition
                 )
@@ -345,4 +388,3 @@ impl fmt::Display for AutomataError {
     }
 }
 impl std::error::Error for AutomataError {}
-
